@@ -1,0 +1,61 @@
+package com.notshahrad.ecommerce.controller.admin;
+
+import com.notshahrad.ecommerce.entity.StoreSettings;
+import com.notshahrad.ecommerce.service.StoreSettingsService;
+import com.notshahrad.ecommerce.util.FileStorageService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.IOException;
+
+@RestController
+@RequestMapping("/admin/store-settings")
+public class AdminStoreSettingsController {
+
+    private final StoreSettingsService storeSettingsService;
+    private final FileStorageService fileStorageService;
+
+
+    public AdminStoreSettingsController(StoreSettingsService storeSettingsService, FileStorageService fileStorageService) {
+        this.storeSettingsService = storeSettingsService;
+        this.fileStorageService = fileStorageService;
+    }
+
+    @PostMapping("/update")
+        public ResponseEntity<StoreSettings> updateSettings(@RequestParam String storeName,
+                                                        @RequestParam(required = false) MultipartFile logo,
+                                                        @RequestParam(required = false) MultipartFile banner,
+                                                        @RequestParam(required = false) MultipartFile darkLogo,
+                                                        @RequestParam(required = false) MultipartFile darkBanner) throws IOException {
+        String logoUrl = null;
+        if (logo != null && !logo.isEmpty()) {
+            logoUrl = fileStorageService.saveFile(logo);
+        }
+
+        String bannerUrl = null;
+        if (banner != null && !banner.isEmpty()) {
+            bannerUrl = fileStorageService.saveFile(banner);
+        }
+
+        String darkLogoUrl = null;
+        if (darkLogo != null && !darkLogo.isEmpty()) {
+            darkLogoUrl = fileStorageService.saveFile(darkLogo);
+        }
+
+        String darkBannerUrl = null;
+        if (darkBanner != null && !darkBanner.isEmpty()) {
+            darkBannerUrl = fileStorageService.saveFile(darkBanner);
+        }
+
+        StoreSettings storeSettings = new StoreSettings();
+        storeSettings.setStoreName(storeName);
+        storeSettings.setLogoUrl(logoUrl);
+        storeSettings.setBannerUrl(bannerUrl);
+        storeSettings.setDarkLogoUrl(darkLogoUrl);
+        storeSettings.setDarkBannerUrl(darkBannerUrl);
+        storeSettingsService.updateSetting(storeSettings);
+        return ResponseEntity.ok(storeSettings);
+    }
+}

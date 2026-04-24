@@ -1,0 +1,74 @@
+{
+  "navbar": {
+    "home": "خانه",
+    "products": "محصولات",
+    "about": "درباره ما",
+    "contact": "تماس با ما",
+    "login": "ورود",
+    "logout": "خروج",
+    "register": "ثبت نام",
+    "contactUs": "تماس با ما",
+    "aboutUs": "درباره ما",
+    "categories": "دسته‌بندی‌ها"
+  },
+  "product": {
+    "title": "محصولات",
+    "addToCart": "افزودن به سبد",
+    "price": "قیمت",
+    "description": "توضیحات",
+    "viewDetails": "مشاهده جزئیات",
+    "noProducts": "هیچ محصولی موجود نیست",
+    "newProducts": "محصولات جدید",
+    "topSellers": "پرفروش‌ترین‌ها"
+  },
+  "search": {
+    "placeholder": "جستجوی محصولات...",
+    "search": "جستجو",
+    "productName": "نام محصول",
+    "category": "دسته بندی",
+    "subcategory": "زیردسته",
+    "allCategories": "همه دسته بندی ها",
+    "allSubcategories": "همه زیردسته ها",
+    "clear": "پاک کردن"
+  },
+  "auth": {
+    "welcome": "خوش آمدید",
+    "logout": "آیا مطمئن هستید که می‌خواهید خروج کنید؟",
+    "loginRequired": "برای ادامه لطفا وارد شوید",
+    "loginSignup": "ورود/ثبت نام",
+    "profile": "پروفایل",
+    "logoutButton": "خروج"
+  },
+  "common": {
+    "loading": "درحال بارگیری...",
+    "error": "خطا",
+    "success": "موفق",
+    "cancel": "لغو",
+    "save": "ذخیره",
+    "delete": "حذف",
+    "edit": "ویرایش",
+    "more": "بیشتر",
+    "outOfStock": "ناموجود"
+  },
+  "footer": {
+    "brandLabel": "فروشگاه رسمی",
+    "quickLinks": "لینک های سریع",
+    "description": "محصولات منتخب، پیشنهادهای فصلی و تجربه خریدی سریع، شفاف و قابل اعتماد را در هر زبان دنبال کنید.",
+    "tagline": "خرید مدرن با بومی سازی دقیق.",
+    "expressDelivery": "ارسال اکسپرس",
+    "refund": "ضمانت بازگشت وجه",
+    "originalProducts": "محصولات اصل",
+    "copyright": "© {{year}} {{storeName}}. تمامی حقوق محفوظ است.",
+    "logoAlt": "لوگوی {{storeName}}"
+  },
+  "menu": {
+    "categories": "دسته‌بندی‌ها"
+  },
+  "categories": {
+    "electronics": "الکترونیک",
+    "clothing": "پوشاک",
+    "books": "کتاب‌ها",
+    "home": "خانه و باغ",
+    "sports": "ورزش و فضای باز"
+  }
+}

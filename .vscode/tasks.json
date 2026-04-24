@@ -1,0 +1,39 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Start Admin Frontend",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"--prefix",
+				"admin-frontend",
+				"run",
+				"dev"
+			],
+			"isBackground": true
+		},
+		{
+			"label": "Start Store Frontend",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"--prefix",
+				"store-frontend",
+				"run",
+				"dev"
+			],
+			"isBackground": true
+		},
+		{
+			"label": "Start Backend Server",
+			"type": "shell",
+			"command": "cd backend/ecommerce &&",
+			"args": [
+				"./mvnw",
+				"spring-boot:run"
+			],
+			"isBackground": true
+		}
+	]
+}

@@ -1,0 +1,94 @@
+package com.notshahrad.ecommerce.controller.admin;
+
+import com.notshahrad.ecommerce.dto.product.ProductMapper;
+import com.notshahrad.ecommerce.dto.product.ProductResponse;
+import com.notshahrad.ecommerce.dto.product.SaveProductRequest;
+import com.notshahrad.ecommerce.dto.product.UpdateProductRequest;
+import com.notshahrad.ecommerce.entity.Product;
+import com.notshahrad.ecommerce.enums.ProductStockType;
+import com.notshahrad.ecommerce.util.FileStorageService;
+import com.notshahrad.ecommerce.service.ProductService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
+
+import java.io.IOException;
+
+@RestController
+@PreAuthorize("hasRole('ADMIN')")
+@RequestMapping("/admin/product")
+public class AdminProductController {
+
+    private final ProductService productService;
+    private final ProductMapper productMapper;
+    private final FileStorageService fileStorageService;
+
+    @Autowired
+    public AdminProductController(ProductService productService,
+                                  ProductMapper productMapper,
+                                  FileStorageService fileStorageService) {
+        this.productService = productService;
+        this.productMapper = productMapper;
+        this.fileStorageService = fileStorageService;
+    }
+
+    @PostMapping("/save")
+    public ResponseEntity<ProductResponse> saveProduct(
+            @RequestParam String name,
+            @RequestParam String description,
+            @RequestParam Long baseUnitId,
+            @RequestParam Long subCategoryId,
+            @RequestParam ProductStockType productStockType,
+            @RequestParam(required = false) MultipartFile image,
+            @RequestParam Long priority) throws IOException {
+
+        String imageUrl = null;
+        if (image != null && !image.isEmpty()) {
+            imageUrl = fileStorageService.saveFile(image);
+        }
+
+        SaveProductRequest request = new SaveProductRequest(name, description, imageUrl, baseUnitId, subCategoryId, productStockType, priority);
+        Product product = productMapper.saveProductRequestToProduct(request);
+        Product saved = productService.save(product);
+        ProductResponse productResponse = productMapper.productToProductResponse(saved);
+        return ResponseEntity.ok().body(productResponse);
+    }
+
+    @PutMapping("/update")
+    public ResponseEntity<ProductResponse> updateProduct(
+            @RequestParam Long id,
+            @RequestParam String name,
+            @RequestParam String description,
+            @RequestParam Long baseUnitId,
+            @RequestParam Long subCategoryId,
+            @RequestParam ProductStockType productStockType,
+            @RequestParam(required = false) MultipartFile image,
+            @RequestParam Long priority) throws IOException {
+
+        String imageUrl = null;
+        if (image != null && !image.isEmpty()) {
+            imageUrl = fileStorageService.saveFile(image);
+        }
+
+        UpdateProductRequest request = new UpdateProductRequest(id, name, description, imageUrl, baseUnitId, subCategoryId, productStockType,priority);
+        Product product = productMapper.updateProductRequestToProduct(request);
+        Product updated = productService.update(product);
+        ProductResponse productResponse = productMapper.productToProductResponse(updated);
+        return ResponseEntity.ok().body(productResponse);
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteProduct(@PathVariable Long id){
+        productService.deleteById(id);
+        return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
+    }
+}
