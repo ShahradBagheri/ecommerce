@@ -1,0 +1,59 @@
+{
+  "navbar": {
+    "home": "Accueil",
+    "products": "Produits",
+    "about": "À propos",
+    "contact": "Contact",
+    "login": "Connexion",
+    "logout": "Déconnexion",
+    "register": "S'inscrire",
+    "contactUs": "Nous Contacter",
+    "aboutUs": "À Propos de Nous"
+  },
+  "product": {
+    "title": "Produits",
+    "addToCart": "Ajouter au panier",
+    "price": "Prix",
+    "description": "Description",
+    "viewDetails": "Voir les détails",
+    "noProducts": "Aucun produit disponible",
+    "newProducts": "Nouveaux Produits",
+    "topSellers": "Meilleures Ventes"
+  },
+  "search": {
+    "placeholder": "Rechercher des produits...",
+    "search": "Rechercher",
+    "productName": "Nom du produit",
+    "category": "Catégorie",
+    "subcategory": "Sous-catégorie",
+    "allCategories": "Toutes les catégories",
+    "allSubcategories": "Toutes les sous-catégories",
+    "clear": "Effacer"
+  },
+  "auth": {
+    "welcome": "Bienvenue",
+    "logout": "Êtes-vous sûr de vouloir vous déconnecter?",
+    "loginRequired": "Veuillez vous connecter pour continuer"
+  },
+  "common": {
+    "loading": "Chargement...",
+    "error": "Erreur",
+    "success": "Succès",
+    "cancel": "Annuler",
+    "save": "Enregistrer",
+    "delete": "Supprimer",
+    "edit": "Modifier",
+    "outOfStock": "Rupture de stock"
+  },
+  "footer": {
+    "brandLabel": "Boutique Officielle",
+    "quickLinks": "Liens Rapides",
+    "description": "Découvrez des produits sélectionnés, des offres saisonnières et une expérience d'achat conçue pour rester rapide, claire et fiable dans chaque langue.",
+    "tagline": "Un shopping moderne, soigneusement localisé.",
+    "expressDelivery": "Livraison express",
+    "refund": "Garantie de remboursement",
+    "originalProducts": "Produits originaux",
+    "copyright": "© {{year}} {{storeName}}. Tous droits réservés.",
+    "logoAlt": "Logo de {{storeName}}"
+  }
+}

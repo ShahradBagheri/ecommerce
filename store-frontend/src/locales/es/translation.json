@@ -1,0 +1,59 @@
+{
+  "navbar": {
+    "home": "Inicio",
+    "products": "Productos",
+    "about": "Acerca de",
+    "contact": "Contacto",
+    "login": "Iniciar sesión",
+    "logout": "Cerrar sesión",
+    "register": "Registrarse",
+    "contactUs": "Contáctenos",
+    "aboutUs": "Acerca de Nosotros"
+  },
+  "product": {
+    "title": "Productos",
+    "addToCart": "Agregar al carrito",
+    "price": "Precio",
+    "description": "Descripción",
+    "viewDetails": "Ver detalles",
+    "noProducts": "No hay productos disponibles",
+    "newProducts": "Nuevos Productos",
+    "topSellers": "Más Vendidos"
+  },
+  "search": {
+    "placeholder": "Buscar productos...",
+    "search": "Buscar",
+    "productName": "Nombre del producto",
+    "category": "Categoría",
+    "subcategory": "Subcategoría",
+    "allCategories": "Todas las categorías",
+    "allSubcategories": "Todas las subcategorías",
+    "clear": "Limpiar"
+  },
+  "auth": {
+    "welcome": "Bienvenido",
+    "logout": "¿Está seguro de que desea cerrar sesión?",
+    "loginRequired": "Por favor inicie sesión para continuar"
+  },
+  "common": {
+    "loading": "Cargando...",
+    "error": "Error",
+    "success": "Éxito",
+    "cancel": "Cancelar",
+    "save": "Guardar",
+    "delete": "Eliminar",
+    "edit": "Editar",
+    "outOfStock": "Agotado"
+  },
+  "footer": {
+    "brandLabel": "Tienda Oficial",
+    "quickLinks": "Enlaces Rápidos",
+    "description": "Descubra productos seleccionados, ofertas de temporada y una experiencia de compra pensada para sentirse rápida, clara y confiable en cualquier idioma.",
+    "tagline": "Compras modernas, cuidadosamente localizadas.",
+    "expressDelivery": "Entrega exprés",
+    "refund": "Garantía de reembolso",
+    "originalProducts": "Productos originales",
+    "copyright": "© {{year}} {{storeName}}. Todos los derechos reservados.",
+    "logoAlt": "Logotipo de {{storeName}}"
+  }
+}

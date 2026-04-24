@@ -1,0 +1,12 @@
+package com.notshahrad.ecommerce.dto.showcaseitem;
+
+public record UpdateShowcaseItemRequest(
+        Long id,
+        Long productId,
+        Long categoryId,
+        Long subcategoryId,
+        String imageUrl,
+        Boolean mini,
+        Long priority
+) {
+}

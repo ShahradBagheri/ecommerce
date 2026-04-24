@@ -1,0 +1,10 @@
+package com.notshahrad.ecommerce.dto.productvariant;
+
+import java.math.BigDecimal;
+
+public record SaveProductVariantRequest(String name,
+                                        Long productId,
+                                        BigDecimal amount,
+                                        Long unitId,
+                                        BigDecimal baseUnitAmount) {
+}

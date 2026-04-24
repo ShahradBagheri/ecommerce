@@ -1,0 +1,72 @@
+{
+  "navbar": {
+    "home": "Home",
+    "products": "Products",
+    "about": "About",
+    "contact": "Contact",
+    "login": "Login",
+    "logout": "Logout",
+    "register": "Register",
+    "contactUs": "Contact Us",
+    "aboutUs": "About Us"
+  },
+  "product": {
+    "title": "Products",
+    "addToCart": "Add to Cart",
+    "price": "Price",
+    "description": "Description",
+    "viewDetails": "View Details",
+    "noProducts": "No products available",
+    "newProducts": "New Products",
+    "topSellers": "Top Sellers"
+  },
+  "search": {
+    "placeholder": "Search products...",
+    "search": "Search",
+    "productName": "Product name",
+    "category": "Category",
+    "subcategory": "Subcategory",
+    "allCategories": "All categories",
+    "allSubcategories": "All subcategories",
+    "clear": "Clear"
+  },
+  "auth": {
+    "welcome": "Welcome",
+    "logout": "Are you sure you want to logout?",
+    "loginRequired": "Please login to continue",
+    "loginSignup": "Login/Signup",
+    "profile": "Profile",
+    "logoutButton": "Logout"
+  },
+  "common": {
+    "loading": "Loading...",
+    "error": "Error",
+    "success": "Success",
+    "cancel": "Cancel",
+    "save": "Save",
+    "delete": "Delete",
+    "edit": "Edit",
+    "outOfStock": "Out of Stock"
+  },
+  "footer": {
+    "brandLabel": "Official Store",
+    "quickLinks": "Quick Links",
+    "description": "Discover curated products, seasonal offers, and a shopping experience designed to feel fast, clear, and reliable in every language.",
+    "tagline": "Modern shopping, thoughtfully localized.",
+    "expressDelivery": "Express delivery",
+    "refund": "Refund guarantee",
+    "originalProducts": "Original products",
+    "copyright": "© {{year}} {{storeName}}. All rights reserved.",
+    "logoAlt": "{{storeName}} logo"
+  },
+  "menu": {
+    "categories": "Categories"
+  },
+  "categories": {
+    "electronics": "Electronics",
+    "clothing": "Clothing",
+    "books": "Books",
+    "home": "Home & Garden",
+    "sports": "Sports & Outdoors"
+  }
+}
