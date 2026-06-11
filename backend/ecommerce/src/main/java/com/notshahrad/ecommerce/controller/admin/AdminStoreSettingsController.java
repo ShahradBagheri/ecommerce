@@ -28,7 +28,14 @@ public class AdminStoreSettingsController {
                                                         @RequestParam(required = false) MultipartFile logo,
                                                         @RequestParam(required = false) MultipartFile banner,
                                                         @RequestParam(required = false) MultipartFile darkLogo,
-                                                        @RequestParam(required = false) MultipartFile darkBanner) throws IOException {
+                                                        @RequestParam(required = false) MultipartFile darkBanner,
+                                                        @RequestParam(required = false) String storeTelephone,
+                                                        @RequestParam(required = false) String storeEmail,
+                                                        @RequestParam(required = false) String storeMobile,
+                                                        @RequestParam(required = false) String storeAddress,
+                                                        @RequestParam(required = false) String storeTelegramUrl,
+                                                        @RequestParam(required = false) String storeInstagramUrl,
+                                                        @RequestParam(required = false) String storeLanguage) throws IOException {
         String logoUrl = null;
         if (logo != null && !logo.isEmpty()) {
             logoUrl = fileStorageService.saveFile(logo);
@@ -55,6 +62,15 @@ public class AdminStoreSettingsController {
         storeSettings.setBannerUrl(bannerUrl);
         storeSettings.setDarkLogoUrl(darkLogoUrl);
         storeSettings.setDarkBannerUrl(darkBannerUrl);
+        storeSettings.setStoreTelephone(storeTelephone);
+        storeSettings.setStoreEmail(storeEmail);
+        storeSettings.setStoreMobile(storeMobile);
+        storeSettings.setStoreAddress(storeAddress);
+        storeSettings.setStoreTelegramUrl(storeTelegramUrl);
+        storeSettings.setStoreInstagramUrl(storeInstagramUrl);
+        if (storeLanguage != null && !storeLanguage.isEmpty()) {
+            storeSettings.setStoreLanguage(com.notshahrad.ecommerce.enums.Language.valueOf(storeLanguage.toUpperCase()));
+        }
         storeSettingsService.updateSetting(storeSettings);
         return ResponseEntity.ok(storeSettings);
     }

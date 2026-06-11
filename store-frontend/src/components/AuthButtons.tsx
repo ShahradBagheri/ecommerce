@@ -1,11 +1,12 @@
 import { useState, type ReactElement } from 'react'
+import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAuth } from '../contexts/AuthContext'
 import { ChevronDown } from 'lucide-react'
 
 export default function AuthButtons(): ReactElement {
   const { t } = useTranslation()
-  const { isAuthenticated, user } = useAuth()
+  const { isAuthenticated, user, logout } = useAuth()
   const [isDropdownOpen, setIsDropdownOpen] = useState(false)
 
   return (
@@ -21,14 +22,15 @@ export default function AuthButtons(): ReactElement {
           </button>
           {isDropdownOpen && (
             <div className="absolute right-0 top-full mt-2 w-48 rounded-xl bg-white dark:bg-gray-800 shadow-xl border border-gray-100 dark:border-gray-700 z-50 overflow-hidden">
-              <a
-                href="/profile"
+              <Link
+                to="/profile"
                 className="block px-4 py-3 text-sm text-gray-700 dark:text-gray-300 hover:bg-blue-50 dark:hover:bg-gray-700 transition-colors duration-300 ease-out"
               >
                 {t('auth.profile')}
-              </a>
+              </Link>
               <button
-                onClick={() => {
+                onClick={async () => {
+                  await logout()
                   setIsDropdownOpen(false)
                 }}
                 className="w-full text-left px-4 py-3 text-sm text-gray-700 dark:text-gray-300 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors duration-300 ease-out border-t border-gray-100 dark:border-gray-700"
@@ -39,12 +41,12 @@ export default function AuthButtons(): ReactElement {
           )}
         </div>
       ) : (
-        <a
-          href="/signin"
-            className="rounded-full bg-gray-200 hover:bg-gray-300 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-900 dark:text-white px-3 py-2 text-sm font-medium transition-all duration-300 ease-out"
+        <Link
+          to="/login"
+          className="rounded-full bg-gray-200 hover:bg-gray-300 dark:bg-gray-700 dark:hover:bg-gray-600 text-gray-900 dark:text-white px-3 py-2 text-sm font-medium transition-all duration-300 ease-out"
         >
           {t('auth.loginSignup')}
-        </a>
+        </Link>
       )}
     </div>
   )

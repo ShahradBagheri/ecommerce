@@ -346,6 +346,13 @@ export interface StoreSettingsResponse {
   bannerUrl: string;
   darkLogoUrl: string;
   darkBannerUrl: string;
+  storeTelephone: string;
+  storeEmail: string;
+  storeMobile: string;
+  storeAddress: string;
+  storeTelegramUrl: string;
+  storeInstagramUrl: string;
+  storeLanguage: string;
 }
 
 export interface UpdateStoreSettingsRequest {
@@ -354,6 +361,13 @@ export interface UpdateStoreSettingsRequest {
   bannerUrl?: string;
   darkLogoUrl?: string;
   darkBannerUrl?: string;
+  storeTelephone?: string;
+  storeEmail?: string;
+  storeMobile?: string;
+  storeAddress?: string;
+  storeTelegramUrl?: string;
+  storeInstagramUrl?: string;
+  storeLanguage?: string;
 }
 
 class ApiService {

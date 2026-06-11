@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useCallback, type ReactNode, type ReactElement } from 'react'
+import { createContext, useContext, useEffect, useState, useCallback, type ReactNode, type ReactElement } from 'react'
 import apiService from '../services/apiService'
 import { User, LoginRequest, SignupRequest } from '../types/api'
 
@@ -6,8 +6,8 @@ interface AuthContextType {
   user: User | null
   loading: boolean
   error: string | null
-  login: (email: string, password: string) => Promise<User>
-  signup: (name: string, email: string, password: string) => Promise<User>
+  login: (identifier: string, password: string) => Promise<User>
+  signup: (phoneNumber: string, password: string, email?: string, address?: string) => Promise<User>
   logout: () => Promise<void>
   isAuthenticated: boolean
 }
@@ -19,19 +19,47 @@ interface AuthProviderProps {
 }
 
 export function AuthProvider({ children }: AuthProviderProps): ReactElement {
-  const [user, setUser] = useState<User | null>(null)
+  const [user, setUser] = useState<User | null>(() => {
+    const rawUser = localStorage.getItem('authUser')
+
+    if (!rawUser) {
+      return null
+    }
+
+    try {
+      return JSON.parse(rawUser) as User
+    } catch {
+      localStorage.removeItem('authUser')
+      return null
+    }
+  })
   const [loading, setLoading] = useState<boolean>(false)
   const [error, setError] = useState<string | null>(null)
 
-  const login = useCallback(async (email: string, password: string): Promise<User> => {
+  useEffect(() => {
+    if (user) {
+      localStorage.setItem('authUser', JSON.stringify(user))
+      return
+    }
+
+    localStorage.removeItem('authUser')
+  }, [user])
+
+  const login = useCallback(async (identifier: string, password: string): Promise<User> => {
     setLoading(true)
     setError(null)
     try {
-      const response = await apiService.login({ email, password } as LoginRequest)
+      const response = await apiService.login({
+        identifier,
+        password,
+        userAgent: window.navigator.userAgent
+      } as LoginRequest)
+
       const userData: User = {
-        id: response.user?.id || '1',
-        email,
-        name: response.user?.name || email.split('@')[0]
+        id: String(response.user?.id || identifier),
+        email: response.user?.email || undefined,
+        name: response.user?.phoneNumber || response.user?.username || identifier,
+        phoneNumber: response.user?.phoneNumber || undefined
       }
       setUser(userData)
       return userData
@@ -44,15 +72,28 @@ export function AuthProvider({ children }: AuthProviderProps): ReactElement {
     }
   }, [])
 
-  const signup = useCallback(async (name: string, email: string, password: string): Promise<User> => {
+  const signup = useCallback(async (
+    phoneNumber: string,
+    password: string,
+    email?: string,
+    address?: string
+  ): Promise<User> => {
     setLoading(true)
     setError(null)
     try {
-      const response = await apiService.signup({ name, email, password } as SignupRequest)
+      const response = await apiService.signup({
+        phoneNumber,
+        password,
+        email: email || undefined,
+        address: address || undefined,
+        userAgent: window.navigator.userAgent
+      } as SignupRequest)
+
       const userData: User = {
-        id: response.user?.id || '1',
-        email,
-        name
+        id: String(response.user?.id || phoneNumber),
+        email: response.user?.email || email || undefined,
+        name: response.user?.phoneNumber || phoneNumber,
+        phoneNumber: response.user?.phoneNumber || phoneNumber
       }
       setUser(userData)
       return userData
@@ -73,6 +114,7 @@ export function AuthProvider({ children }: AuthProviderProps): ReactElement {
     } finally {
       setUser(null)
       setError(null)
+      localStorage.removeItem('authUser')
     }
   }, [])
 
@@ -83,7 +125,7 @@ export function AuthProvider({ children }: AuthProviderProps): ReactElement {
     login,
     signup,
     logout,
-    isAuthenticated: !!user
+    isAuthenticated: !!user || apiService.isAuthenticated()
   }
 
   return (

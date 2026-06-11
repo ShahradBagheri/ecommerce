@@ -44,6 +44,7 @@ function App(): ReactElement {
 
         {/* Routes without Layout (auth pages) */}
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/signin" element={<LoginPage />} />
         <Route path="/signup" element={<SignupPage />} />
       </Routes>
     </Router>

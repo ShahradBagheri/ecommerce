@@ -24,39 +24,48 @@ public class ProductRepositoryImpl implements ProductRepositoryCustom {
     public Page<ProductCard> findProductCard(ProductCardFilter filter, Pageable pageable) {
 
         StringBuilder sql = new StringBuilder("""
-            SELECT DISTINCT ON (p.id)
-                p.id AS product_id,
-                p.name AS product_name,
-                p.image_url AS product_image_url,
-                pp.base_price,
-                pp.sale_price,
-                CASE
-                    WHEN pp.base_price > 0 THEN
-                        ((pp.base_price - pp.sale_price) / pp.base_price) * 100
-                    ELSE 0
-                END AS discount_percentage,
-                COALESCE(sales.total_sold, 0) AS total_sold,
-                p.created_at,
-                CASE WHEN ps.quantity > 0 THEN TRUE ELSE FALSE END AS has_stock
-            FROM product p
-            JOIN product_variant pv ON pv.product_id = p.id
-            JOIN product_price pp ON pp.variant_id = pv.id
-            JOIN product_stock ps ON ps.product_id = p.id
-            JOIN subcategory sc ON p.subcategory_id = sc.id
-            JOIN category c ON sc.category_id = c.id
-            LEFT JOIN LATERAL (
-                SELECT SUM(oi.quantity) AS total_sold
-                FROM order_item oi
-                JOIN product_variant pv2 ON oi.product_variant_id = pv2.id
-                WHERE pv2.product_id = p.id
-            ) sales ON true
-            WHERE
-                pp.start_date <= CURRENT_DATE
-                AND (pp.end_date IS NULL OR pp.end_date >= CURRENT_DATE)
-                AND (CAST(:name AS TEXT) IS NULL OR LOWER(p.name) LIKE LOWER(CONCAT('%', :name, '%')))
-                AND (CAST(:subcategoryId AS BIGINT) IS NULL OR sc.id = :subcategoryId)
-                AND (CAST(:categoryId AS BIGINT) IS NULL OR c.id = :categoryId)
-        """);
+        SELECT DISTINCT ON (p.id)
+            p.id AS product_id,
+            p.name AS product_name,
+            p.image_url AS product_image_url,
+            pp.base_price,
+            pp.sale_price,
+            CASE
+                WHEN pp.base_price > 0 THEN
+                    ((pp.base_price - pp.sale_price) / pp.base_price) * 100
+                ELSE 0
+            END AS discount_percentage,
+            COALESCE(sales.total_sold, 0) AS total_sold,
+            p.created_at,
+            CASE WHEN ps.quantity > 0 THEN TRUE ELSE FALSE END AS has_stock
+        FROM product p
+        JOIN product_variant pv ON pv.product_id = p.id
+        JOIN product_price pp ON pp.variant_id = pv.id
+        JOIN product_stock ps ON ps.product_id = p.id
+        JOIN subcategory sc ON p.subcategory_id = sc.id
+        JOIN category c ON sc.category_id = c.id
+        LEFT JOIN LATERAL (
+            SELECT SUM(oi.quantity) AS total_sold
+            FROM order_item oi
+            JOIN product_variant pv2 ON oi.product_variant_id = pv2.id
+            WHERE pv2.product_id = p.id
+        ) sales ON true
+        WHERE
+            pp.start_date <= CURRENT_DATE
+            AND (pp.end_date IS NULL OR pp.end_date >= CURRENT_DATE)
+    """);
+
+        if (filter != null && filter.name() != null && !filter.name().isBlank()) {
+            sql.append(" AND LOWER(p.name) LIKE LOWER(CONCAT('%', :name, '%')) ");
+        }
+        if (filter != null && filter.subcategoryId() != null) {
+            sql.append(" AND sc.id = :subcategoryId ");
+        }
+
+        if (filter != null && filter.categoryId() != null) {
+            sql.append(" AND c.id = :categoryId ");
+        }
+
         sql.append(" ORDER BY p.id, ");
 
         if (filter != null && filter.productSortType() != null) {
@@ -68,61 +77,75 @@ public class ProductRepositoryImpl implements ProductRepositoryCustom {
         }
 
         sql.append("""
-            (ps.quantity > 0) DESC,
-            COALESCE(pp.sale_price, pp.base_price) ASC,
-            p.priority ASC
-        """);
+        (ps.quantity > 0) DESC,
+        COALESCE(pp.sale_price, pp.base_price) ASC,
+        p.priority ASC
+    """);
 
         Query query = entityManager.createNativeQuery(sql.toString());
+        if (filter != null && filter.name() != null && !filter.name().isBlank()) {
+            query.setParameter("name", filter.name());
+        }
 
-        query.setParameter("name",
-                filter != null ? filter.name() : null);
-        query.setParameter("subcategoryId",
-                filter != null ? filter.subcategoryId() : null);
-        query.setParameter("categoryId",
-                filter != null ? filter.categoryId() : null);
+        if (filter != null && filter.subcategoryId() != null) {
+            query.setParameter("subcategoryId", filter.subcategoryId());
+        }
 
+        if (filter != null && filter.categoryId() != null) {
+            query.setParameter("categoryId", filter.categoryId());
+        }
         query.setFirstResult((int) pageable.getOffset());
         query.setMaxResults(pageable.getPageSize());
 
-        @SuppressWarnings("unchecked")
         List<Object[]> results = query.getResultList();
 
         List<ProductCard> productCards = results.stream()
                 .map(r -> new ProductCard(
-                        ((Number) r[0]).longValue(), // id
-                        (String) r[1],               // name
-                        (String) r[2],               // image_url
-                        (BigDecimal) r[3],           // base_price
-                        (BigDecimal) r[4],           // sale_price
-                        r[5] != null ? ((Number) r[5]).longValue() : null, // discount %
-                        mapBoolean(r[8])             // has_stock
+                        ((Number) r[0]).longValue(),
+                        (String) r[1],
+                        (String) r[2],
+                        (BigDecimal) r[3],
+                        (BigDecimal) r[4],
+                        r[5] != null ? ((Number) r[5]).longValue() : null,
+                        mapBoolean(r[8])
                 ))
                 .toList();
 
-        String countSql = """
-            SELECT COUNT(DISTINCT p.id)
-            FROM product p
-            JOIN product_variant pv ON pv.product_id = p.id
-            JOIN product_price pp ON pp.variant_id = pv.id
-            JOIN subcategory sc ON p.subcategory_id = sc.id
-            JOIN category c ON sc.category_id = c.id
-            WHERE
-                pp.start_date <= CURRENT_DATE
-                AND (pp.end_date IS NULL OR pp.end_date >= CURRENT_DATE)
-                AND (CAST(:name AS TEXT) IS NULL OR LOWER(p.name) LIKE LOWER(CONCAT('%', :name, '%')))
-                AND (CAST(:subcategoryId AS BIGINT) IS NULL OR sc.id = :subcategoryId)
-                AND (CAST(:categoryId AS BIGINT) IS NULL OR c.id = :categoryId)
-        """;
+        StringBuilder countSql = new StringBuilder("""
+        SELECT COUNT(DISTINCT p.id)
+        FROM product p
+        JOIN product_variant pv ON pv.product_id = p.id
+        JOIN product_price pp ON pp.variant_id = pv.id
+        JOIN subcategory sc ON p.subcategory_id = sc.id
+        JOIN category c ON sc.category_id = c.id
+        WHERE
+            pp.start_date <= CURRENT_DATE
+            AND (pp.end_date IS NULL OR pp.end_date >= CURRENT_DATE)
+    """);
+        if (filter != null && filter.name() != null && !filter.name().isBlank()) {
+            countSql.append(" AND LOWER(p.name) LIKE LOWER(CONCAT('%', :name, '%')) ");
+        }
+        if (filter != null && filter.subcategoryId() != null) {
+            countSql.append(" AND sc.id = :subcategoryId ");
+        }
 
-        Query countQuery = entityManager.createNativeQuery(countSql);
+        if (filter != null && filter.categoryId() != null) {
+            countSql.append(" AND c.id = :categoryId ");
+        }
 
-        countQuery.setParameter("name",
-                filter != null ? filter.name() : null);
-        countQuery.setParameter("subcategoryId",
-                filter != null ? filter.subcategoryId() : null);
-        countQuery.setParameter("categoryId",
-                filter != null ? filter.categoryId() : null);
+        Query countQuery = entityManager.createNativeQuery(countSql.toString());
+
+        if (filter != null && filter.name() != null && !filter.name().isBlank()) {
+            countQuery.setParameter("name", filter.name());
+        }
+
+        if (filter != null && filter.subcategoryId() != null) {
+            countQuery.setParameter("subcategoryId", filter.subcategoryId());
+        }
+
+        if (filter != null && filter.categoryId() != null) {
+            countQuery.setParameter("categoryId", filter.categoryId());
+        }
 
         Number total = (Number) countQuery.getSingleResult();
         long totalCount = total.longValue();

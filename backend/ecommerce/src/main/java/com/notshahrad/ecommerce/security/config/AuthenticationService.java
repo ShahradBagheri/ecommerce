@@ -16,6 +16,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 @Service
@@ -61,18 +62,18 @@ public class AuthenticationService {
                 "role", role
         );
 
+        UserDetails userDetails = (UserDetails) authentication.getPrincipal();
+        User user = userService.findByUsername(userDetails.getUsername())
+                .orElseThrow();
+
         String accessToken = jwtService.generateAccessToken(
-                request.username(),
+                user.getUsername(),
                 claims
         );
 
         String refreshToken = jwtService.generateRefreshToken(
-                request.username()
+                user.getUsername()
         );
-
-        UserDetails userDetails = (UserDetails) authentication.getPrincipal();
-        User user = userService.findByUsername(userDetails.getUsername())
-                .orElseThrow();
 
         String deviceId = request.deviceId();
 
@@ -83,7 +84,7 @@ public class AuthenticationService {
 
         refreshTokenService.createRefreshToken(user, refreshToken, deviceId, userAgent);
 
-        return new AuthResponse(accessToken, refreshToken);
+        return new AuthResponse(accessToken, refreshToken, toAuthUserResponse(user));
     }
 
     public RefreshResponse refreshToken(RefreshRequest request) {
@@ -149,11 +150,11 @@ public class AuthenticationService {
     public AuthResponse signup(SignupRequest request) {
 
         if (userService.existsByUsername(request.username())) {
-            throw new RuntimeException("Username already taken");
+            throw new IllegalArgumentException("Username already taken");
         }
 
         if (userService.existsByEmail(request.email())) {
-            throw new RuntimeException("Email already registered");
+            throw new IllegalArgumentException("Email already registered");
         }
 
         User user = new User();
@@ -179,7 +180,76 @@ public class AuthenticationService {
         String deviceId = UUID.randomUUID().toString();
 
         refreshTokenService.createRefreshToken(user,refreshToken,deviceId,request.userAgent());
-        return new AuthResponse(accessToken, refreshToken);
+        return new AuthResponse(accessToken, refreshToken, toAuthUserResponse(user));
+    }
+
+    public AuthResponse storeLogin(StoreLoginRequest request) {
+        Authentication authentication = authenticationManager.authenticate(
+                new UsernamePasswordAuthenticationToken(
+                        normalizeIdentifier(request.identifier()),
+                        request.password()
+                )
+        );
+
+        SecurityContextHolder.getContext().setAuthentication(authentication);
+
+        UserDetails userDetails = (UserDetails) authentication.getPrincipal();
+        User user = userService.findByUsername(userDetails.getUsername())
+                .orElseThrow(() -> new IllegalArgumentException("User not found"));
+
+        String role = authentication.getAuthorities()
+                .iterator()
+                .next()
+                .getAuthority();
+
+        Map<String, Object> claims = Map.of("role", role);
+        String accessToken = jwtService.generateAccessToken(user.getUsername(), claims);
+        String refreshToken = jwtService.generateRefreshToken(user.getUsername());
+
+        String deviceId = request.deviceId();
+        if (deviceId == null || deviceId.isBlank()) {
+            deviceId = UUID.randomUUID().toString();
+        }
+
+        refreshTokenService.createRefreshToken(user, refreshToken, deviceId, request.userAgent());
+        return new AuthResponse(accessToken, refreshToken, toAuthUserResponse(user));
+    }
+
+    public AuthResponse storeSignup(StoreSignupRequest request) {
+        String normalizedPhoneNumber = normalizePhoneNumber(request.phoneNumber());
+        String normalizedEmail = normalizeOptional(request.email());
+        String normalizedAddress = normalizeOptional(request.address());
+
+        if (userService.existsByPhoneNumber(normalizedPhoneNumber)) {
+            throw new IllegalArgumentException("Phone number already registered");
+        }
+
+        if (normalizedEmail != null && userService.existsByEmail(normalizedEmail)) {
+            throw new IllegalArgumentException("Email already registered");
+        }
+
+        User user = new User();
+        user.setUsername(normalizedPhoneNumber);
+        user.setPhoneNumber(normalizedPhoneNumber);
+        user.setEmail(normalizedEmail);
+        user.setAddress(normalizedAddress);
+        user.setPassword(securityConfig.passwordEncoder().encode(request.password()));
+        user.setRole(Role.USER);
+
+        userService.save(user);
+
+        UserDetails userDetails = org.springframework.security.core.userdetails.User
+                .withUsername(user.getUsername())
+                .password(user.getPassword())
+                .authorities(user.getRole().name())
+                .build();
+
+        String accessToken = jwtService.generateAccessToken(userDetails);
+        String refreshToken = jwtService.generateRefreshToken(userDetails);
+        String deviceId = UUID.randomUUID().toString();
+
+        refreshTokenService.createRefreshToken(user, refreshToken, deviceId, request.userAgent());
+        return new AuthResponse(accessToken, refreshToken, toAuthUserResponse(user));
     }
 
     public void validateToken(String header) {
@@ -194,5 +264,45 @@ public class AuthenticationService {
 
         User user = userService.findByUsername(username)
                 .orElseThrow(() -> new RuntimeException("User not found"));
+    }
+
+    private AuthUserResponse toAuthUserResponse(User user) {
+        return new AuthUserResponse(
+                user.getId(),
+                user.getUsername(),
+                user.getEmail(),
+                user.getPhoneNumber()
+        );
+    }
+
+    private String normalizePhoneNumber(String phoneNumber) {
+        String normalized = normalizeIdentifier(phoneNumber)
+                .replace(" ", "")
+                .replace("-", "")
+                .replace("(", "")
+                .replace(")", "");
+
+        if (normalized.isBlank()) {
+            throw new IllegalArgumentException("Phone number is required");
+        }
+
+        return normalized;
+    }
+
+    private String normalizeIdentifier(String identifier) {
+        if (identifier == null) {
+            throw new IllegalArgumentException("Identifier is required");
+        }
+
+        return identifier.trim();
+    }
+
+    private String normalizeOptional(String value) {
+        if (value == null) {
+            return null;
+        }
+
+        String trimmed = value.trim();
+        return Objects.equals(trimmed, "") ? null : trimmed;
     }
 }
