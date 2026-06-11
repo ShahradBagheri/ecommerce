@@ -14,6 +14,13 @@ export default function StoreManagement() {
 
   const [formData, setFormData] = useState({
     storeName: "",
+    storeTelephone: "",
+    storeEmail: "",
+    storeMobile: "",
+    storeAddress: "",
+    storeTelegramUrl: "",
+    storeInstagramUrl: "",
+    storeLanguage: "",
   });
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [bannerFile, setBannerFile] = useState<File | null>(null);
@@ -28,26 +35,33 @@ export default function StoreManagement() {
     loadStoreSettings();
   }, []);
 
+  const populateForm = (data: StoreSettingsResponse) => {
+    setFormData({
+      storeName: data.storeName || "",
+      storeTelephone: data.storeTelephone || "",
+      storeEmail: data.storeEmail || "",
+      storeMobile: data.storeMobile || "",
+      storeAddress: data.storeAddress || "",
+      storeTelegramUrl: data.storeTelegramUrl || "",
+      storeInstagramUrl: data.storeInstagramUrl || "",
+      storeLanguage: data.storeLanguage || "",
+    });
+  };
+
+  const populatePreviews = (data: StoreSettingsResponse | null) => {
+    setLogoPreview(data?.logoUrl ? apiService.getImageUrl(data.logoUrl) : "");
+    setBannerPreview(data?.bannerUrl ? apiService.getImageUrl(data.bannerUrl) : "");
+    setDarkLogoPreview(data?.darkLogoUrl ? apiService.getImageUrl(data.darkLogoUrl) : "");
+    setDarkBannerPreview(data?.darkBannerUrl ? apiService.getImageUrl(data.darkBannerUrl) : "");
+  };
+
   const loadStoreSettings = async () => {
     try {
       setLoading(true);
       const data = await apiService.loadStoreSettings();
       setStoreSettings(data);
-      setFormData({
-        storeName: data.storeName || "",
-      });
-      if (data.logoUrl) {
-        setLogoPreview(apiService.getImageUrl(data.logoUrl));
-      }
-      if (data.bannerUrl) {
-        setBannerPreview(apiService.getImageUrl(data.bannerUrl));
-      }
-      if (data.darkLogoUrl) {
-        setDarkLogoPreview(apiService.getImageUrl(data.darkLogoUrl));
-      }
-      if (data.darkBannerUrl) {
-        setDarkBannerPreview(apiService.getImageUrl(data.darkBannerUrl));
-      }
+      populateForm(data);
+      populatePreviews(data);
     } catch (error) {
       console.error("Error loading store settings:", error);
     } finally {
@@ -55,7 +69,22 @@ export default function StoreManagement() {
     }
   };
 
+  const refreshStoreSettings = async () => {
+    try {
+      const data = await apiService.loadStoreSettings();
+      setStoreSettings(data);
+      populateForm(data);
+      populatePreviews(data);
+    } catch (error) {
+      console.error("Error refreshing store settings:", error);
+    }
+  };
+
   const handleEditClick = () => {
+    if (storeSettings) {
+      populateForm(storeSettings);
+      populatePreviews(storeSettings);
+    }
     setShowForm(true);
   };
 
@@ -72,6 +101,13 @@ export default function StoreManagement() {
 
       const form = new FormData();
       form.append("storeName", formData.storeName.trim());
+      form.append("storeTelephone", formData.storeTelephone.trim());
+      form.append("storeEmail", formData.storeEmail.trim());
+      form.append("storeMobile", formData.storeMobile.trim());
+      form.append("storeAddress", formData.storeAddress.trim());
+      form.append("storeTelegramUrl", formData.storeTelegramUrl.trim());
+      form.append("storeInstagramUrl", formData.storeInstagramUrl.trim());
+      form.append("storeLanguage", formData.storeLanguage.trim());
 
       if (logoFile) {
         form.append("logo", logoFile);
@@ -92,29 +128,13 @@ export default function StoreManagement() {
       const response = await apiService.updateStoreSettings(form);
 
       setStoreSettings(response);
-      setFormData({
-        storeName: response.storeName || "",
-      });
-
       setLogoFile(null);
       setBannerFile(null);
       setDarkLogoFile(null);
       setDarkBannerFile(null);
 
-      if (response.logoUrl) {
-        setLogoPreview(apiService.getImageUrl(response.logoUrl));
-      }
-      if (response.bannerUrl) {
-        setBannerPreview(apiService.getImageUrl(response.bannerUrl));
-      }
-      if (response.darkLogoUrl) {
-        setDarkLogoPreview(apiService.getImageUrl(response.darkLogoUrl));
-      }
-      if (response.darkBannerUrl) {
-        setDarkBannerPreview(apiService.getImageUrl(response.darkBannerUrl));
-      }
+      await refreshStoreSettings();
 
-      handleCancel();
       alert("Store settings updated successfully");
     } catch (error) {
       console.error("Error updating store settings:", error);
@@ -124,21 +144,20 @@ export default function StoreManagement() {
     }
   };
 
-  const handleCancel = () => {
-    setShowForm(false);
+  const resetFormWithSettings = (settings: StoreSettingsResponse | null) => {
     setLogoFile(null);
     setBannerFile(null);
     setDarkLogoFile(null);
     setDarkBannerFile(null);
-    setLogoPreview(storeSettings?.logoUrl ? apiService.getImageUrl(storeSettings.logoUrl) : "");
-    setBannerPreview(storeSettings?.bannerUrl ? apiService.getImageUrl(storeSettings.bannerUrl) : "");
-    setDarkLogoPreview(storeSettings?.darkLogoUrl ? apiService.getImageUrl(storeSettings.darkLogoUrl) : "");
-    setDarkBannerPreview(storeSettings?.darkBannerUrl ? apiService.getImageUrl(storeSettings.darkBannerUrl) : "");
-    if (storeSettings) {
-      setFormData({
-        storeName: storeSettings.storeName || "",
-      });
+    populatePreviews(settings);
+    if (settings) {
+      populateForm(settings);
     }
+  };
+
+  const handleCancel = () => {
+    resetFormWithSettings(storeSettings);
+    setShowForm(false);
   };
 
   return (
@@ -181,6 +200,76 @@ export default function StoreManagement() {
                     </p>
                     <p className="text-lg font-semibold text-gray-900 dark:text-white">
                       {storeSettings.storeName}
+                    </p>
+                  </div>
+
+                  {/* Store Telephone */}
+                  <div className="rounded-lg border border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-800 lg:col-span-3">
+                    <p className="mb-2 text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">
+                      Telephone
+                    </p>
+                    <p className="text-lg font-semibold text-gray-900 dark:text-white">
+                      {storeSettings.storeTelephone || "Not set"}
+                    </p>
+                  </div>
+
+                  {/* Store Email */}
+                  <div className="rounded-lg border border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-800 lg:col-span-3">
+                    <p className="mb-2 text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">
+                      Email
+                    </p>
+                    <p className="text-lg font-semibold text-gray-900 dark:text-white">
+                      {storeSettings.storeEmail || "Not set"}
+                    </p>
+                  </div>
+
+                  {/* Store Mobile */}
+                  <div className="rounded-lg border border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-800 lg:col-span-3">
+                    <p className="mb-2 text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">
+                      Mobile
+                    </p>
+                    <p className="text-lg font-semibold text-gray-900 dark:text-white">
+                      {storeSettings.storeMobile || "Not set"}
+                    </p>
+                  </div>
+
+                  {/* Store Address */}
+                  <div className="rounded-lg border border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-800 lg:col-span-3">
+                    <p className="mb-2 text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">
+                      Address
+                    </p>
+                    <p className="text-lg font-semibold text-gray-900 dark:text-white">
+                      {storeSettings.storeAddress || "Not set"}
+                    </p>
+                  </div>
+
+                  {/* Store Telegram URL */}
+                  <div className="rounded-lg border border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-800 lg:col-span-3">
+                    <p className="mb-2 text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">
+                      Telegram
+                    </p>
+                    <p className="text-lg font-semibold text-gray-900 dark:text-white">
+                      {storeSettings.storeTelegramUrl || "Not set"}
+                    </p>
+                  </div>
+
+                  {/* Store Instagram URL */}
+                  <div className="rounded-lg border border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-800 lg:col-span-3">
+                    <p className="mb-2 text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">
+                      Instagram
+                    </p>
+                    <p className="text-lg font-semibold text-gray-900 dark:text-white">
+                      {storeSettings.storeInstagramUrl || "Not set"}
+                    </p>
+                  </div>
+
+                  {/* Store Language */}
+                  <div className="rounded-lg border border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-800 lg:col-span-3">
+                    <p className="mb-2 text-xs font-semibold text-gray-600 dark:text-gray-400 uppercase">
+                      Language
+                    </p>
+                    <p className="text-lg font-semibold text-gray-900 dark:text-white">
+                      {storeSettings.storeLanguage || "Not set"}
                     </p>
                   </div>
 
@@ -285,6 +374,111 @@ export default function StoreManagement() {
                       placeholder="Enter store name"
                       required
                     />
+
+                    {/* Store Telephone Input */}
+                    <Input
+                      label="Store Telephone"
+                      type="text"
+                      value={formData.storeTelephone}
+                      onChange={(e) =>
+                        setFormData((s) => ({
+                          ...s,
+                          storeTelephone: e.target.value,
+                        }))
+                      }
+                      placeholder="Enter store telephone"
+                    />
+
+                    {/* Store Email Input */}
+                    <Input
+                      label="Store Email"
+                      type="email"
+                      value={formData.storeEmail}
+                      onChange={(e) =>
+                        setFormData((s) => ({
+                          ...s,
+                          storeEmail: e.target.value,
+                        }))
+                      }
+                      placeholder="Enter store email"
+                    />
+
+                    {/* Store Mobile Input */}
+                    <Input
+                      label="Store Mobile"
+                      type="text"
+                      value={formData.storeMobile}
+                      onChange={(e) =>
+                        setFormData((s) => ({
+                          ...s,
+                          storeMobile: e.target.value,
+                        }))
+                      }
+                      placeholder="Enter store mobile"
+                    />
+
+                    {/* Store Address Input */}
+                    <Input
+                      label="Store Address"
+                      type="text"
+                      value={formData.storeAddress}
+                      onChange={(e) =>
+                        setFormData((s) => ({
+                          ...s,
+                          storeAddress: e.target.value,
+                        }))
+                      }
+                      placeholder="Enter store address"
+                    />
+
+                    {/* Store Telegram URL Input */}
+                    <Input
+                      label="Store Telegram URL"
+                      type="url"
+                      value={formData.storeTelegramUrl}
+                      onChange={(e) =>
+                        setFormData((s) => ({
+                          ...s,
+                          storeTelegramUrl: e.target.value,
+                        }))
+                      }
+                      placeholder="Enter Telegram URL"
+                    />
+
+                    {/* Store Instagram URL Input */}
+                    <Input
+                      label="Store Instagram URL"
+                      type="url"
+                      value={formData.storeInstagramUrl}
+                      onChange={(e) =>
+                        setFormData((s) => ({
+                          ...s,
+                          storeInstagramUrl: e.target.value,
+                        }))
+                      }
+                      placeholder="Enter Instagram URL"
+                    />
+
+                    {/* Store Language Select */}
+                    <div>
+                      <label className="mb-2 block text-sm font-medium text-gray-900 dark:text-white">
+                        Store Language
+                      </label>
+                      <select
+                        value={formData.storeLanguage}
+                        onChange={(e) =>
+                          setFormData((s) => ({
+                            ...s,
+                            storeLanguage: e.target.value,
+                          }))
+                        }
+                        className="w-full rounded-lg border border-gray-300 bg-gray-50 p-2.5 text-sm text-gray-900 focus:border-blue-500 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder-gray-400 dark:focus:border-blue-500 dark:focus:ring-blue-500"
+                      >
+                        <option value="">Select Language</option>
+                        <option value="PERSIAN">Persian</option>
+                        <option value="ENGLISH">English</option>
+                      </select>
+                    </div>
 
                     {/* Logo Upload */}
                     <div>

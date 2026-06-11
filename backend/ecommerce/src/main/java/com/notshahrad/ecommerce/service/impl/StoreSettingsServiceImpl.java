@@ -79,6 +79,34 @@ public class StoreSettingsServiceImpl extends BaseServiceImpl<StoreSettings, Lon
             existing.setDarkBannerUrl(settings.getDarkBannerUrl());
         }
 
+        if (settings.getStoreTelephone() != null) {
+            existing.setStoreTelephone(settings.getStoreTelephone());
+        }
+
+        if (settings.getStoreEmail() != null) {
+            existing.setStoreEmail(settings.getStoreEmail());
+        }
+
+        if (settings.getStoreMobile() != null) {
+            existing.setStoreMobile(settings.getStoreMobile());
+        }
+
+        if (settings.getStoreAddress() != null) {
+            existing.setStoreAddress(settings.getStoreAddress());
+        }
+
+        if (settings.getStoreTelegramUrl() != null) {
+            existing.setStoreTelegramUrl(settings.getStoreTelegramUrl());
+        }
+
+        if (settings.getStoreInstagramUrl() != null) {
+            existing.setStoreInstagramUrl(settings.getStoreInstagramUrl());
+        }
+
+        if (settings.getStoreLanguage() != null) {
+            existing.setStoreLanguage(settings.getStoreLanguage());
+        }
+
         try {
             return storeSettingsRepository.saveAndFlush(existing);
         } catch (DataIntegrityViolationException e) {
@@ -102,6 +130,34 @@ public class StoreSettingsServiceImpl extends BaseServiceImpl<StoreSettings, Lon
 
             if (settings.getDarkBannerUrl() != null) {
                 retry.setDarkBannerUrl(settings.getDarkBannerUrl());
+            }
+
+            if (settings.getStoreTelephone() != null) {
+                retry.setStoreTelephone(settings.getStoreTelephone());
+            }
+
+            if (settings.getStoreEmail() != null) {
+                retry.setStoreEmail(settings.getStoreEmail());
+            }
+
+            if (settings.getStoreMobile() != null) {
+                retry.setStoreMobile(settings.getStoreMobile());
+            }
+
+            if (settings.getStoreAddress() != null) {
+                retry.setStoreAddress(settings.getStoreAddress());
+            }
+
+            if (settings.getStoreTelegramUrl() != null) {
+                retry.setStoreTelegramUrl(settings.getStoreTelegramUrl());
+            }
+
+            if (settings.getStoreInstagramUrl() != null) {
+                retry.setStoreInstagramUrl(settings.getStoreInstagramUrl());
+            }
+
+            if (settings.getStoreLanguage() != null) {
+                retry.setStoreLanguage(settings.getStoreLanguage());
             }
 
             return storeSettingsRepository.saveAndFlush(retry);

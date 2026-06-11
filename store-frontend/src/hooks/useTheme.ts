@@ -1,4 +1,4 @@
-import { useContext, type ReactElement } from 'react'
+import { useContext } from 'react'
 import { ThemeContext } from '../contexts/ThemeContext'
 
 type Theme = 'light' | 'dark'

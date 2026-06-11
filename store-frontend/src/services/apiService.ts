@@ -34,6 +34,8 @@ class ApiService {
   private readonly publicEndpointPrefixes = [
     '/auth/login',
     '/auth/signup',
+    '/auth/store/login',
+    '/auth/store/signup',
     '/auth/refresh',
     '/category/',
     '/subcategory/',
@@ -88,16 +90,17 @@ class ApiService {
 
   // Authentication
   async login(credentials: LoginRequest): Promise<AuthResponse> {
-    const response = await fetch(`${this.getApiBase()}/auth/login`, {
+    const response = await fetch(`${this.getApiBase()}/auth/store/login`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
       },
+      credentials: 'include',
       body: JSON.stringify(credentials),
     });
 
     if (!response.ok) {
-      throw new Error(`Login failed: ${response.status}`);
+      throw new Error(await this.extractErrorMessage(response, `Login failed: ${response.status}`));
     }
 
     const data: AuthResponse = await response.json();
@@ -108,16 +111,17 @@ class ApiService {
   }
 
   async signup(userData: SignupRequest): Promise<AuthResponse> {
-    const response = await fetch(`${this.getApiBase()}/auth/signup`, {
+    const response = await fetch(`${this.getApiBase()}/auth/store/signup`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
       },
+      credentials: 'include',
       body: JSON.stringify(userData),
     });
 
     if (!response.ok) {
-      throw new Error(`Signup failed: ${response.status}`);
+      throw new Error(await this.extractErrorMessage(response, `Signup failed: ${response.status}`));
     }
 
     const data: AuthResponse = await response.json();
@@ -318,6 +322,16 @@ class ApiService {
   clearToken(): void {
     localStorage.removeItem('authToken');
   }
+
+  private async extractErrorMessage(response: Response, fallback: string): Promise<string> {
+    try {
+      const data = await response.json() as { message?: string };
+      return data.message || fallback;
+    } catch {
+      return fallback;
+    }
+  }
+
   getImageUrl(imageUrl: string): string {
     if (!imageUrl) return "";
 

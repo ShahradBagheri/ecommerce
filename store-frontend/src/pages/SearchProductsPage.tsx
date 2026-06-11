@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactElement } from 'react'
+import { useEffect, useState, type ReactElement } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import PaginatedProductGrid from '../components/PaginatedProductGrid'
@@ -20,7 +20,7 @@ function toPositiveNumber(value: string | null): number | undefined {
 }
 
 export default function SearchProductsPage(): ReactElement {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const [productsPage, setProductsPage] = useState<Page<ProductCardResponse> | null>(null)
@@ -34,8 +34,6 @@ export default function SearchProductsPage(): ReactElement {
   const categoryId = toPositiveNumber(searchParams.get('category'))
   const subcategoryId = toPositiveNumber(searchParams.get('subcategory'))
   const currentPage = Math.max(0, Number(searchParams.get('page') ?? '1') - 1 || 0)
-  const isRTL = i18n.language === 'fa'
-
   useEffect(() => {
     const fetchFilters = async (): Promise<void> => {
       try {
@@ -86,14 +84,6 @@ export default function SearchProductsPage(): ReactElement {
 
     void fetchProducts()
   }, [categoryId, currentPage, query, subcategoryId])
-
-  const activeFilters = useMemo(() => {
-    const filters: string[] = []
-    if (query) filters.push(`"${query}"`)
-    if (categoryId) filters.push(`category #${categoryId}`)
-    if (subcategoryId) filters.push(`subcategory #${subcategoryId}`)
-    return filters
-  }, [categoryId, query, subcategoryId])
 
   const handlePageChange = (page: number) => {
     const nextParams = new URLSearchParams(searchParams)

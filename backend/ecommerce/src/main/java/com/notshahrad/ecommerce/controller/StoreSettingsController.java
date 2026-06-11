@@ -21,4 +21,10 @@ public class StoreSettingsController {
         return ResponseEntity.ok(storeSettings);
     }
 
+    @PutMapping("/update")
+    public ResponseEntity<StoreSettings> updateSettings(@RequestBody StoreSettings settings) {
+        StoreSettings updated = storeSettingsService.updateSetting(settings);
+        return ResponseEntity.ok(updated);
+    }
+
 }

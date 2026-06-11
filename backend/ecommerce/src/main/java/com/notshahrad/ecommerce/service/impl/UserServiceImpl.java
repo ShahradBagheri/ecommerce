@@ -26,6 +26,41 @@ public class UserServiceImpl extends BaseServiceImpl<User, Long> implements User
     }
 
     @Override
+    public Optional<User> findByEmail(String email) {
+        return userRepository.findByEmail(email);
+    }
+
+    @Override
+    public Optional<User> findByPhoneNumber(String phoneNumber) {
+        return userRepository.findByPhoneNumber(phoneNumber);
+    }
+
+    @Override
+    public Optional<User> findByLoginIdentifier(String identifier) {
+        Optional<User> directMatch = userRepository.findByUsernameOrEmailOrPhoneNumber(identifier, identifier, identifier);
+        if (directMatch.isPresent()) {
+            return directMatch;
+        }
+
+        String normalizedPhoneIdentifier = identifier
+                .trim()
+                .replace(" ", "")
+                .replace("-", "")
+                .replace("(", "")
+                .replace(")", "");
+
+        if (normalizedPhoneIdentifier.equals(identifier)) {
+            return Optional.empty();
+        }
+
+        return userRepository.findByUsernameOrEmailOrPhoneNumber(
+                normalizedPhoneIdentifier,
+                normalizedPhoneIdentifier,
+                normalizedPhoneIdentifier
+        );
+    }
+
+    @Override
     public boolean existsByUsername(String username) {
         return userRepository.existsByUsername(username);
     }
@@ -33,5 +68,10 @@ public class UserServiceImpl extends BaseServiceImpl<User, Long> implements User
     @Override
     public boolean existsByEmail(String email) {
         return userRepository.existsByEmail(email);
+    }
+
+    @Override
+    public boolean existsByPhoneNumber(String phoneNumber) {
+        return userRepository.existsByPhoneNumber(phoneNumber);
     }
 }

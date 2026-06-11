@@ -7,20 +7,31 @@ export interface ApiResponse<T> {
 
 // Authentication Types
 export interface LoginRequest {
-  email: string;
+  identifier: string;
   password: string;
+  deviceId?: string;
+  userAgent: string;
 }
 
 export interface SignupRequest {
-  name: string;
-  email: string;
+  phoneNumber: string;
   password: string;
+  email?: string;
+  address?: string;
+  userAgent: string;
+}
+
+export interface AuthUser {
+  id: string | number;
+  username?: string;
+  email?: string;
+  phoneNumber?: string;
 }
 
 export interface AuthResponse {
   accessToken: string;
   refreshToken?: string;
-  user?: User;
+  user?: AuthUser;
 }
 
 export interface RefreshResponse {
@@ -29,8 +40,9 @@ export interface RefreshResponse {
 
 export interface User {
   id: string;
-  email: string;
+  email?: string;
   name: string;
+  phoneNumber?: string;
 }
 
 // Product Types

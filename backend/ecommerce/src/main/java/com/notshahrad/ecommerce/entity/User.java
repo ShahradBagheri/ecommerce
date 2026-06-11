@@ -14,7 +14,6 @@ import lombok.EqualsAndHashCode;
 public class User extends BaseEntity {
 
     @Email
-    @NotBlank
     private String email;
 
     @NotBlank
@@ -27,7 +26,6 @@ public class User extends BaseEntity {
     @NotBlank
     private String phoneNumber;
 
-    @NotBlank
     private String address;
 
     @Enumerated(EnumType.STRING)

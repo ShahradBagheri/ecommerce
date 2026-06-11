@@ -28,16 +28,8 @@ public class AuthController {
                                               HttpServletResponse response) {
 
         AuthResponse auth = authenticationService.login(request);
-
-        Cookie cookie = new Cookie("RefreshToken", auth.refreshToken());
-        cookie.setHttpOnly(true);
-        cookie.setSecure(true);
-        cookie.setPath("/auth");
-        cookie.setMaxAge((int) (refreshExpiration / 1000));
-
-        response.addCookie(cookie);
-
-        return ResponseEntity.ok(new AuthResponse(auth.accessToken(), null));
+        addRefreshCookie(response, auth.refreshToken());
+        return ResponseEntity.ok(new AuthResponse(auth.accessToken(), null, auth.user()));
     }
 
     @PostMapping("/refresh")
@@ -95,14 +87,42 @@ public class AuthController {
     }
 
     @PostMapping("/signup")
-    public ResponseEntity<AuthResponse> signup(@Valid @RequestBody SignupRequest request) {
-        return ResponseEntity.ok(authenticationService.signup(request));
+    public ResponseEntity<AuthResponse> signup(@Valid @RequestBody SignupRequest request,
+                                               HttpServletResponse response) {
+        AuthResponse auth = authenticationService.signup(request);
+        addRefreshCookie(response, auth.refreshToken());
+        return ResponseEntity.ok(new AuthResponse(auth.accessToken(), null, auth.user()));
+    }
+
+    @PostMapping("/store/login")
+    public ResponseEntity<AuthResponse> storeLogin(@Valid @RequestBody StoreLoginRequest request,
+                                                   HttpServletResponse response) {
+        AuthResponse auth = authenticationService.storeLogin(request);
+        addRefreshCookie(response, auth.refreshToken());
+        return ResponseEntity.ok(new AuthResponse(auth.accessToken(), null, auth.user()));
+    }
+
+    @PostMapping("/store/signup")
+    public ResponseEntity<AuthResponse> storeSignup(@Valid @RequestBody StoreSignupRequest request,
+                                                    HttpServletResponse response) {
+        AuthResponse auth = authenticationService.storeSignup(request);
+        addRefreshCookie(response, auth.refreshToken());
+        return ResponseEntity.ok(new AuthResponse(auth.accessToken(), null, auth.user()));
     }
 
     @GetMapping("/validate")
     public ResponseEntity<?> validateToken(@RequestHeader("Authorization") String header) {
         authenticationService.validateToken(header);
         return ResponseEntity.ok("Token is valid");
+    }
+
+    private void addRefreshCookie(HttpServletResponse response, String refreshToken) {
+        Cookie cookie = new Cookie("RefreshToken", refreshToken);
+        cookie.setHttpOnly(true);
+        cookie.setSecure(true);
+        cookie.setPath("/auth");
+        cookie.setMaxAge((int) (refreshExpiration / 1000));
+        response.addCookie(cookie);
     }
 
 }

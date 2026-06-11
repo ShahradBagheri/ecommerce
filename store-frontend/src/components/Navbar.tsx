@@ -32,22 +32,11 @@ export default function Navbar(): ReactElement {
 
   // --- Scroll hide/show logic ---
   useEffect(() => {
-    let lastScroll = window.scrollY
-
     const handleScroll = () => {
-      const current = window.scrollY
-
-      if (current > lastScroll && current > 40) {
-        // scrolling down
-        setHideSecondRow(true)
-      } else {
-        // scrolling up
-        setHideSecondRow(false)
-      }
-
-      lastScroll = current
+      setHideSecondRow(window.scrollY > 0)
     }
 
+    handleScroll()
     window.addEventListener('scroll', handleScroll)
     return () => window.removeEventListener('scroll', handleScroll)
   }, [])
