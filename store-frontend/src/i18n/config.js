@@ -2,6 +2,8 @@ import i18n from 'i18next'
 import { initReactI18next } from 'react-i18next'
 import enTranslation from '../locales/en/translation.json'
 import faTranslation from '../locales/fa/translation.json'
+import esTranslation from '../locales/es/translation.json'
+import frTranslation from '../locales/fr/translation.json'
 
 const resources = {
   en: {
@@ -9,6 +11,12 @@ const resources = {
   },
   fa: {
     translation: faTranslation,
+  },
+  es: {
+    translation: esTranslation,
+  },
+  fr: {
+    translation: frTranslation,
   },
 }
 

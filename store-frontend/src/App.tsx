@@ -25,7 +25,7 @@ function App(): ReactElement {
       htmlElement.setAttribute('lang', 'fa')
     } else {
       htmlElement.setAttribute('dir', 'ltr')
-      htmlElement.setAttribute('lang', 'en')
+      htmlElement.setAttribute('lang', i18n.language)
     }
   }, [i18n.language])
 
