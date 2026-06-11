@@ -50,29 +50,24 @@ export interface ProductResponse {
   id: number;
   name: string;
   description?: string;
-  price: number;
   imageUrl?: string;
-  category?: CategoryResponse;
-  subcategory?: SubcategoryResponse;
-  stockType: ProductStockType;
-  variants?: ProductVariantResponse[];
-  createdAt: string;
-  updatedAt: string;
+  baseUnitId: number;
+  subCategoryId: number;
+  productStockType: ProductStockType;
+  priority: number;
 }
 
 export interface ProductSearchCriteria {
-  name?: string;
+  productName?: string;
   categoryId?: number;
   subcategoryId?: number;
-  minPrice?: number;
-  maxPrice?: number;
-  stockType?: ProductStockType;
+  unitId?: number;
+  productStockType?: ProductStockType;
 }
 
 export enum ProductStockType {
-  IN_STOCK = 'IN_STOCK',
-  OUT_OF_STOCK = 'OUT_OF_STOCK',
-  LIMITED = 'LIMITED'
+  SHARED = 'SHARED',
+  VARIANT = 'VARIANT'
 }
 
 export interface ProductVariantResponse {
@@ -86,6 +81,7 @@ export interface ProductVariantResponse {
 export interface ProductCardResponse {
   productId: number;
   productName: string;
+  productDescription?: string;
   productImageUrl: string;
   basePrice: number;
   salePrice: number | null;

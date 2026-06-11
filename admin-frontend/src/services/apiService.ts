@@ -332,6 +332,7 @@ export interface InvoiceResponse {
 
 export interface ProductSearchCriteria{
   productName: string;
+  productDescription: string;
   categoryId: number;
   subcategoryId: number;
   unitId: number;

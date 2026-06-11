@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 
 public record ProductCard(Long productId,
                           String productName,
+                          String productDescription,
                           String productImageUrl,
                           BigDecimal basePrice,
                           BigDecimal salePrice,

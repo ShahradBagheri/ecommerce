@@ -50,6 +50,7 @@ export default function ProductManagement() {
   const [tableError, setTableError] = useState<string | null>(null);
   const [filters, setFilters] = useState<Record<string, string>>({
     Name: "",
+    Description: "",
     Category: "",
     Subcategory: "",
     Unit: "",
@@ -83,6 +84,16 @@ export default function ProductManagement() {
         ),
     },
     { key: "Name", label: "Name", type: "text", filterable: true },
+    {
+      key: "Description",
+      label: "Description",
+      filterable: true,
+      render: (value) => (
+        <span className="line-clamp-2 max-w-xs text-sm text-gray-600 dark:text-gray-300">
+          {value as string}
+        </span>
+      ),
+    },
     { key: "Category", 
       label: "Category", 
       type: "select", 
@@ -177,6 +188,7 @@ export default function ProductManagement() {
       ID: p.id,
       Image: p.imageUrl ? apiService.getImageUrl(p.imageUrl) : "",
       Name: p.name,
+      Description: p.description,
       Category: findCategoryNameBySubcategoryId(p.subCategoryId),
       Subcategory: findSubcategoryName(p.subCategoryId),
       Unit: findUnitName(p.baseUnitId),
@@ -224,6 +236,7 @@ export default function ProductManagement() {
 
       const criteria: ProductSearchCriteria = {
         productName: filters.Name || "",
+        productDescription: filters.Description || "",
         categoryId: filters.Category ? Number(filters.Category) : 0,
         subcategoryId: filters.Subcategory ? Number(filters.Subcategory) : 0,
         unitId: filters.Unit ? Number(filters.Unit) : 0,

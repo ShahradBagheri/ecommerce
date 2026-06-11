@@ -27,6 +27,7 @@ public class ProductRepositoryImpl implements ProductRepositoryCustom {
         SELECT DISTINCT ON (p.id)
             p.id AS product_id,
             p.name AS product_name,
+            p.description AS product_description,
             p.image_url AS product_image_url,
             pp.base_price,
             pp.sale_price,
@@ -104,10 +105,11 @@ public class ProductRepositoryImpl implements ProductRepositoryCustom {
                         ((Number) r[0]).longValue(),
                         (String) r[1],
                         (String) r[2],
-                        (BigDecimal) r[3],
+                        (String) r[3],
                         (BigDecimal) r[4],
-                        r[5] != null ? ((Number) r[5]).longValue() : null,
-                        mapBoolean(r[8])
+                        (BigDecimal) r[5],
+                        r[6] != null ? ((Number) r[6]).longValue() : null,
+                        mapBoolean(r[9])
                 ))
                 .toList();
 

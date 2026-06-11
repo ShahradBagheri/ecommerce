@@ -57,11 +57,6 @@ export default function ProductVariantManagement() {
       filterable: false,
       render: (_value, row) => {
         const product = row.__raw as ProductVariantResponse;
-
-        if (product.productStockType === "SHARED") {
-          return null;
-        }
-
         return (
           <div className="flex gap-3">
             <button
