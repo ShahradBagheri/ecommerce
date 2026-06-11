@@ -43,6 +43,7 @@ export default function ProductGroup({
                   key={product.productId}
                   productId={product.productId}
                   productName={product.productName}
+                  productDescription={product.productDescription}
                   productImageUrl={product.productImageUrl}
                   basePrice={basePrice}
                   salePrice={salePrice}

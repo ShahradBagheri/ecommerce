@@ -127,6 +127,8 @@ public class ProductServiceImpl extends BaseServiceImpl<Product,Long> implements
             Join<Product, Unit> unitJoin = root.join("baseUnit" , JoinType.LEFT);
             if(productSearchCriteria.productName() != null && !productSearchCriteria.productName().isEmpty())
                 predicates.add(criteriaBuilder.like(criteriaBuilder.lower(root.get("name")),"%" + productSearchCriteria.productName().toLowerCase() + "%"));
+            if(productSearchCriteria.productDescription() != null && !productSearchCriteria.productDescription().isEmpty())
+                predicates.add(criteriaBuilder.like(criteriaBuilder.lower(root.get("description")),"%" + productSearchCriteria.productDescription().toLowerCase() + "%"));
             if(productSearchCriteria.categoryId() != null && productSearchCriteria.categoryId() > 0)
                 predicates.add(criteriaBuilder.equal(categoryJoin.get("id"), productSearchCriteria.categoryId()));
             if(productSearchCriteria.subcategoryId() != null && productSearchCriteria.subcategoryId() > 0)

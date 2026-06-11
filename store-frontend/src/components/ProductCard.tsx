@@ -5,6 +5,7 @@ import apiService from "../services/apiService";
 export interface ProductCardProps {
   productId: number;
   productName: string;
+  productDescription?: string;
   productImageUrl: string;
   basePrice: number;
   salePrice: number | null;
@@ -17,6 +18,7 @@ export interface ProductCardProps {
 export const ProductCard: React.FC<ProductCardProps> = ({
   productId,
   productName,
+  productDescription,
   productImageUrl,
   basePrice,
   salePrice,
@@ -89,6 +91,12 @@ export const ProductCard: React.FC<ProductCardProps> = ({
       <h3 className="m-0 font-semibold text-sm md:text-base line-clamp-2">
         {productName}
       </h3>
+
+      {productDescription && size !== "tiny" && (
+        <p className="m-0 line-clamp-2 text-xs text-gray-500 dark:text-gray-400">
+          {productDescription}
+        </p>
+      )}
 
       {/* Price */}
       <div className="flex flex-wrap items-center gap-2 text-sm min-w-0">

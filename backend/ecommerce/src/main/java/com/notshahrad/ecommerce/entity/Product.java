@@ -14,7 +14,10 @@ import java.util.List;
 public class Product extends BaseEntity {
 
     private String name;
+
+    @Column(columnDefinition = "TEXT")
     private String description;
+
     private String imageUrl;
 
     @Column(nullable = false)
