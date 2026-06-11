@@ -47,23 +47,8 @@ export default function SignupPage(): ReactElement {
   }
 
   return (
-    <section className="min-h-screen bg-[radial-gradient(circle_at_top_right,_rgba(34,197,94,0.2),_transparent_34%),linear-gradient(145deg,#f0fdf4_0%,#eff6ff_48%,#f8fafc_100%)] px-4 py-10 text-slate-900 dark:bg-[radial-gradient(circle_at_top_right,_rgba(34,197,94,0.18),_transparent_34%),linear-gradient(145deg,#052e16_0%,#082f49_52%,#020617_100%)] dark:text-white">
-      <div className="mx-auto grid min-h-[calc(100vh-5rem)] max-w-6xl items-center gap-8 lg:grid-cols-[1.05fr_0.95fr]">
-        <div className="hidden rounded-[2rem] border border-white/30 bg-white/55 p-10 shadow-2xl shadow-emerald-200/50 backdrop-blur xl:block dark:border-white/10 dark:bg-slate-950/35 dark:shadow-black/20">
-          <div className="max-w-lg space-y-6">
-            <span className="inline-flex items-center gap-2 rounded-full bg-emerald-600 px-4 py-2 text-xs font-semibold uppercase tracking-[0.24em] text-white">
-              <Smartphone className="h-4 w-4" />
-              Phone-First Signup
-            </span>
-            <h1 className="text-5xl font-semibold leading-tight">
-              Create your store account with your number at the center.
-            </h1>
-            <p className="text-lg leading-8 text-slate-600 dark:text-slate-300">
-              Start with your phone number, set a password, and add email or address only if you want to.
-            </p>
-          </div>
-        </div>
-
+    <section className="flex min-h-screen items-center justify-center bg-[radial-gradient(circle_at_top_right,_rgba(34,197,94,0.2),_transparent_34%),linear-gradient(145deg,#f0fdf4_0%,#eff6ff_48%,#f8fafc_100%)] px-4 py-10 text-slate-900 dark:bg-[radial-gradient(circle_at_top_right,_rgba(34,197,94,0.18),_transparent_34%),linear-gradient(145deg,#052e16_0%,#082f49_52%,#020617_100%)] dark:text-white">
+      <div className="mx-auto w-full max-w-xl rounded-[2rem] border border-white/40 bg-white/85 p-6 shadow-2xl shadow-emerald-300/30 backdrop-blur md:p-8 dark:border-white/10 dark:bg-slate-950/70 dark:shadow-black/30">
         <div className="mx-auto w-full max-w-xl rounded-[2rem] border border-white/40 bg-white/85 p-6 shadow-2xl shadow-emerald-300/30 backdrop-blur md:p-8 dark:border-white/10 dark:bg-slate-950/70 dark:shadow-black/30">
           <div className="mb-8 space-y-3">
             <span className="inline-flex items-center gap-2 rounded-full bg-emerald-100 px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-200">
@@ -71,9 +56,6 @@ export default function SignupPage(): ReactElement {
               Sign Up
             </span>
             <h2 className="text-3xl font-semibold">Create your account</h2>
-            <p className="text-sm leading-7 text-slate-600 dark:text-slate-300">
-              Your phone number is the main identifier for store access.
-            </p>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-5">
