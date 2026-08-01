@@ -16,4 +16,7 @@ public class CartItem extends BaseEntity {
     private Cart cart;
 
     private Long quantity;
+
+    private Double pricePerUnit;
+
 }

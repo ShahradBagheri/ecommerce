@@ -8,6 +8,7 @@ public record CartItemResponse(
         String productName,
         BigDecimal variantAmount,
         String unitName,
-        Long quantity
+        Long quantity,
+        Double pricePerUnit
 ) {
 }

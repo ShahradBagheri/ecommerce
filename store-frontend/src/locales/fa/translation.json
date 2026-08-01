@@ -14,12 +14,21 @@
   "product": {
     "title": "محصولات",
     "addToCart": "افزودن به سبد",
+    "addingToCart": "در حال افزودن...",
+    "addedToCart": "به سبد خرید اضافه شد.",
+    "addToCartFailed": "افزودن محصول به سبد خرید ناموفق بود.",
     "price": "قیمت",
+    "currencySymbol": "ریال",
+    "off": "تخفیف",
     "description": "توضیحات",
     "viewDetails": "مشاهده جزئیات",
     "noProducts": "هیچ محصولی موجود نیست",
     "newProducts": "محصولات جدید",
-    "topSellers": "پرفروش‌ترین‌ها"
+    "topSellers": "پرفروش‌ترین‌ها",
+    "notFound": "محصول پیدا نشد",
+    "loadFailed": "بارگیری محصول ناموفق بود",
+    "moreFromCollection": "محصولات بیشتر از این مجموعه",
+    "relatedProduct": "محصول {{number}}"
   },
   "search": {
     "placeholder": "جستجوی محصولات...",
@@ -76,6 +85,14 @@
     "more": "بیشتر",
     "outOfStock": "ناموجود",
     "backHome": "بازگشت به خانه"
+  },
+  "cart": {
+    "title": "سبد خرید",
+    "close": "بستن سبد",
+    "empty": "سبد خرید شما خالی است.",
+    "quantity": "تعداد",
+    "subtotal": "جمع جزئی",
+    "checkout": "Checkout"
   },
   "footer": {
     "brandLabel": "فروشگاه رسمی",

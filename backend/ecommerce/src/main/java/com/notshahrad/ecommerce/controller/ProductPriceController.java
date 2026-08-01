@@ -44,7 +44,7 @@ public class ProductPriceController {
         return ResponseEntity.ok().body(productPriceResponses);
     }
 
-    @GetMapping(path = "/{id:[0-9]+}")
+    @GetMapping(path = "/{id}")
     public ResponseEntity<ProductPriceResponse> loadById(@PathVariable Long id) {
         ProductPrice productPrice = productPriceService.findById(id).orElseThrow();
         ProductPriceResponse productPriceResponse = productPriceMapper.productPriceToProductPriceResponse(productPrice);

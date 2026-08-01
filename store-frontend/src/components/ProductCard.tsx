@@ -1,4 +1,5 @@
 import React from "react";
+import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import apiService from "../services/apiService";
 
@@ -27,11 +28,20 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   size = "small",
   onClick
 }) => {
+  const navigate = useNavigate();
   const safeBasePrice = Number.isFinite(basePrice) ? basePrice : 0;
   const safeSalePrice = salePrice !== null && Number.isFinite(salePrice) ? salePrice : null;
 
   const handleClick = () => {
-    if (onClick && hasStock) onClick(productId);
+    if (!hasStock) {
+      return;
+    }
+
+    if (onClick) {
+      onClick(productId);
+    }
+
+    navigate(`/product/${productId}`);
   };
 
   const { t } = useTranslation();

@@ -80,4 +80,12 @@ public class ProductController {
         Page<ProductCard> products = productService.findCardByFilter(productCardFilter,pageable);
         return ResponseEntity.ok().body(products);
     }
+
+    @GetMapping("/details/{id}")
+    public ResponseEntity<ProductDetailsResponse> loadDetailsById(@PathVariable Long id) {
+        Product product = productService.findById(id).orElseThrow();
+        ProductDetailsResponse productDetailsResponse = productMapper.productToProductDetailResponse(product);
+        return ResponseEntity.ok().body(productDetailsResponse);
+    }
+
 }
