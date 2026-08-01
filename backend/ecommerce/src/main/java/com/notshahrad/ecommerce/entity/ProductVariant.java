@@ -4,6 +4,7 @@ import com.notshahrad.ecommerce.base.BaseEntity;
 import jakarta.persistence.Entity;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
+import jakarta.persistence.OneToOne;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
@@ -26,6 +27,9 @@ public class ProductVariant extends BaseEntity {
     private Unit unit;
 
     private BigDecimal baseUnitAmount;
+
+    @OneToOne(mappedBy = "productVariant")
+    private ProductStock stock;
 
     @OneToMany(mappedBy = "variant")
     private List<ProductPrice> prices;

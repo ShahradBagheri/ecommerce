@@ -24,5 +24,6 @@ public interface CartMapper {
     @Mapping(target = "variantAmount", source = "productVariant.amount")
     @Mapping(target = "unitName", source = "productVariant.unit.name")
     @Mapping(target = "quantity", source = "quantity")
+    @Mapping(target = "pricePerUnit", source = "pricePerUnit")
     CartItemResponse toCartItemResponse(CartItem item);
 }

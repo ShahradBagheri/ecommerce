@@ -6,6 +6,8 @@ import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.factory.Mappers;
 
+import java.math.BigDecimal;
+
 @Mapper(componentModel = "spring")
 public interface OrderMapper {
 
@@ -28,9 +30,22 @@ public interface OrderMapper {
     OrderItemResponse toOrderItemResponse(OrderItem orderItem);
 
     @Mapping(target = "id", source = "id")
+    @Mapping(target = "orderNumber", source = "orderNumber")
     @Mapping(target = "userId", source = "user.id")
     @Mapping(target = "orderDate", source = "orderDate")
     @Mapping(target = "status", source = "status")
+    @Mapping(target = "totalPrice", expression = "java(totalPrice(order))")
     @Mapping(target = "items", source = "items")
     OrderResponse toOrderResponse(Order order);
+
+    default BigDecimal totalPrice(Order order) {
+        if (order == null || order.getItems() == null) {
+            return BigDecimal.ZERO;
+        }
+
+        return order.getItems().stream()
+                .map(OrderItem::getTotalPrice)
+                .filter(total -> total != null)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
 }

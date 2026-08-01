@@ -8,9 +8,11 @@ import java.util.List;
 
 public record OrderResponse(
         Long id,
+        String orderNumber,
         Long userId,
         LocalDateTime orderDate,
         OrderStatus status,
+        BigDecimal totalPrice,
         List<OrderItemResponse> items
 ) {
 }

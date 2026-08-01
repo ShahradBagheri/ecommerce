@@ -1,5 +1,5 @@
-import { createContext, useContext, useEffect, useState, useCallback, type ReactNode, type ReactElement } from 'react'
-import apiService from '../services/apiService'
+import { createContext, useContext, useEffect, useState, useCallback, useRef, type ReactNode, type ReactElement } from 'react'
+import apiService, { AUTH_EXPIRED_EVENT } from '../services/apiService'
 import { User, LoginRequest, SignupRequest } from '../types/api'
 
 interface AuthContextType {
@@ -35,6 +35,27 @@ export function AuthProvider({ children }: AuthProviderProps): ReactElement {
   })
   const [loading, setLoading] = useState<boolean>(false)
   const [error, setError] = useState<string | null>(null)
+  const hasRedirectedAfterExpiry = useRef(false)
+
+  const redirectToLogin = useCallback((): void => {
+    const authRoutes = ['/login', '/signin', '/signup']
+    if (authRoutes.includes(window.location.pathname)) {
+      return
+    }
+
+    window.location.assign('/login')
+  }, [])
+
+  const handleAuthExpired = useCallback((): void => {
+    apiService.clearAuthSession()
+    setUser(null)
+    setError(null)
+
+    if (!hasRedirectedAfterExpiry.current) {
+      hasRedirectedAfterExpiry.current = true
+      redirectToLogin()
+    }
+  }, [redirectToLogin])
 
   useEffect(() => {
     if (user) {
@@ -44,6 +65,31 @@ export function AuthProvider({ children }: AuthProviderProps): ReactElement {
 
     localStorage.removeItem('authUser')
   }, [user])
+
+  useEffect(() => {
+    window.addEventListener(AUTH_EXPIRED_EVENT, handleAuthExpired)
+
+    const token = apiService.getToken()
+    const tokenExpiration = apiService.getTokenExpiration()
+
+    if (token && apiService.isTokenExpired()) {
+      handleAuthExpired()
+      return () => {
+        window.removeEventListener(AUTH_EXPIRED_EVENT, handleAuthExpired)
+      }
+    }
+
+    const expiryTimer = tokenExpiration
+      ? window.setTimeout(handleAuthExpired, Math.max(tokenExpiration * 1000 - Date.now(), 0))
+      : null
+
+    return () => {
+      window.removeEventListener(AUTH_EXPIRED_EVENT, handleAuthExpired)
+      if (expiryTimer !== null) {
+        window.clearTimeout(expiryTimer)
+      }
+    }
+  }, [handleAuthExpired, user])
 
   const login = useCallback(async (identifier: string, password: string): Promise<User> => {
     setLoading(true)
@@ -61,6 +107,7 @@ export function AuthProvider({ children }: AuthProviderProps): ReactElement {
         name: response.user?.phoneNumber || response.user?.username || identifier,
         phoneNumber: response.user?.phoneNumber || undefined
       }
+      hasRedirectedAfterExpiry.current = false
       setUser(userData)
       return userData
     } catch (err) {
@@ -95,6 +142,7 @@ export function AuthProvider({ children }: AuthProviderProps): ReactElement {
         name: response.user?.phoneNumber || phoneNumber,
         phoneNumber: response.user?.phoneNumber || phoneNumber
       }
+      hasRedirectedAfterExpiry.current = false
       setUser(userData)
       return userData
     } catch (err) {
@@ -114,7 +162,8 @@ export function AuthProvider({ children }: AuthProviderProps): ReactElement {
     } finally {
       setUser(null)
       setError(null)
-      localStorage.removeItem('authUser')
+      hasRedirectedAfterExpiry.current = false
+      apiService.clearAuthSession()
     }
   }, [])
 

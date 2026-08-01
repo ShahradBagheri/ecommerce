@@ -13,12 +13,21 @@
   "product": {
     "title": "Productos",
     "addToCart": "Agregar al carrito",
+    "addingToCart": "Agregando...",
+    "addedToCart": "Agregado al carrito.",
+    "addToCartFailed": "No se pudo agregar el producto al carrito.",
     "price": "Precio",
+    "currencySymbol": "$",
+    "off": "de descuento",
     "description": "Descripción",
     "viewDetails": "Ver detalles",
     "noProducts": "No hay productos disponibles",
     "newProducts": "Nuevos Productos",
-    "topSellers": "Más Vendidos"
+    "topSellers": "Más Vendidos",
+    "notFound": "Producto no encontrado",
+    "loadFailed": "No se pudo cargar el producto",
+    "moreFromCollection": "Más de esta colección",
+    "relatedProduct": "Producto {{number}}"
   },
   "search": {
     "placeholder": "Buscar productos...",
@@ -74,6 +83,14 @@
     "edit": "Editar",
     "outOfStock": "Agotado",
     "backHome": "Volver al inicio"
+  },
+  "cart": {
+    "title": "Carrito",
+    "close": "Cerrar carrito",
+    "empty": "Tu carrito estÃ¡ vacÃ­o.",
+    "quantity": "Cantidad",
+    "subtotal": "Subtotal",
+    "checkout": "Checkout"
   },
   "footer": {
     "brandLabel": "Tienda Oficial",

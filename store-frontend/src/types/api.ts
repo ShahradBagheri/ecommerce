@@ -45,6 +45,31 @@ export interface User {
   phoneNumber?: string;
 }
 
+export interface UserProfileResponse {
+  id: number;
+  username: string;
+  email?: string | null;
+  phoneNumber?: string | null;
+  address?: string | null;
+}
+
+export interface UpdateUserProfileRequest {
+  username: string;
+  email?: string | null;
+  phoneNumber: string;
+  address?: string | null;
+}
+
+export interface OrderResponse {
+  id: number;
+  orderNumber: string;
+  userId: number;
+  orderDate: string;
+  status: string;
+  totalPrice: number | string | null;
+  items?: unknown[];
+}
+
 // Product Types
 export interface ProductResponse {
   id: number;
@@ -78,6 +103,15 @@ export interface ProductVariantResponse {
   stock: number;
 }
 
+export interface ProductVariantDetailsResponse {
+  id: number;
+  name: string;
+  stock: number;
+  price: number;
+  salePrice: number;
+  baseUnitAmount: number;
+}
+
 export interface ProductCardResponse {
   productId: number;
   productName: string;
@@ -100,6 +134,17 @@ export interface ProductCardFilter {
   subcategoryId?: number;
   categoryId?: number;
   productSortType?: ProductSortType;
+}
+
+export interface ProductDetailsResponse {
+  id: number;
+  name: string;
+  description: string;
+  imageUrl: string;
+  subCategoryId: number;
+  stockType: ProductStockType;
+  stock: number;
+  productVariantDetails: ProductVariantDetailsResponse[];
 }
 
 // Category Types
@@ -154,25 +199,25 @@ export interface StoreSettings {
 
 // Cart Types
 export interface AddCartItemRequest {
-  username: string;
   productVariantId: number;
-  quantity: number;
-}
-
-export interface CartItemResponse {
-  id: number;
-  productVariant: ProductVariantResponse;
   quantity: number;
   price: number;
 }
 
-export interface CartResponse {
+export interface CartItemResponse {
   id: number;
-  userId: string;
+  productVariantId: number;
+  productName: string;
+  variantAmount: number;
+  unitName: string;
+  quantity: number;
+  pricePerUnit: number | null;
+}
+
+export interface CartResponse {
+  userId: number;
+  username: string;
   items: CartItemResponse[];
-  totalPrice: number;
-  createdAt: string;
-  updatedAt: string;
 }
 
 // Pagination Types

@@ -15,8 +15,14 @@ import {
   Page,
   Pageable,
   ProductCardFilter,
-  ProductCardResponse
+  ProductCardResponse,
+  ProductDetailsResponse,
+  UserProfileResponse,
+  UpdateUserProfileRequest,
+  OrderResponse
 } from '../types/api'
+
+export const AUTH_EXPIRED_EVENT = 'auth:expired';
 
 const getApiBaseUrl = () => {
   // Use environment variable if explicitly set
@@ -65,6 +71,11 @@ class ApiService {
     return !this.publicEndpointPrefixes.some((prefix) => endpoint.startsWith(prefix));
   }
 
+  private notifyAuthExpired(): void {
+    this.clearAuthSession();
+    window.dispatchEvent(new Event(AUTH_EXPIRED_EVENT));
+  }
+
   async request<T = any>(endpoint: string, options: RequestInit = {}): Promise<T> {
     const url = `${this.getApiBase()}${endpoint}`;
     const config: RequestInit = {
@@ -83,6 +94,10 @@ class ApiService {
 
     const response = await fetch(url, config);
     if (!response.ok) {
+      if (response.status === 401 && token && this.shouldAttachAuthHeader(endpoint)) {
+        this.notifyAuthExpired();
+      }
+
       throw new Error(`HTTP error! status: ${response.status}`);
     }
     return response.json();
@@ -225,6 +240,10 @@ class ApiService {
     return this.request<Page<ProductCardResponse>>(`/product/card?subcategoryId=${subcategoryId}&page=0&size=10`);
   }
 
+  async loadProductDetailsById(productId: number): Promise<ProductDetailsResponse> {
+    return this.request<ProductDetailsResponse>(`/product/details/${productId}`);
+  }
+
   // Categories
   async getCategories(): Promise<CategoryResponse[]> {
     return this.request<CategoryResponse[]>('/category/all');
@@ -284,8 +303,8 @@ class ApiService {
     });
   }
 
-  async getCart(username: string): Promise<CartResponse> {
-    return this.request<CartResponse>(`/cart/${username}`);
+  async getCart(username?: string): Promise<CartResponse> {
+    return this.request<CartResponse>(username ? `/cart/${username}` : '/cart/me');
   }
 
   async updateCartItem(cartItemId: number, quantity: number): Promise<CartResponse> {
@@ -300,10 +319,26 @@ class ApiService {
     });
   }
 
-  async clearCart(username: string): Promise<CartResponse> {
-    return this.request<CartResponse>(`/cart/${username}/clear`, {
+  async clearCart(username?: string): Promise<CartResponse> {
+    return this.request<CartResponse>(username ? `/cart/${username}/clear` : '/cart/me/clear', {
       method: 'DELETE',
     });
+  }
+
+  // Profile
+  async getMyProfile(): Promise<UserProfileResponse> {
+    return this.request<UserProfileResponse>('/profile/me');
+  }
+
+  async updateMyProfile(profile: UpdateUserProfileRequest): Promise<UserProfileResponse> {
+    return this.request<UserProfileResponse>('/profile/me', {
+      method: 'PUT',
+      body: JSON.stringify(profile),
+    });
+  }
+
+  async getMyOrders(): Promise<OrderResponse[]> {
+    return this.request<OrderResponse[]>('/order/me');
   }
 
   // Utility methods
@@ -315,12 +350,46 @@ class ApiService {
     return localStorage.getItem('authToken');
   }
 
+  getTokenExpiration(): number | null {
+    const token = this.getToken();
+    if (!token) {
+      return null;
+    }
+
+    try {
+      const [, payload] = token.split('.');
+      if (!payload) {
+        return null;
+      }
+
+      const normalizedPayload = payload.replace(/-/g, '+').replace(/_/g, '/');
+      const paddedPayload = normalizedPayload.padEnd(
+        normalizedPayload.length + (4 - normalizedPayload.length % 4) % 4,
+        '='
+      );
+      const decodedPayload = JSON.parse(atob(paddedPayload)) as { exp?: unknown };
+      return typeof decodedPayload.exp === 'number' ? decodedPayload.exp : null;
+    } catch {
+      return null;
+    }
+  }
+
+  isTokenExpired(leewaySeconds = 0): boolean {
+    const expiresAt = this.getTokenExpiration();
+    return expiresAt !== null && expiresAt * 1000 <= Date.now() + leewaySeconds * 1000;
+  }
+
   setToken(token: string): void {
     localStorage.setItem('authToken', token);
   }
 
   clearToken(): void {
     localStorage.removeItem('authToken');
+  }
+
+  clearAuthSession(): void {
+    localStorage.removeItem('authToken');
+    localStorage.removeItem('authUser');
   }
 
   private async extractErrorMessage(response: Response, fallback: string): Promise<string> {
