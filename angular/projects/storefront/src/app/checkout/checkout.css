@@ -1,0 +1,13 @@
+main { max-width: 64rem; margin: auto; padding: 1.5rem; }
+section { padding: 1.5rem; border-radius: 1.5rem; background: var(--surface); box-shadow: 0 1px 2px rgb(0 0 0 / 5%); }
+h1 { margin: 0 0 1.5rem; font-size: 1.875rem; line-height: 2.25rem; }
+form { display: grid; gap: 1.5rem; }
+label span { color: var(--muted); font-size: .875rem; }
+input { display: block; width: 100%; margin-top: .5rem; border: 1px solid #d1d5db; border-radius: .75rem; background: var(--surface); color: inherit; padding: .75rem 1rem; }
+input:focus { outline: none; border-color: #3b82f6; box-shadow: 0 0 0 2px #bfdbfe; }
+button { border: 0; border-radius: 1rem; background: #2563eb; padding: .75rem 1.5rem; color: white; font-weight: 500; cursor: pointer; }
+button:hover { background: #1d4ed8; }
+@media (min-width: 768px) {
+  form { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .full { grid-column: span 2; }
+}

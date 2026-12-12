@@ -1,0 +1,25 @@
+<main class="management">
+  <header><h1>Unit Management</h1><nav><a routerLink="/">Home</a> › Unit Management · <button (click)="logout()">Sign out</button></nav></header>
+  <section class="card"><h2>Units</h2>
+    <header><p>Manage your units</p><button class="primary" [disabled]="busy()" (click)="edit()">Add Unit</button></header>
+    @if (error()) { <p role="alert">{{ error() }}</p> }
+    @if (open()) {
+      <form class="editor" [formGroup]="form" (ngSubmit)="save()" ngNativeValidate>
+        <h3>{{ editing() !== null ? 'Edit Unit' : 'Add New Unit' }}</h3>
+        <label>Unit Name<input formControlName="name" required></label>
+        <label>Short Name<input formControlName="shortName" required></label>
+        <button class="primary" type="submit" [disabled]="busy()">{{ busy() ? 'Saving...' : editing() !== null ? 'Update' : 'Create' }}</button>
+        <button type="button" class="secondary" [disabled]="busy()" (click)="open.set(false)">Cancel</button>
+      </form>
+    }
+    @if (loading()) { <p role="status">Loading units...</p> }
+    @else {
+      <div class="table-wrap"><table><thead><tr><th>ID</th><th>Name</th><th>Short Name</th><th>Actions</th></tr></thead>
+        <tbody>@for (unit of rows(); track unit.id) {
+          <tr><td>{{ unit.id }}</td><td>{{ unit.name }}</td><td>{{ unit.shortName }}</td>
+            <td><button [disabled]="busy()" (click)="edit(unit)">Edit</button> <button [disabled]="busy()" (click)="remove(unit.id)">Delete</button></td></tr>
+        }</tbody></table></div>
+      @if (!rows().length && !error()) { <p class="empty">No units available. Add one.</p> }
+    }
+  </section>
+</main>

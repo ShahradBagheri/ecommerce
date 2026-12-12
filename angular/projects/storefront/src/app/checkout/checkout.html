@@ -1,0 +1,14 @@
+<main>
+  <section>
+    <h1>Checkout</h1>
+    <form [formGroup]="form" (ngSubmit)="submit()" ngNativeValidate>
+      @for (field of fields; track field.key) {
+        <label [class.full]="field.key === 'address'">
+          <span>{{ field.label }}</span>
+          <input [name]="field.key" [type]="field.key === 'email' ? 'email' : 'text'" [formControlName]="field.key" />
+        </label>
+      }
+      <button class="full" type="submit">Complete order</button>
+    </form>
+  </section>
+</main>
