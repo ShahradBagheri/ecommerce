@@ -1,0 +1,81 @@
+import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { RouterTestingHarness } from '@angular/router/testing';
+import { provideRouter, Router } from '@angular/router';
+import { beforeEach, afterEach, it, expect } from 'vitest';
+import { firstValueFrom } from 'rxjs';
+import { API_BASE, resolveApiBase } from '@shared/api-base';
+import { routes } from '../routes';
+import { AccountForm } from './account-form';
+import { CustomerSession, customerInterceptor } from './customer-session';
+import { ProfileService } from './profile-service';
+import { Checkout } from '../checkout/checkout';
+
+const base = 'http://api.test';
+let http: HttpTestingController;
+beforeEach(() => {
+  localStorage.clear();
+  document.documentElement.lang = 'en';
+  TestBed.configureTestingModule({ providers: [
+    { provide: API_BASE, useValue: base }, provideRouter(routes),
+    provideHttpClient(withInterceptors([customerInterceptor])), provideHttpClientTesting(),
+  ] });
+  http = TestBed.inject(HttpTestingController);
+});
+afterEach(() => http.verify());
+
+it('resolves explicit, loopback and LAN API addresses', () => {
+  expect(resolveApiBase('https://api.test/v1/', 'shop.test')).toBe('https://api.test/v1');
+  expect(resolveApiBase('', '127.0.0.1')).toBe('http://localhost:8080');
+  expect(resolveApiBase('', '192.168.1.23')).toBe('http://192.168.1.23:8080');
+});
+
+it('redirects signed-out profile navigation to the customer login', async () => {
+  const harness = await RouterTestingHarness.create('/profile');
+  expect(TestBed.inject(Router).url).toBe('/login');
+  expect(harness.routeNativeElement?.querySelector('h2')?.textContent).toBe('Welcome back');
+});
+
+it('rejects short passwords and mismatched signup confirmation before contacting the API', async () => {
+  const harness = await RouterTestingHarness.create();
+  const page = await harness.navigateByUrl('/signup', AccountForm);
+  page.form.patchValue({ phoneNumber: '12345', password: 'abc' });
+  await page.submit();
+  expect(page.error()).toBe(page.words.auth.passwordTooShort);
+  page.form.patchValue({ password: 'abcdef' });
+  await page.submit();
+  expect(page.error()).toBe(page.words.auth.passwordsDoNotMatch);
+  http.expectNone(base + '/auth/store/signup');
+});
+
+it('uses the cookie-enabled customer login endpoint and preserves the stored user shape', async () => {
+  const credentials = { identifier: 'customer', password: 'sample', userAgent: 'test' };
+  const result = firstValueFrom(TestBed.inject(CustomerSession).login(credentials));
+  const request = http.expectOne(base + '/auth/store/login');
+  expect(request.request.body).toEqual(credentials);
+  expect(request.request.withCredentials).toBe(true);
+  request.flush({ accessToken: 'issued', user: { id: 42, phoneNumber: '123' } });
+  await result;
+  expect(JSON.parse(localStorage.getItem('authUser') ?? 'null')).toEqual({ id: '42', name: '123', phoneNumber: '123' });
+});
+
+it('loads profile and order history with the customer bearer', async () => {
+  localStorage.setItem('authToken', 'issued');
+  const result = firstValueFrom(TestBed.inject(ProfileService).load());
+  const profile = http.expectOne(base + '/profile/me');
+  expect(profile.request.headers.get('Authorization')).toBe('Bearer issued');
+  profile.flush({ id: 1, username: 'customer' });
+  http.expectOne(base + '/order/me').flush([]);
+  expect((await result).orders).toEqual([]);
+});
+
+it('renders all five checkout fields and rejects an invalid email', async () => {
+  const harness = await RouterTestingHarness.create();
+  const checkout = await harness.navigateByUrl('/checkout', Checkout);
+  expect(harness.routeNativeElement?.querySelectorAll('input')).toHaveLength(5);
+  checkout.form.controls.email.setValue('bad');
+  expect(checkout.form.valid).toBe(false);
+  checkout.form.controls.email.setValue('customer@example.com');
+  expect(checkout.form.valid).toBe(true);
+});

@@ -1,0 +1,82 @@
+import { expect, test } from '@playwright/test';
+
+test.beforeEach(async ({ page }) => {
+  await page.route('https://fonts.googleapis.com/**', route => route.abort());
+});
+
+test('admin deep link requires sign-in and adapts branding to the viewport', async ({ page }) => {
+  await page.route('**/store-settings/load', route => route.fulfill({ json: {} }));
+  await page.goto('http://127.0.0.1:4301/unit');
+  await expect(page).toHaveURL(/\/signin$/);
+  await expect(page.getByRole('heading', { name: 'Sign In' })).toBeVisible();
+  await page.getByRole('button', { name: 'Show password' }).click();
+  await expect(page.locator('#password')).toHaveAttribute('type', 'text');
+  if ((page.viewportSize()?.width ?? 0) >= 1024) await expect(page.locator('aside')).toBeVisible();
+  else await expect(page.locator('aside')).toBeHidden();
+});
+
+test('storefront signup uses Persian RTL and shows validation in the selected language', async ({ page }) => {
+  await page.goto('http://127.0.0.1:4300/signup');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  const form = page.locator('form');
+  await form.locator('button[type=submit]').click();
+  await expect(form.getByRole('alert')).toBeVisible();
+  await page.getByRole('button', { name: 'Switch to dark mode' }).click();
+  await expect(page.locator('html')).toHaveClass(/dark/);
+  await page.locator('a[href="/login"]').click();
+  await expect(page.locator('input[formControlName=identifier]')).toBeVisible();
+});
+
+test('a customer signs in, sees order history and saves contact details', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('language', 'en'));
+  await page.route('**/auth/store/login', route => route.fulfill({ json: { accessToken: 'test-customer-token', user: { id: 21, username: 'customer' } } }));
+  await page.route('**/profile/me', route => route.fulfill({ json: {
+    username: 'customer', phoneNumber: '01234', email: null,
+    address: route.request().method() === 'PUT' ? route.request().postDataJSON().address : '',
+  } }));
+  await page.route('**/order/me', route => route.fulfill({ json: [
+    { id: 1, orderNumber: 'ORDER-1', orderDate: '2026-01-15', totalPrice: '19.90', status: 'DELIVERED' },
+  ] }));
+  await page.goto('http://127.0.0.1:4300/signin');
+  await page.getByLabel('Phone number, email, or username').fill('customer');
+  await page.getByLabel('Password', { exact: true }).fill('sample');
+  await page.locator('button[type=submit]').click();
+  await expect(page.getByText('ORDER-1')).toBeVisible();
+  await expect(page.getByText('$19.90')).toBeVisible();
+  await page.getByLabel('Address').fill('Updated address');
+  await page.getByRole('button', { name: 'Save Changes' }).click();
+  await expect(page.getByRole('status')).toContainText('updated successfully');
+});
+
+test('an admin signs in and creates, edits and deletes a unit', async ({ page }) => {
+  const rows: { id: number; name: string; shortName: string }[] = [];
+  await page.route('**/store-settings/load', route => route.fulfill({ json: {} }));
+  await page.route('**/auth/login', route => route.fulfill({ json: { accessToken: 'test-admin-token' } }));
+  await page.route('**/auth/validate', route => route.fulfill({ body: 'Token is valid' }));
+  await page.route('**/unit/all', route => route.fulfill({ json: rows }));
+  await page.route('**/admin/unit/save', route => {
+    rows.push({ id: 1, ...route.request().postDataJSON() });
+    return route.fulfill({ json: rows[0] });
+  });
+  await page.route('**/admin/unit/update', route => {
+    rows[0] = route.request().postDataJSON();
+    return route.fulfill({ json: rows[0] });
+  });
+  await page.route('**/admin/unit/1', route => { rows.pop(); return route.fulfill({ status: 204 }); });
+  await page.goto('http://127.0.0.1:4301/signin');
+  await page.getByLabel('Username').fill('operator');
+  await page.getByLabel('Password', { exact: false }).first().fill('sample');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await page.getByRole('button', { name: 'Add Unit' }).click();
+  await page.getByLabel('Unit Name').fill('Meter');
+  await page.getByLabel('Short Name').fill('m');
+  await page.getByRole('button', { name: 'Create' }).click();
+  await expect(page.getByRole('cell', { name: 'Meter', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await page.getByLabel('Unit Name').fill('Meters');
+  await page.getByRole('button', { name: 'Update' }).click();
+  await expect(page.getByRole('cell', { name: 'Meters' })).toBeVisible();
+  page.once('dialog', dialog => dialog.accept());
+  await page.getByRole('button', { name: 'Delete' }).click();
+  await expect(page.getByText('No units available. Add one.')).toBeVisible();
+});

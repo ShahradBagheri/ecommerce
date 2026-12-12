@@ -1,0 +1,24 @@
+<main class="auth">
+  <section class="auth-column">
+    <a class="back" routerLink="/">‹ Back to dashboard</a>
+    <div class="auth-form">
+      <h1>Sign In</h1>
+      <form [formGroup]="form" (ngSubmit)="submitted.next()" ngNativeValidate>
+        @if (error()) { <p role="alert">{{ error() }}</p> }
+        <label>Username <em>*</em><input formControlName="username" autocomplete="username" placeholder="username" required></label>
+        <label for="password">Password <em>*</em></label>
+        <div class="password">
+          <input id="password" formControlName="password" autocomplete="current-password" [type]="reveal() ? 'text' : 'password'" placeholder="Enter your password" required>
+          <button type="button" (click)="reveal.set(!reveal())" [attr.aria-label]="reveal() ? 'Hide password' : 'Show password'">{{ reveal() ? 'Hide' : 'Show' }}</button>
+        </div>
+        <div class="options"><label><input type="checkbox"> Remember me</label><a routerLink="/">Forgot password?</a></div>
+        <button class="primary" type="submit" [disabled]="busy()">{{ busy() ? 'Signing in...' : 'Sign in' }}</button>
+      </form>
+    </div>
+  </section>
+  <aside class="grid-shapes"><div>
+    <a routerLink="/"><img class="light-logo" [src]="logo().light" alt="Logo"><img class="dark-logo" [src]="logo().dark" alt="Logo"></a>
+    <p>Free and Open-Source Tailwind CSS Admin Dashboard Template</p>
+  </div></aside>
+  <button class="theme" type="button" aria-label="Toggle theme" (click)="toggleTheme()">◐</button>
+</main>

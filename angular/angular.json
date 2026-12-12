@@ -1,0 +1,112 @@
+{
+  "version": 1,
+  "cli": {
+    "analytics": false
+  },
+  "projects": {
+    "storefront": {
+      "projectType": "application",
+      "root": "projects/storefront",
+      "sourceRoot": "projects/storefront/src",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": {
+            "outputPath": "dist/storefront",
+            "browser": "projects/storefront/src/main.ts",
+            "index": ".angular/config/storefront/index.html",
+            "tsConfig": "projects/storefront/tsconfig.app.json",
+            "styles": [
+              "projects/storefront/src/styles.css"
+            ],
+            "assets": [
+              {
+                "glob": "**/*",
+                "input": "projects/storefront/public",
+                "output": "/"
+              }
+            ],
+            "optimization": {
+              "scripts": true,
+              "styles": true,
+              "fonts": false
+            }
+          },
+          "configurations": {
+            "development": {
+              "optimization": false,
+              "sourceMap": true
+            }
+          }
+        },
+        "serve": {
+          "builder": "@angular/build:dev-server",
+          "options": {
+            "buildTarget": "storefront:build:development",
+            "port": 4200,
+            "host": "0.0.0.0"
+          }
+        },
+        "test": {
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "buildTarget": "storefront:build:development",
+            "tsConfig": "projects/storefront/tsconfig.spec.json"
+          }
+        }
+      }
+    },
+    "admin": {
+      "projectType": "application",
+      "root": "projects/admin",
+      "sourceRoot": "projects/admin/src",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": {
+            "outputPath": "dist/admin",
+            "browser": "projects/admin/src/main.ts",
+            "index": ".angular/config/admin/index.html",
+            "tsConfig": "projects/admin/tsconfig.app.json",
+            "styles": [
+              "projects/admin/src/styles.css"
+            ],
+            "assets": [
+              {
+                "glob": "**/*",
+                "input": "projects/admin/public",
+                "output": "/"
+              }
+            ],
+            "optimization": {
+              "scripts": true,
+              "styles": true,
+              "fonts": false
+            }
+          },
+          "configurations": {
+            "development": {
+              "optimization": false,
+              "sourceMap": true
+            }
+          }
+        },
+        "serve": {
+          "builder": "@angular/build:dev-server",
+          "options": {
+            "buildTarget": "admin:build:development",
+            "port": 4201,
+            "host": "0.0.0.0"
+          }
+        },
+        "test": {
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "buildTarget": "admin:build:development",
+            "tsConfig": "projects/admin/tsconfig.spec.json"
+          }
+        }
+      }
+    }
+  }
+}
