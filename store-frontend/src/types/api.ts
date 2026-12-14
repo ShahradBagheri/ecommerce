@@ -201,7 +201,6 @@ export interface StoreSettings {
 export interface AddCartItemRequest {
   productVariantId: number;
   quantity: number;
-  price: number;
 }
 
 export interface CartItemResponse {

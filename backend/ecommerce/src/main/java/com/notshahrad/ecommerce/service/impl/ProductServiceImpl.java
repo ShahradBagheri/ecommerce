@@ -22,6 +22,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.annotation.Isolation;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -72,7 +73,7 @@ public class ProductServiceImpl extends BaseServiceImpl<Product,Long> implements
     }
 
     @Override
-    @Transactional
+    @Transactional(isolation = Isolation.SERIALIZABLE)
     public Product update(Product product) {
         if (product.getId() == null) {
             throw new IllegalArgumentException("Product id is required for update");
@@ -86,16 +87,17 @@ public class ProductServiceImpl extends BaseServiceImpl<Product,Long> implements
         var baseUnit = unitService.findById(product.getBaseUnit().getId())
                 .orElseThrow(() -> new IllegalArgumentException("Unit not found"));
 
-        if (product.getImageUrl() != null && !product.getImageUrl().equals(existingProduct.getImageUrl())) {
-            fileStorageService.deleteFile(existingProduct.getImageUrl());
-            existingProduct.setImageUrl(product.getImageUrl());
-        }
-
         if(!product.getProductStockType().equals(existingProduct.getProductStockType())){
             if(product.getProductStockType().equals(ProductStockType.SHARED))
                 productStockService.changeStockToShared(product.getId());
             else if (product.getProductStockType().equals(ProductStockType.VARIANT))
                 productStockService.changeStockToVariant(product.getId());
+            existingProduct.setProductStockType(product.getProductStockType());
+        }
+
+        if (product.getImageUrl() != null && !product.getImageUrl().equals(existingProduct.getImageUrl())) {
+            fileStorageService.deleteFile(existingProduct.getImageUrl());
+            existingProduct.setImageUrl(product.getImageUrl());
         }
 
         existingProduct.setName(product.getName());

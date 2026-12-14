@@ -1,0 +1,99 @@
+package com.notshahrad.ecommerce.controller;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.notshahrad.ecommerce.dto.cart.AddCartItemRequest;
+import com.notshahrad.ecommerce.dto.cart.CartMapper;
+import com.notshahrad.ecommerce.entity.*;
+import com.notshahrad.ecommerce.enums.ProductStockType;
+import com.notshahrad.ecommerce.service.*;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.math.BigDecimal;
+import java.security.Principal;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.*;
+import static org.mockito.Mockito.*;
+
+class CartControllerTest {
+    final CartService carts = mock(CartService.class);
+    final CartItemService items = mock(CartItemService.class);
+    final UserService users = mock(UserService.class);
+    final ProductVariantService variants = mock(ProductVariantService.class);
+    final CartController controller = new CartController(carts, items, users, variants, CartMapper.INSTANCE);
+    final Principal principal = () -> "customer";
+    final Cart cart = new Cart();
+    final Product product = new Product();
+    final ProductVariant variant = new ProductVariant();
+    final ProductPrice price = new ProductPrice();
+
+    @BeforeEach
+    void setup() {
+        User user = new User();
+        user.setId(1L);
+        cart.setUser(user);
+        when(users.findByUsername("customer")).thenReturn(Optional.of(user));
+        when(carts.getOrCreateByUser(user)).thenReturn(cart);
+        product.setId(2L);
+        product.setProductStockType(ProductStockType.SHARED);
+        ProductStock stock = new ProductStock();
+        stock.setQuantity(BigDecimal.TEN);
+        product.setStock(stock);
+        variant.setId(3L);
+        variant.setProduct(product);
+        variant.setBaseUnitAmount(BigDecimal.valueOf(5));
+        price.setStartDate(LocalDate.now());
+        price.setEndDate(LocalDate.now());
+        price.setBasePrice(new BigDecimal("19.99"));
+        variant.setPrices(List.of(price));
+        when(variants.findById(3L)).thenReturn(Optional.of(variant));
+    }
+
+    @Test
+    void legacyRequestUsesActiveSalePrice() throws Exception {
+        price.setSalePrice(new BigDecimal("12.34"));
+        var request = new ObjectMapper().readValue(
+                "{\"productVariantId\":3,\"quantity\":2,\"price\":0.01}", AddCartItemRequest.class);
+        var response = controller.addToCart(request, principal).getBody();
+        assertThat(response.items().get(0).pricePerUnit()).isEqualByComparingTo("12.34");
+    }
+
+    @Test
+    void expiredPriceDoesNotCreateALine() {
+        price.setStartDate(LocalDate.now().minusDays(2));
+        price.setEndDate(LocalDate.now().minusDays(1));
+        assertThatThrownBy(() -> controller.addToCart(new AddCartItemRequest(3L, 1L), principal))
+                .hasMessageContaining("no active price");
+        assertThat(cart.getCartItems()).isEmpty();
+    }
+
+    @Test
+    void addAndUpdateShareOneBalanceAcrossPackSizes() {
+        ProductVariant other = new ProductVariant();
+        other.setProduct(product);
+        other.setBaseUnitAmount(BigDecimal.valueOf(6));
+        line(7L, other);
+        var request = new AddCartItemRequest(3L, 1L);
+        assertThatThrownBy(() -> controller.addToCart(request, principal)).hasMessageContaining("available stock");
+
+        CartItem edited = line(8L, variant);
+        when(items.findById(8L)).thenReturn(Optional.of(edited));
+        assertThatThrownBy(() -> controller.updateCartItem(8L, 1L, principal)).hasMessageContaining("available stock");
+        other.setBaseUnitAmount(BigDecimal.valueOf(5));
+        controller.updateCartItem(8L, 1L, principal);
+        assertThat(edited.getPricePerUnit()).isEqualByComparingTo("19.99");
+    }
+
+    private CartItem line(long id, ProductVariant pack) {
+        CartItem item = new CartItem();
+        item.setId(id);
+        item.setProductVariant(pack);
+        item.setQuantity(1L);
+        item.setCart(cart);
+        cart.getCartItems().add(item);
+        return item;
+    }
+}

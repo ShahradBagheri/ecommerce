@@ -13,4 +13,6 @@ import java.util.List;
 public interface ProductVariantRepository extends JpaRepository<ProductVariant,Long>, JpaSpecificationExecutor<ProductVariant> {
 
     List<ProductVariant> findByProduct_productStockType(ProductStockType productStockType);
+
+    List<ProductVariant> findByProductIdOrderByBaseUnitAmountAscIdAsc(Long productId);
 }

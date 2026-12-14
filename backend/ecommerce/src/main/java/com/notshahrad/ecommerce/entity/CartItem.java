@@ -4,6 +4,7 @@ import com.notshahrad.ecommerce.base.BaseEntity;
 import jakarta.persistence.Entity;
 import jakarta.persistence.ManyToOne;
 import lombok.Data;
+import java.math.BigDecimal;
 
 @Entity
 @Data
@@ -17,6 +18,6 @@ public class CartItem extends BaseEntity {
 
     private Long quantity;
 
-    private Double pricePerUnit;
+    private BigDecimal pricePerUnit;
 
 }

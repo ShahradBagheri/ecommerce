@@ -19,6 +19,9 @@ import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
 import java.security.Principal;
+import java.time.LocalDate;
+import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Transactional;
 
 @RestController
 @RequestMapping("/cart")
@@ -43,6 +46,7 @@ public class CartController {
     }
 
     @PostMapping("/add")
+    @Transactional(isolation = Isolation.SERIALIZABLE)
     public ResponseEntity<CartResponse> addToCart(@RequestBody AddCartItemRequest addCartItemRequest,
                                                   Principal principal) {
         User user = getAuthenticatedUser(principal);
@@ -51,9 +55,6 @@ public class CartController {
 
         if (addCartItemRequest.quantity() == null || addCartItemRequest.quantity() <= 0) {
             throw new IllegalArgumentException("Quantity must be at least 1");
-        }
-        if (addCartItemRequest.price() == null || addCartItemRequest.price().compareTo(BigDecimal.ZERO) < 0) {
-            throw new IllegalArgumentException("Price must be zero or greater");
         }
 
         Cart cart = cartService.getOrCreateByUser(user);
@@ -65,7 +66,8 @@ public class CartController {
         long nextQuantity = cartItem.getId() == null
                 ? requestedQuantity
                 : cartItem.getQuantity() + requestedQuantity;
-        validateAvailableQuantity(variant, nextQuantity);
+        validateAvailableQuantity(cart, cartItem, variant, nextQuantity);
+        cartItem.setPricePerUnit(activeUnitPrice(variant));
 
         if (cartItem.getId() == null) {
             cartItem.setCart(cart);
@@ -75,7 +77,6 @@ public class CartController {
         } else {
             cartItem.setQuantity(nextQuantity);
         }
-        cartItem.setPricePerUnit(addCartItemRequest.price().doubleValue());
 
         cartItemService.save(cartItem);
         cartService.save(cart);
@@ -99,6 +100,7 @@ public class CartController {
     }
 
     @PutMapping("/item/{cartItemId}")
+    @Transactional(isolation = Isolation.SERIALIZABLE)
     public ResponseEntity<CartResponse> updateCartItem(@PathVariable Long cartItemId,
                                                        @RequestParam Long quantity,
                                                        Principal principal) {
@@ -109,7 +111,8 @@ public class CartController {
         CartItem cartItem = cartItemService.findById(cartItemId)
                 .orElseThrow(() -> new IllegalArgumentException("Cart item not found: " + cartItemId));
         requireCartOwnership(cartItem.getCart(), principal);
-        validateAvailableQuantity(cartItem.getProductVariant(), quantity);
+        validateAvailableQuantity(cartItem.getCart(), cartItem, cartItem.getProductVariant(), quantity);
+        cartItem.setPricePerUnit(activeUnitPrice(cartItem.getProductVariant()));
 
         cartItem.setQuantity(quantity);
         cartItemService.save(cartItem);
@@ -176,33 +179,44 @@ public class CartController {
         }
     }
 
-    private void validateAvailableQuantity(ProductVariant variant, Long requestedQuantity) {
-        if (requestedQuantity == null || requestedQuantity < 1) {
+    private BigDecimal activeUnitPrice(ProductVariant variant) {
+        var price = variant.activePriceOn(LocalDate.now())
+                .orElseThrow(() -> new IllegalArgumentException("Variant has no active price"));
+        BigDecimal unitPrice = price.getSalePrice() == null ? price.getBasePrice() : price.getSalePrice();
+        if (unitPrice == null || unitPrice.signum() < 0) {
+            throw new IllegalArgumentException("Variant price must be zero or greater");
+        }
+        return unitPrice;
+    }
+
+    private void validateAvailableQuantity(Cart cart, CartItem editedItem, ProductVariant variant, long requestedQuantity) {
+        if (requestedQuantity < 1) {
             throw new IllegalArgumentException("Quantity must be at least 1");
         }
 
-        BigDecimal availableQuantity = getAvailableCartQuantity(variant);
-        if (availableQuantity.compareTo(BigDecimal.valueOf(requestedQuantity)) < 0) {
+        var stock = variant.getStock();
+        BigDecimal required = BigDecimal.valueOf(requestedQuantity);
+        if (variant.getProduct().getProductStockType() == ProductStockType.SHARED) {
+            stock = variant.getProduct().getStock();
+            required = baseUnits(variant, requestedQuantity);
+            for (CartItem other : cart.getCartItems()) {
+                if (other.getId().equals(editedItem.getId())) continue;
+                ProductVariant otherVariant = other.getProductVariant();
+                if (otherVariant.getProduct().getId().equals(variant.getProduct().getId())) {
+                    required = required.add(baseUnits(otherVariant, other.getQuantity()));
+                }
+            }
+        }
+        if (stock == null || stock.getQuantity() == null || required.compareTo(stock.getQuantity()) > 0) {
             throw new IllegalArgumentException("Requested quantity is greater than available stock");
         }
     }
 
-    private BigDecimal getAvailableCartQuantity(ProductVariant variant) {
-        if (variant.getProduct().getProductStockType() == ProductStockType.SHARED) {
-            if (variant.getProduct().getStock() == null || variant.getProduct().getStock().getQuantity() == null) {
-                return BigDecimal.ZERO;
-            }
-            if (variant.getBaseUnitAmount() == null || variant.getBaseUnitAmount().compareTo(BigDecimal.ZERO) <= 0) {
-                return BigDecimal.ZERO;
-            }
-            return variant.getProduct().getStock().getQuantity().divideToIntegralValue(variant.getBaseUnitAmount());
+    private BigDecimal baseUnits(ProductVariant variant, long quantity) {
+        if (variant.getBaseUnitAmount() == null || variant.getBaseUnitAmount().signum() <= 0) {
+            throw new IllegalArgumentException("Variant needs a positive base unit amount");
         }
-
-        if (variant.getStock() == null || variant.getStock().getQuantity() == null) {
-            return BigDecimal.ZERO;
-        }
-
-        return variant.getStock().getQuantity();
+        return variant.getBaseUnitAmount().multiply(BigDecimal.valueOf(quantity));
     }
 
     private void clearCartItems(Cart cart) {
