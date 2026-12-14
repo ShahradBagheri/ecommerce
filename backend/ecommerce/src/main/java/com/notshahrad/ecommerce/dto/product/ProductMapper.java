@@ -11,8 +11,6 @@ import org.mapstruct.factory.Mappers;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.util.Comparator;
-import java.util.List;
 
 @Mapper(componentModel = "spring")
 public interface ProductMapper {
@@ -48,7 +46,7 @@ public interface ProductMapper {
             return null;
         }
 
-        ProductPrice price = currentPrice(variant.getPrices());
+        ProductPrice price = variant.activePriceOn(LocalDate.now()).orElse(null);
         return new ProductVariantDetailsResponse(
                 variant.getId(),
                 variant.getName(),
@@ -63,18 +61,4 @@ public interface ProductMapper {
         return stock != null ? stock.getQuantity() : BigDecimal.ZERO;
     }
 
-    default ProductPrice currentPrice(List<ProductPrice> prices) {
-        if (prices == null || prices.isEmpty()) {
-            return null;
-        }
-
-        LocalDate today = LocalDate.now();
-        return prices.stream()
-                .filter(price -> !price.getStartDate().isAfter(today))
-                .filter(price -> price.getEndDate() == null || !price.getEndDate().isBefore(today))
-                .max(Comparator.comparing(ProductPrice::getStartDate))
-                .orElseGet(() -> prices.stream()
-                        .max(Comparator.comparing(ProductPrice::getStartDate))
-                        .orElse(null));
-    }
 }

@@ -2,6 +2,7 @@ package com.notshahrad.ecommerce.repository.impl;
 
 import com.notshahrad.ecommerce.dto.product.ProductCard;
 import com.notshahrad.ecommerce.dto.product.ProductCardFilter;
+import com.notshahrad.ecommerce.enums.ProductStockType;
 import com.notshahrad.ecommerce.repository.ProductRepositoryCustom;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
@@ -36,21 +37,22 @@ public class ProductRepositoryImpl implements ProductRepositoryCustom {
                     ((pp.base_price - pp.sale_price) / pp.base_price) * 100
                 ELSE 0
             END AS discount_percentage,
-            COALESCE(sales.total_sold, 0) AS total_sold,
+            COALESCE((SELECT SUM(oi.quantity) FROM order_item oi
+                      JOIN product_variant sold ON sold.id = oi.product_variant_id
+                      WHERE sold.product_id = p.id), 0) AS total_sold,
             p.created_at,
-            CASE WHEN ps.quantity > 0 THEN TRUE ELSE FALSE END AS has_stock
+            CASE WHEN p.product_stock_type = :sharedMode
+                 THEN COALESCE(pv.base_unit_amount > 0 AND shared_stock.quantity >= pv.base_unit_amount, FALSE)
+                 ELSE COALESCE(variant_stock.quantity >= 1, FALSE) END AS has_stock,
+            COALESCE(pp.sale_price, pp.base_price) AS effective_price,
+            p.priority
         FROM product p
         JOIN product_variant pv ON pv.product_id = p.id
         JOIN product_price pp ON pp.variant_id = pv.id
-        JOIN product_stock ps ON ps.product_id = p.id
+        LEFT JOIN product_stock shared_stock ON shared_stock.product_id = p.id
+        LEFT JOIN product_stock variant_stock ON variant_stock.product_variant_id = pv.id
         JOIN subcategory sc ON p.subcategory_id = sc.id
         JOIN category c ON sc.category_id = c.id
-        LEFT JOIN LATERAL (
-            SELECT SUM(oi.quantity) AS total_sold
-            FROM order_item oi
-            JOIN product_variant pv2 ON oi.product_variant_id = pv2.id
-            WHERE pv2.product_id = p.id
-        ) sales ON true
         WHERE
             pp.start_date <= CURRENT_DATE
             AND (pp.end_date IS NULL OR pp.end_date >= CURRENT_DATE)
@@ -78,12 +80,13 @@ public class ProductRepositoryImpl implements ProductRepositoryCustom {
         }
 
         sql.append("""
-        (ps.quantity > 0) DESC,
-        COALESCE(pp.sale_price, pp.base_price) ASC,
+        has_stock DESC,
+        effective_price ASC,
         p.priority ASC
     """);
 
         Query query = entityManager.createNativeQuery(sql.toString());
+        query.setParameter("sharedMode", ProductStockType.SHARED.ordinal());
         if (filter != null && filter.name() != null && !filter.name().isBlank()) {
             query.setParameter("name", filter.name());
         }

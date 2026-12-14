@@ -17,6 +17,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 
 @Service
 public class ProductStockServiceImpl extends BaseServiceImpl<ProductStock,Long> implements ProductStockService {
@@ -106,15 +107,53 @@ public class ProductStockServiceImpl extends BaseServiceImpl<ProductStock,Long> 
     public void changeStockToShared(Long productId) {
         var product = productRepository.findById(productId)
                 .orElseThrow(() -> new IllegalArgumentException("Product not found"));
+        ProductStock shared = productStockRepository.findByProductId(productId);
+        if (shared == null) {
+            shared = new ProductStock();
+            shared.setProduct(product);
+        }
+        BigDecimal total = shared.getQuantity();
+        for (ProductVariant variant : product.getVariants()) {
+            ProductStock stock = variant.getStock();
+            if (stock != null && stock.getQuantity().signum() != 0) {
+                BigDecimal size = variant.getBaseUnitAmount();
+                if (size == null || size.signum() <= 0) {
+                    throw new IllegalArgumentException("A stocked variant needs a positive base unit amount");
+                }
+                total = total.add(stock.getQuantity().multiply(size));
+            }
+        }
+        try {
+            shared.setQuantity(total.setScale(2, RoundingMode.UNNECESSARY));
+        } catch (ArithmeticException ex) {
+            throw new IllegalArgumentException("Combined stock exceeds the precision of the shared balance", ex);
+        }
         productStockRepository.deleteByProductVariantProductId(productId);
-        ProductStock productStock = new ProductStock();
-        productStock.setProduct(product);
-        productStock.setQuantity(BigDecimal.ZERO);
-        productStockRepository.save(productStock);
+        productStockRepository.save(shared);
     }
 
     @Override
     public void changeStockToVariant(Long productId) {
+        ProductStock shared = productStockRepository.findByProductId(productId);
+        BigDecimal remaining = shared == null ? BigDecimal.ZERO : shared.getQuantity();
+        var variants = productVariantRepository.findByProductIdOrderByBaseUnitAmountAscIdAsc(productId);
+        for (ProductVariant variant : variants) {
+            ProductStock stock = variant.getStock();
+            if (stock == null) {
+                stock = new ProductStock();
+                stock.setProductVariant(variant);
+            }
+            BigDecimal size = variant.getBaseUnitAmount();
+            if (remaining.signum() != 0 && size != null && size.signum() > 0
+                    && remaining.movePointRight(2).remainder(size).signum() == 0) {
+                stock.setQuantity(stock.getQuantity().add(remaining.divide(size, 2, RoundingMode.UNNECESSARY)));
+                remaining = BigDecimal.ZERO;
+            }
+            productStockRepository.save(stock);
+        }
+        if (remaining.signum() != 0) {
+            throw new IllegalArgumentException("No variant can hold the shared balance exactly. Add a base-unit variant first.");
+        }
         productStockRepository.deleteByProductId(productId);
     }
 

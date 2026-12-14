@@ -1,5 +1,7 @@
 # Ecommerce project context
 
+Use [the project reference](PROJECT_REFERENCE.md) to trace customer and staff workflows across the API, React applications and Angular previews.
+
 This repository contains one Spring Boot API and two independently built React applications. Use the relevant application's working directory for build and run commands. Each frontend has its own `package.json` and lockfile.
 
 ## Application map

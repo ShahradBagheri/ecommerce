@@ -160,8 +160,7 @@ export default function ProductPage(): ReactElement {
       setAddingToCart(true)
       await addItem({
         productVariantId: selectedVariant.id,
-        quantity,
-        price: displayPrice!
+        quantity
       })
       setCartMessage(t('product.addedToCart'))
       openDrawer()
