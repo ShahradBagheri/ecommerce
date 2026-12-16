@@ -91,6 +91,18 @@ public class CartController {
         return ResponseEntity.ok(cartMapper.toCartResponse(cart));
     }
 
+    @PostMapping("/me/check-stock")
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public ResponseEntity<CartResponse> checkCheckoutStock(Principal principal) {
+        Cart cart = cartService.findByUser(getAuthenticatedUser(principal))
+                .filter(current -> !current.getCartItems().isEmpty())
+                .orElseThrow(() -> new IllegalArgumentException("Cart is empty"));
+        for (CartItem item : cart.getCartItems()) {
+            validateAvailableQuantity(cart, item, item.getProductVariant(), item.getQuantity());
+        }
+        return ResponseEntity.ok(cartMapper.toCartResponse(cart));
+    }
+
     @GetMapping("/{username}")
     public ResponseEntity<CartResponse> getCart(@PathVariable String username,
                                                 Principal principal) {

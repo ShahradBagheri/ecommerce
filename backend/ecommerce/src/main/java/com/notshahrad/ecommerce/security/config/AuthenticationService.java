@@ -276,11 +276,7 @@ public class AuthenticationService {
     }
 
     private String normalizePhoneNumber(String phoneNumber) {
-        String normalized = normalizeIdentifier(phoneNumber)
-                .replace(" ", "")
-                .replace("-", "")
-                .replace("(", "")
-                .replace(")", "");
+        String normalized = User.normalizePhone(normalizeIdentifier(phoneNumber));
 
         if (normalized.isBlank()) {
             throw new IllegalArgumentException("Phone number is required");

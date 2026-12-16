@@ -22,6 +22,7 @@ public class StoreSettingsController {
     }
 
     @PutMapping("/update")
+    @org.springframework.security.access.prepost.PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<StoreSettings> updateSettings(@RequestBody StoreSettings settings) {
         StoreSettings updated = storeSettingsService.updateSetting(settings);
         return ResponseEntity.ok(updated);

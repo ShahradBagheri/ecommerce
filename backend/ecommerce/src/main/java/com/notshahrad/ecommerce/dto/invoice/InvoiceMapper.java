@@ -11,7 +11,6 @@ public interface InvoiceMapper {
 
     InvoiceMapper INSTANCE = Mappers.getMapper(InvoiceMapper.class);
 
-    @Mapping(target = "user.id", source = "userId")
     @Mapping(target = "order.id", source = "orderId")
     @Mapping(target = "invoiceDate", expression = "java(java.time.LocalDateTime.now())")
     @Mapping(target = "items", ignore = true)
@@ -29,7 +28,7 @@ public interface InvoiceMapper {
     InvoiceItemResponse toInvoiceItemResponse(InvoiceItem invoiceItem);
 
     @Mapping(target = "id", source = "id")
-    @Mapping(target = "userId", source = "user.id")
+    @Mapping(target = "userId", source = "order.user.id")
     @Mapping(target = "orderId", source = "order.id")
     @Mapping(target = "invoiceDate", source = "invoiceDate")
     @Mapping(target = "dueDate", source = "dueDate")

@@ -15,9 +15,6 @@ import java.util.List;
 public class Invoice extends BaseEntity {
 
     @ManyToOne
-    private User user;
-
-    @ManyToOne
     private Order order;
 
     private LocalDateTime invoiceDate;

@@ -14,6 +14,15 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface ProductStockRepository extends JpaRepository<ProductStock,Long> {
 
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+        UPDATE ProductStock s SET s.quantity = s.quantity + :delta, s.updatedAt = LOCAL DATETIME
+        WHERE s.id = :id AND s.quantity IS NOT NULL
+          AND (:delta >= 0 OR s.quantity + :delta >= 0 OR EXISTS
+            (SELECT cfg.id FROM StoreSettings cfg WHERE cfg.singletonKey = 'STORE_SETTINGS' AND cfg.allowNegativeStock = true))
+        """)
+    int adjustQuantity(Long id, java.math.BigDecimal delta);
+
     @Modifying
     @Query("DELETE FROM ProductStock p WHERE p.product.id = :productId")
     void deleteByProductId(Long productId);

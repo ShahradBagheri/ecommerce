@@ -121,7 +121,7 @@ export default function StockMovementManagement() {
       setFormData({ productId: undefined, productVariantId: undefined, moveAmount: 0, movementTypeId: undefined });
     } catch (error) {
       console.error("Error saving stock movement:", error);
-      alert("Failed to save stock movement");
+      alert(error instanceof Error ? error.message : "Failed to save stock movement");
     } finally {
       setSaving(false);
     }

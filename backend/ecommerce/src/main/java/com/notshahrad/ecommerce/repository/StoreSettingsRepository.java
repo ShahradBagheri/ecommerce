@@ -10,4 +10,5 @@ import java.util.Optional;
 public interface StoreSettingsRepository extends JpaRepository<StoreSettings, Long> {
 
     Optional<StoreSettings> findBySingletonKey(String key);
+    boolean existsBySingletonKeyAndAllowNegativeStockTrue(String key);
 }

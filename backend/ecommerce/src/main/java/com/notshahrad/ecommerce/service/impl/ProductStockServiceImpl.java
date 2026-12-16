@@ -9,12 +9,14 @@ import com.notshahrad.ecommerce.entity.ProductStock;
 import com.notshahrad.ecommerce.entity.ProductVariant;
 import com.notshahrad.ecommerce.repository.ProductRepository;
 import com.notshahrad.ecommerce.repository.ProductStockRepository;
+import com.notshahrad.ecommerce.repository.StoreSettingsRepository;
 import com.notshahrad.ecommerce.repository.ProductVariantRepository;
 import com.notshahrad.ecommerce.service.ProductStockService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -23,21 +25,25 @@ import java.math.RoundingMode;
 public class ProductStockServiceImpl extends BaseServiceImpl<ProductStock,Long> implements ProductStockService {
 
     private final ProductStockRepository productStockRepository;
+    private final StoreSettingsRepository settingsRepository;
     private final ProductRepository productRepository;
     private final ProductVariantRepository productVariantRepository;
 
     @Autowired
     protected ProductStockServiceImpl(ProductStockRepository productStockRepository,
+                                     StoreSettingsRepository settingsRepository,
                                      ProductRepository productRepository,
                                      ProductVariantRepository productVariantRepository) {
         super(productStockRepository);
         this.productStockRepository = productStockRepository;
+        this.settingsRepository = settingsRepository;
         this.productRepository = productRepository;
         this.productVariantRepository = productVariantRepository;
     }
 
     @Override
     public ProductStock save(ProductStock productStock) {
+        validateBalance(productStock.getQuantity());
         if (productStock.getProduct() == null || productStock.getProduct().getId() == null) {
             throw new IllegalArgumentException("Product is required");
         }
@@ -58,6 +64,7 @@ public class ProductStockServiceImpl extends BaseServiceImpl<ProductStock,Long> 
 
     @Override
     public ProductStock update(ProductStock productStock) {
+        validateBalance(productStock.getQuantity());
         if (productStock.getId() == null) {
             throw new IllegalArgumentException("ProductStock id is required for update");
         }
@@ -80,19 +87,31 @@ public class ProductStockServiceImpl extends BaseServiceImpl<ProductStock,Long> 
     }
 
     @Override
-    public ProductStock increaseStock(ProductStock productStock, java.math.BigDecimal amount) {
-        ProductStock existing = repository.findById(productStock.getId())
-                .orElseThrow(() -> new IllegalArgumentException("ProductStock not found"));
-        existing.setQuantity(existing.getQuantity().add(amount));
-        return productStockRepository.save(existing);
+    @Transactional
+    public ProductStock increaseStock(ProductStock productStock, BigDecimal amount) {
+        return adjustQuantity(productStock, amount);
     }
 
     @Override
-    public ProductStock decreaseStock(ProductStock productStock, java.math.BigDecimal amount) {
-        ProductStock existing = repository.findById(productStock.getId())
-                .orElseThrow(() -> new IllegalArgumentException("ProductStock not found"));
-        existing.setQuantity(existing.getQuantity().subtract(amount));
-        return productStockRepository.save(existing);
+    @Transactional
+    public ProductStock decreaseStock(ProductStock productStock, BigDecimal amount) {
+        if (amount == null) throw new IllegalArgumentException("Stock adjustment amount is required");
+        return adjustQuantity(productStock, amount.negate());
+    }
+
+    private ProductStock adjustQuantity(ProductStock stock, BigDecimal delta) {
+        if (delta == null) throw new IllegalArgumentException("Stock adjustment amount is required");
+        if (stock == null || stock.getId() == null || productStockRepository.adjustQuantity(stock.getId(), delta) == 0) {
+            throw new IllegalArgumentException("No stock balance available for this adjustment");
+        }
+        return productStockRepository.findById(stock.getId()).orElseThrow();
+    }
+
+    private void validateBalance(BigDecimal quantity) {
+        if (quantity == null) throw new IllegalArgumentException("Stock quantity is required");
+        if (quantity.signum() < 0 && !settingsRepository.existsBySingletonKeyAndAllowNegativeStockTrue("STORE_SETTINGS")) {
+            throw new IllegalArgumentException("Negative stock is disabled in store settings");
+        }
     }
 
     @Override

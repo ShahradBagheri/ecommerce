@@ -35,6 +35,7 @@ public class AdminStoreSettingsController {
                                                         @RequestParam(required = false) String storeAddress,
                                                         @RequestParam(required = false) String storeTelegramUrl,
                                                         @RequestParam(required = false) String storeInstagramUrl,
+                                                        @RequestParam(required = false) Boolean allowNegativeStock,
                                                         @RequestParam(required = false) String storeLanguage) throws IOException {
         String logoUrl = null;
         if (logo != null && !logo.isEmpty()) {
@@ -58,6 +59,7 @@ public class AdminStoreSettingsController {
 
         StoreSettings storeSettings = new StoreSettings();
         storeSettings.setStoreName(storeName);
+        storeSettings.setAllowNegativeStock(allowNegativeStock);
         storeSettings.setLogoUrl(logoUrl);
         storeSettings.setBannerUrl(bannerUrl);
         storeSettings.setDarkLogoUrl(darkLogoUrl);
@@ -71,7 +73,6 @@ public class AdminStoreSettingsController {
         if (storeLanguage != null && !storeLanguage.isEmpty()) {
             storeSettings.setStoreLanguage(com.notshahrad.ecommerce.enums.Language.valueOf(storeLanguage.toUpperCase()));
         }
-        storeSettingsService.updateSetting(storeSettings);
-        return ResponseEntity.ok(storeSettings);
+        return ResponseEntity.ok(storeSettingsService.updateSetting(storeSettings));
     }
 }

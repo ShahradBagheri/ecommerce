@@ -10,7 +10,11 @@ import lombok.EqualsAndHashCode;
 @EqualsAndHashCode(callSuper = true)
 @Entity
 @Data
-@Table(name = "users")
+@Table(name = "users", uniqueConstraints = {
+        @UniqueConstraint(name = "uk_users_username", columnNames = "username"),
+        @UniqueConstraint(name = "uk_users_email", columnNames = "email"),
+        @UniqueConstraint(name = "uk_users_phone", columnNames = "phone_number")
+})
 public class User extends BaseEntity {
 
     @Email
@@ -30,5 +34,21 @@ public class User extends BaseEntity {
 
     @Enumerated(EnumType.STRING)
     private Role role;
+
+    @PrePersist
+    @PreUpdate
+    void normalizeIdentifiers() {
+        if (username != null) username = username.trim();
+        email = normalizeEmail(email);
+        phoneNumber = normalizePhone(phoneNumber);
+    }
+
+    public static String normalizeEmail(String value) {
+        return value == null || value.isBlank() ? null : value.trim().toLowerCase(java.util.Locale.ROOT);
+    }
+
+    public static String normalizePhone(String value) {
+        return value == null ? null : value.trim().replace(" ", "").replace("-", "").replace("(", "").replace(")", "");
+    }
 
 }

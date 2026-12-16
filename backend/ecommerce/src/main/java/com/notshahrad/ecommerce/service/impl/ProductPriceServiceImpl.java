@@ -1,7 +1,6 @@
 package com.notshahrad.ecommerce.service.impl;
 
 import com.notshahrad.ecommerce.base.BaseServiceImpl;
-import com.notshahrad.ecommerce.dto.productprice.ProductPriceMapper;
 import com.notshahrad.ecommerce.dto.productprice.ProductPriceSearchCriteria;
 import com.notshahrad.ecommerce.entity.ProductPrice;
 import com.notshahrad.ecommerce.exception.DateRangeOverlapException;
@@ -20,29 +19,22 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 
 @Service
 public class ProductPriceServiceImpl extends BaseServiceImpl<ProductPrice,Long> implements ProductPriceService {
 
     private final ProductPriceRepository productPriceRepository;
-    private final ProductPriceMapper productPriceMapper;
 
     @Autowired
-    protected ProductPriceServiceImpl(ProductPriceRepository productPriceRepository,
-                                     ProductPriceMapper productPriceMapper) {
+    protected ProductPriceServiceImpl(ProductPriceRepository productPriceRepository) {
         super(productPriceRepository);
         this.productPriceRepository = productPriceRepository;
-        this.productPriceMapper = productPriceMapper;
     }
 
     @Override
     @Transactional
     public ProductPrice save(ProductPrice productPrice) {
-        if (productPrice.getVariant() == null || productPrice.getStartDate() == null) {
-            throw new IllegalArgumentException("Product price variant and start date are required");
-        }
-        handleOverlappingPrices(productPrice.getStartDate(), productPrice.getEndDate(), productPrice.getVariant().getId());
+        prepareWindow(productPrice);
         return productPriceRepository.save(productPrice);
     }
 
@@ -52,9 +44,9 @@ public class ProductPriceServiceImpl extends BaseServiceImpl<ProductPrice,Long> 
         if (productPrice.getId() == null) {
             throw new IllegalArgumentException("ProductPrice id is required for update");
         }
+        prepareWindow(productPrice);
         ProductPrice existing = productPriceRepository.findById(productPrice.getId())
                 .orElseThrow(() -> new IllegalArgumentException("ProductPrice not found"));
-        handleOverlappingPrices(productPrice.getStartDate(), productPrice.getEndDate(), productPrice.getVariant().getId());
         existing.setStartDate(productPrice.getStartDate());
         existing.setEndDate(productPrice.getEndDate());
         existing.setVariant(productPrice.getVariant());
@@ -81,20 +73,25 @@ public class ProductPriceServiceImpl extends BaseServiceImpl<ProductPrice,Long> 
         return productPriceRepository.findAll(specification, pageable);
     }
 
-    private void handleOverlappingPrices(LocalDate startDate, LocalDate endDate, Long variantId) {
-        boolean overlap = productPriceRepository.existsOverlap(startDate, endDate, variantId);
-        if(overlap){
-            Optional<ProductPrice> previousPrice = productPriceRepository.findTopByStartDateLessThanAndVariant_IdOrderByStartDateDesc(startDate,variantId);
-            if(previousPrice.isPresent()){
-                ProductPrice previous = previousPrice.get();
-                if (previous.getEndDate() == null) {
-                    previous.setEndDate(startDate);
-                    productPriceRepository.save(previous);
-                } else {
-                    if (previous.getEndDate().isAfter(startDate)) {
-                        throw new DateRangeOverlapException(previous.getEndDate(), startDate);
-                    }
-                }
+    private void prepareWindow(ProductPrice price) {
+        LocalDate start = price.getStartDate();
+        LocalDate end = price.getEndDate();
+        if (price.getVariant() == null || price.getVariant().getId() == null || start == null) {
+            throw new IllegalArgumentException("Product price variant and start date are required");
+        }
+        if (end != null && end.isBefore(start)) {
+            throw new IllegalArgumentException("End date must be on or after start date");
+        }
+        Long variantId = productPriceRepository.lockVariant(price.getVariant().getId())
+                .orElseThrow(() -> new IllegalArgumentException("Product variant not found"));
+        for (ProductPrice other : productPriceRepository.findByVariantId(variantId)) {
+            if (other.getId().equals(price.getId())) continue;
+            if (end != null && other.getStartDate().isAfter(end)) continue;
+            if (other.getEndDate() != null && other.getEndDate().isBefore(start)) continue;
+            if (other.getEndDate() == null && other.getStartDate().isBefore(start)) {
+                other.setEndDate(start.minusDays(1));
+            } else {
+                throw new DateRangeOverlapException(other.getStartDate(), other.getEndDate());
             }
         }
     }
