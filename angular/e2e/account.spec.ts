@@ -9,10 +9,50 @@ test('admin deep link requires sign-in and adapts branding to the viewport', asy
   await page.goto('http://127.0.0.1:4301/unit');
   await expect(page).toHaveURL(/\/signin$/);
   await expect(page.getByRole('heading', { name: 'Sign In' })).toBeVisible();
+  await page.getByRole('button', { name: 'Switch to dark mode' }).click();
+  await expect(page.locator('html')).toHaveClass(/dark/);
+  await page.reload();
+  await expect(page.locator('html')).toHaveClass(/dark/);
+  await page.getByRole('button', { name: 'Switch to light mode' }).click();
+  await expect(page.locator('html')).not.toHaveClass(/dark/);
   await page.getByRole('button', { name: 'Show password' }).click();
   await expect(page.locator('#password')).toHaveAttribute('type', 'text');
-  if ((page.viewportSize()?.width ?? 0) >= 1024) await expect(page.locator('aside')).toBeVisible();
+  if ((page.viewportSize()?.width ?? 0) > 600) await expect(page.locator('aside')).toBeVisible();
   else await expect(page.locator('aside')).toBeHidden();
+});
+
+test('admin dashboard widgets switch between light and dark mode', async ({ page }) => {
+  await page.route('**/store-settings/load', route => route.fulfill({ json: {} }));
+  await page.route('**/auth/login', route => route.fulfill({ json: { accessToken: 'test-admin-token' } }));
+  await page.route('**/auth/validate', route => route.fulfill({ body: 'Token is valid' }));
+  await page.route('**/admin/order/all', route => route.fulfill({ json: [
+    { id: 1, orderNumber: 'ORDER-1', orderDate: '2026-01-15', status: 'PENDING' },
+  ] }));
+  await page.route('**/admin/invoice/all', route => route.fulfill({ json: [] }));
+  await page.route('**/product/search?*', route => route.fulfill({ json: { totalElements: 3 } }));
+  await page.goto('http://127.0.0.1:4301/signin');
+  await page.getByLabel('Username').fill('operator');
+  await page.locator('#password').fill('sample');
+  await page.getByRole('button', { name: /^Sign in/ }).click();
+  await expect(page.getByText('ORDER-1')).toBeVisible();
+  const dashboard = page.locator('.admin-page-shell');
+  const footer = dashboard.locator('.dash-footer');
+  const dashboardBottom = await dashboard.evaluate(element => element.getBoundingClientRect().bottom);
+  const footerBottom = await footer.evaluate(element => element.getBoundingClientRect().bottom);
+  expect(dashboardBottom - footerBottom).toBeLessThanOrEqual(36);
+
+  const surfaces = ['.dashboard-stat', '.quick-link', '.recent-order', '.calendar-today'];
+  const backgroundColors = () => Promise.all(surfaces.map(selector =>
+    page.locator(selector).first().evaluate(element => getComputedStyle(element).backgroundColor),
+  ));
+  const lightColors = await backgroundColors();
+  await page.getByRole('button', { name: 'Switch to dark mode' }).click();
+  const darkColors = await backgroundColors();
+  for (const [index, lightColor] of lightColors.entries()) {
+    expect(darkColors[index], surfaces[index]).not.toBe(lightColor);
+  }
+  await page.getByRole('button', { name: 'Switch to light mode' }).click();
+  expect(await backgroundColors()).toEqual(lightColors);
 });
 
 test('storefront signup uses Persian RTL and shows validation in the selected language', async ({ page }) => {
@@ -20,10 +60,8 @@ test('storefront signup uses Persian RTL and shows validation in the selected la
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   const form = page.locator('form');
   await form.locator('button[type=submit]').click();
-  await expect(form.getByRole('alert')).toBeVisible();
-  await page.getByRole('button', { name: 'Switch to dark mode' }).click();
-  await expect(page.locator('html')).toHaveClass(/dark/);
-  await page.locator('a[href="/login"]').click();
+  await expect(form.getByRole('alert')).toContainText('شماره تلفن الزامی است');
+  await page.getByRole('link', { name: 'اینجا وارد شوید' }).click();
   await expect(page.locator('input[formControlName=identifier]')).toBeVisible();
 });
 
@@ -42,7 +80,7 @@ test('a customer signs in, sees order history and saves contact details', async 
   await page.getByLabel('Password', { exact: true }).fill('sample');
   await page.locator('button[type=submit]').click();
   await expect(page.getByText('ORDER-1')).toBeVisible();
-  await expect(page.getByText('$19.90')).toBeVisible();
+  await expect(page.getByText('19.9 $', { exact: true })).toBeVisible();
   await page.getByLabel('Address').fill('Updated address');
   await page.getByRole('button', { name: 'Save Changes' }).click();
   await expect(page.getByRole('status')).toContainText('updated successfully');
@@ -66,8 +104,13 @@ test('an admin signs in and creates, edits and deletes a unit', async ({ page })
   await page.goto('http://127.0.0.1:4301/signin');
   await page.getByLabel('Username').fill('operator');
   await page.getByLabel('Password', { exact: false }).first().fill('sample');
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await page.getByRole('button', { name: 'Add Unit' }).click();
+  await page.getByRole('button', { name: /^Sign in/ }).click();
+  await expect(page.getByRole('heading', { name: 'Welcome back.' })).toBeVisible();
+  const openNavigation = page.getByRole('button', { name: 'Open navigation' });
+  if (await openNavigation.isVisible()) await openNavigation.click();
+  await page.getByRole('button', { name: 'Catalog' }).click();
+  await page.getByRole('link', { name: 'Units', exact: true }).click();
+  await page.getByRole('button', { name: 'Add new' }).click();
   await page.getByLabel('Unit Name').fill('Meter');
   await page.getByLabel('Short Name').fill('m');
   await page.getByRole('button', { name: 'Create' }).click();
@@ -80,3 +123,6 @@ test('an admin signs in and creates, edits and deletes a unit', async ({ page })
   await page.getByRole('button', { name: 'Delete' }).click();
   await expect(page.getByText('No units available. Add one.')).toBeVisible();
 });
+
+
+

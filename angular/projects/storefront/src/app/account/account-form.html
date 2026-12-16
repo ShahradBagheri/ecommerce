@@ -10,7 +10,6 @@
             {{ words.common.backHome }}
           </a>
           <div class="flex items-center gap-2">
-            <button type="button" class="rounded-full bg-gray-200 p-2 dark:bg-gray-700" [attr.aria-label]="dark() ? 'Switch to light mode' : 'Switch to dark mode'" (click)="toggleTheme()">{{ dark() ? '☀' : '☾' }}</button>
           </div>
         </div>
 
@@ -99,72 +98,26 @@
       </div>
     </section>
 } @else {
-<section class="flex min-h-screen items-center justify-center bg-[radial-gradient(circle_at_top,_rgba(14,165,233,0.18),_transparent_38%),linear-gradient(135deg,#f8fafc_0%,#e0f2fe_48%,#ecfccb_100%)] px-4 py-10 text-slate-900 dark:bg-[radial-gradient(circle_at_top,_rgba(34,197,94,0.16),_transparent_38%),linear-gradient(135deg,#111827_0%,#1f2937_52%,#020617_100%)] dark:text-white">
-      <div class="mx-auto w-full max-w-xl rounded-[2rem] border border-white/40 bg-white/85 p-6 shadow-2xl shadow-sky-300/30 backdrop-blur md:p-8 dark:border-gray-800 dark:bg-gray-900/90 dark:shadow-black/30">
-        <div class="mb-8 flex flex-wrap items-center justify-between gap-3">
-          <a
-            routerLink="/"
-            class="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white/80 px-3 py-2 text-sm font-medium text-slate-700 transition hover:border-sky-300 hover:text-sky-700 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:border-sky-500 dark:hover:text-sky-300"
-          >
-            <span aria-hidden="true" [class.rotate-180]="language === 'fa'">←</span>
-            {{ words.common.backHome }}
-          </a>
-          <div class="flex items-center gap-2">
-            <button type="button" class="rounded-full bg-gray-200 p-2 dark:bg-gray-700" [attr.aria-label]="dark() ? 'Switch to light mode' : 'Switch to dark mode'" (click)="toggleTheme()">{{ dark() ? '☀' : '☾' }}</button>
-          </div>
-        </div>
-
-        <div class="mb-8 space-y-3">
-          <span class="inline-flex items-center gap-2 rounded-full bg-sky-100 px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-sky-700 dark:bg-sky-500/15 dark:text-sky-200">
-            <svg aria-hidden="true" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="16" cy="8" r="5"/><path d="m12 12-9 9v-4l6-6"/></svg>
-            {{ words.auth.signIn }}
-          </span>
-          <h2 class="text-3xl font-semibold">{{ words.auth.welcomeBack }}</h2>
-        </div>
-
-        <form [formGroup]="form" (ngSubmit)="submit()" ngNativeValidate class="space-y-5">
-          <label class="block">
-            <span class="text-sm font-medium text-slate-700 dark:text-slate-200">{{ words.auth.identifier }}</span>
-            <input
-              type="text"
-              formControlName="identifier"
-              class="mt-2 w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-sky-500 focus:ring-4 focus:ring-sky-100 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:border-sky-400 dark:focus:ring-sky-500/20"
-              [placeholder]="words.auth.identifierPlaceholder"
-            />
-          </label>
-
-          <label class="block">
-            <span class="text-sm font-medium text-slate-700 dark:text-slate-200">{{ words.auth.password }}</span>
-            <input
-              type="password"
-              formControlName="password"
-              class="mt-2 w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none transition focus:border-sky-500 focus:ring-4 focus:ring-sky-100 dark:border-slate-700 dark:bg-slate-900 dark:text-white dark:focus:border-sky-400 dark:focus:ring-sky-500/20"
-              [placeholder]="words.auth.passwordPlaceholder"
-            />
-          </label>
-
-          @if (error()) {
-            <div role="alert" class="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-200">
-              {{ error() }}
-            </div>
-          }
-
-          <button
-            type="submit"
-            [disabled]="busy()"
-            class="flex w-full items-center justify-center gap-2 rounded-2xl bg-slate-900 px-4 py-3 text-sm font-semibold text-white transition hover:bg-sky-600 disabled:cursor-not-allowed disabled:opacity-70 dark:bg-sky-500 dark:text-slate-950 dark:hover:bg-sky-400"
-          >
-            {{ busy() ? words.auth.signingIn : words.auth.continueToAccount }}
-            <span aria-hidden="true" [class.rotate-180]="language === 'fa'">→</span>
-          </button>
+<main class="login-page" [attr.dir]="language === 'fa' ? 'rtl' : 'ltr'">
+  <header class="login-header">
+    <a class="login-brand" routerLink="/"><span class="login-brand-mark"><app-store-icon name="paw" [size]="23" /></span><span>{{ words.home.storeName }}</span></a>
+    <a class="login-back" routerLink="/"><app-store-icon [name]="language === 'fa' ? 'right' : 'left'" [size]="17" />{{ words.common.backHome }}</a>
+  </header>
+  <div class="login-layout">
+    <section class="login-content" aria-labelledby="login-title">
+      <div class="login-form-wrap">
+        <span class="login-eyebrow"><app-store-icon name="paw" [size]="16" /> {{ words.auth.signIn }}</span>
+        <h1 id="login-title">{{ words.auth.welcomeBack }}</h1>
+        <p class="login-subtitle">{{ words.auth.continueToAccount }}</p>
+        <form [formGroup]="form" (ngSubmit)="submit()" ngNativeValidate class="login-form">
+          <label><span>{{ words.auth.identifier }}</span><input type="text" formControlName="identifier" autocomplete="username" [placeholder]="words.auth.identifierPlaceholder" /></label>
+          <label><span>{{ words.auth.password }}</span><input type="password" formControlName="password" autocomplete="current-password" [placeholder]="words.auth.passwordPlaceholder" /></label>
+          @if (error()) { <div role="alert" class="login-error">{{ error() }}</div> }
+          <button type="submit" [disabled]="busy()">{{ busy() ? words.auth.signingIn : words.auth.signIn }} <app-store-icon [name]="language === 'fa' ? 'left' : 'right'" [size]="18" /></button>
         </form>
-
-        <p class="mt-6 text-sm text-slate-600 dark:text-slate-300">
-          {{ words.auth.newHere }} 
-          <a routerLink="/signup" class="font-semibold text-sky-700 transition hover:text-sky-500 dark:text-sky-300 dark:hover:text-sky-200">
-            {{ words.auth.createYourAccount }}
-          </a>
-        </p>
+        <p class="login-signup">{{ words.auth.newHere }} <a routerLink="/signup">{{ words.auth.createYourAccount }}</a></p>
       </div>
     </section>
+  </div>
+</main>
 }

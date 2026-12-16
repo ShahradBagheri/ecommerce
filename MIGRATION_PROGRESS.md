@@ -1,6 +1,6 @@
 # Migration progress
 
-Both Angular applications build independently and are available as previews. The React applications remain the full deployments. The table records implemented behavior separately from live integration and visual acceptance.
+Both Angular applications build independently. The React storefront remains the customer deployment; the React admin has been removed. The table records implemented behavior separately from live integration and visual acceptance.
 
 | Phase | Status |
 | --- | --- |
@@ -29,17 +29,8 @@ The global navbar, category navigation, footer, language switching, cart drawer 
 
 ## Admin route checklist
 
-| Original paths | Angular coverage | Remaining work |
-| --- | --- | --- |
-| `/signin`, `/auth/login` | Login, device ID, branded responsive panel, password visibility, theme switch | Live sign-in, session and visual acceptance |
-| `/unit` | Protected list, add/edit form, trimmed fields, confirm/delete, reload and local sign-out | TailAdmin shell, icon/style comparison and live API acceptance |
-| Unknown paths | 404 route with original light/dark artwork and home navigation | Visual comparison |
-| `/` | Preview root currently redirects to unit management | Dashboard, metrics, charts, demographics, recent orders and signed-in layout |
-| `/category`, `/subcategory`, `/movement-type` | Pending | Reference management and relationships |
-| `/product`, `/product-price`, `/product-stock`, `/product-variant`, `/stock-movement` | Pending | Search, pagination, multipart writes, stock modes, price and inventory flows |
-| `/showcase-item`, `/store-management` | Pending | Media uploads, previews and branding updates |
-| `/order`, `/invoice` | Pending | Item management, totals, status transitions and cancellation |
+The Angular admin has routes for sign-in, dashboard, categories, subcategories, units, movement types, products, variants, prices, stock, stock movements, showcase items, store settings, orders and invoices. Live API/database and browser acceptance remain outstanding; route presence does not establish full parity.
 
 ## Verification still needed
 
-The local database smoke endpoint on port 8080 did not respond during this pass. Run the signed-in flows against Spring Boot and PostgreSQL before accepting the replacements. Compare original and Angular screens at both viewport sizes using the same data. The next storefront dependency is the shared shell and cart. The next admin dependency is the protected shell and dashboard.
+The local database smoke endpoint on port 8080 did not respond during this pass. Run the signed-in flows against Spring Boot and PostgreSQL before accepting the replacements. Compare original and Angular screens at both viewport sizes using the same data. The next storefront dependency is the shared shell and cart. The admin requires live integration and responsive browser acceptance.

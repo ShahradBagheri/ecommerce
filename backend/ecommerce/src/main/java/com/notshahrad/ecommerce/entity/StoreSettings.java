@@ -31,6 +31,8 @@ public class StoreSettings extends BaseEntity {
     private String storeEmail;
     private String storeMobile;
     private String storeAddress;
+    @Column(columnDefinition = "text")
+    private String aboutDescription;
     private String storeTelegramUrl;
     private String storeInstagramUrl;
 

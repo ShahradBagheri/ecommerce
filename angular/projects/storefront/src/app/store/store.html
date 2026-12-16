@@ -1,0 +1,300 @@
+<div class="pet-home" [attr.dir]="rtl ? 'rtl' : 'ltr'" [style.--hero-background]="heroColor()" [style.--hero-ink]="heroInk()">
+  <header class="pet-header pet-container">
+    <a class="pet-brand" routerLink="/">
+      <span class="pet-brand-mark">
+        @if (logo(); as logoUrl) {
+          <img [src]="logoUrl" alt="">
+        } @else {
+          <app-store-icon name="paw" [size]="24" />
+        }
+      </span>
+      <span>{{ storeName() }}</span>
+    </a>
+    <nav class="pet-desktop-nav" [attr.aria-label]="copy.navigation">
+      <a routerLink="/" [attr.aria-current]="mode === 'home' ? 'page' : null">{{ words.navbar.home }}</a>
+      <a routerLink="/products" [attr.aria-current]="mode === 'catalog' ? 'page' : null">{{ words.navbar.products }}</a>
+      <a routerLink="/" fragment="pet-categories">{{ copy.categories }}</a>
+    </nav>
+    <div class="pet-header-actions">
+      <a class="pet-icon-button pet-desktop-account" [routerLink]="account" [attr.aria-label]="copy.account">
+        <app-store-icon name="account" [size]="21" />
+      </a>
+      <button type="button" class="pet-icon-button" (click)="openCart(cartDialog)" [attr.aria-label]="words.cart.title">
+        <app-store-icon name="bag" [size]="21" />
+        @if (cartCount() > 0) {
+          <span class="pet-cart-count">{{ number(cartCount()) }}</span>
+        }
+      </button>
+    </div>
+  </header>
+
+  <main class="pet-container">
+    @if (mode === 'home') {
+      <section class="pet-hero" aria-labelledby="pet-hero-title">
+        <div class="pet-hero-image" [style.--hero-image-ratio]="heroImageRatio()">
+          <img #heroPhoto src="home/pet-hero.jpg" (load)="updateHeroColor(heroPhoto)" alt="" fetchpriority="high">
+        </div>
+        <div class="pet-hero-copy">
+          <h1 id="pet-hero-title">{{ copy.heroTitle }}</h1>
+          <p>{{ copy.heroDescription }}</p>
+          <a routerLink="/products" class="pet-hero-link">{{ copy.shopNow }} <app-store-icon [name]="arrow" [size]="17" /></a>
+        </div>
+        <form class="pet-search" role="search" (submit)="search($event, heroQuery.value)">
+          <input #heroQuery type="search" [attr.aria-label]="words.search.search" [placeholder]="copy.searchPlaceholder">
+          <button type="submit" [attr.aria-label]="words.search.search"><app-store-icon name="search" /></button>
+        </form>
+        <svg class="pet-hero-wave" viewBox="0 0 400 55" preserveAspectRatio="none" aria-hidden="true">
+          <path d="M0 0H400V7C390 22 379 26 369 13C358 49 340 51 324 25C311 39 300 35 289 17C273 53 255 55 239 22C227 40 213 39 201 17C190 30 180 27 168 12C151 40 136 37 124 17C109 29 98 23 90 9C78 28 62 25 52 10C37 27 19 23 0 8Z" />
+        </svg>
+      </section>
+
+      <section class="pet-section" id="pet-categories" aria-labelledby="pet-category-title">
+        <div class="pet-section-head">
+          <h2 id="pet-category-title">{{ copy.categories }}</h2>
+          <a class="pet-more" routerLink="/products">{{ copy.viewAll }} <app-store-icon [name]="arrow" [size]="16" /></a>
+        </div>
+        <div class="pet-categories">
+          @for (shortcut of shortcuts(); track shortcut) {
+            <a class="pet-category" routerLink="/products" [queryParams]="shortcut.params">
+              <span [class]="'pet-category-icon pet-tone-' + shortcut.tone"><app-store-icon [name]="shortcut.icon" [size]="22" /></span>
+              <span>{{ shortcut.label }}</span>
+            </a>
+          }
+        </div>
+      </section>
+
+    @if (mode === 'home' && showcases().length) {
+      <section class="pet-section" [attr.aria-label]="copy.showcase">
+        <div class="pet-showcase-banners">
+          @for (item of showcases(); track item.id) {
+            <a class="pet-showcase-banner" [attr.aria-label]="item.product?.name || item.subcategory?.name || item.category?.name || words.navbar.products"
+               [routerLink]="item.product ? ['/product', item.product.id] : ['/products']"
+               [queryParams]="item.product ? null : item.subcategory ? { subcategory: item.subcategory.id } : { category: item.category?.id }">
+              <span class="pet-product-open" aria-hidden="true"><app-store-icon [name]="arrow" [size]="18" /></span>
+              <img [src]="imageUrl(item.imageUrl)" alt="" loading="lazy">
+            </a>
+          }
+        </div>
+      </section>
+    }
+
+      @if (!bestLoading() && !best().length) {
+        <section class="pet-section" aria-labelledby="pet-essentials">
+          <div class="pet-section-head">
+            <h2 id="pet-essentials">{{ copy.essentials }}</h2>
+            <a class="pet-more" routerLink="/products">{{ copy.viewAll }} <app-store-icon [name]="arrow" [size]="16" /></a>
+          </div>
+          <div class="pet-collections">
+            <a class="pet-collection pet-collection-food" routerLink="/products" [queryParams]="{ q: copy.foodQuery }">
+              <span><strong>{{ copy.food }}</strong><small>{{ copy.foodDescription }}</small></span>
+              <span class="pet-product-open"><app-store-icon [name]="arrow" [size]="18" /></span>
+              <img src="home/pet-food.jpg" alt="" loading="lazy">
+            </a>
+            <a class="pet-collection pet-collection-toys" routerLink="/products" [queryParams]="{ q: copy.toysQuery }">
+              <span><strong>{{ copy.toys }}</strong><small>{{ copy.toysDescription }}</small></span>
+              <span class="pet-product-open"><app-store-icon [name]="arrow" [size]="18" /></span>
+              <img src="home/pet-toys.jpg" alt="" loading="lazy">
+            </a>
+          </div>
+        </section>
+      }
+    }
+
+    @if (mode === 'catalog') {
+      <section class="pet-catalog-intro" aria-labelledby="pet-catalog-title">
+        <div class="pet-catalog-heading">
+          <h1 id="pet-catalog-title">{{ words.navbar.products }}</h1>
+          <button type="button" class="pet-filter-trigger" (click)="openFilters(filterDialog)">
+            <app-store-icon name="filter" [size]="18" /> {{ copy.filters }}
+          </button>
+        </div>
+        <form class="pet-search" role="search" (submit)="search($event, catalogQuery.value)">
+          <input #catalogQuery type="search" [value]="searchText()" [attr.aria-label]="words.search.search" [placeholder]="copy.searchPlaceholder">
+          <button type="submit" [attr.aria-label]="words.search.search"><app-store-icon name="search" /></button>
+        </form>
+      </section>
+      <dialog #filterDialog class="pet-filter-dialog" aria-labelledby="pet-filter-title" (cancel)="$event.preventDefault(); closeFilters(filterDialog)">
+        <header class="pet-filter-header">
+          <h2 id="pet-filter-title">{{ copy.filters }}</h2>
+          <button type="button" class="pet-icon-button" (click)="closeFilters(filterDialog)" [attr.aria-label]="copy.close" autofocus>
+            <app-store-icon name="close" />
+          </button>
+        </header>
+        <div class="pet-filters">
+        <div class="pet-filter-field"><span>{{ words.search.category }}</span><app-store-select [label]="words.search.category" [options]="categoryOptions()" [value]="draftCategory()" (valueChange)="draftCategory.set($event); draftSubcategory.set('')" /></div>
+        <div class="pet-filter-field"><span>{{ words.search.subcategory }}</span><app-store-select [label]="words.search.subcategory" [options]="subcategoryOptions()" [value]="draftSubcategory()" (valueChange)="draftSubcategory.set($event)" /></div>
+        <div class="pet-filter-field"><span>{{ copy.sort }}</span><app-store-select [label]="copy.sort" [options]="sortOptions" [value]="draftSort()" (valueChange)="draftSort.set($event)" /></div>
+          <button type="button" class="pet-action" (click)="applyFilters(filterDialog)">{{ copy.apply }}</button>
+          <button type="button" class="pet-filter-clear" (click)="draftCategory.set(''); draftSubcategory.set(''); draftSort.set('')">{{ words.search.clear }}</button>
+        </div>
+      </dialog>
+      @if (catalogLoading()) {
+        <div class="pet-loading-products" role="status" [attr.aria-label]="words.common.loading">
+          @for (placeholder of [1, 2, 3, 4]; track placeholder) {
+            <div class="pet-loading-card" aria-hidden="true"><span></span><i></i></div>
+          }
+        </div>
+      } @else if (catalogError()) {
+        <p class="pet-feedback" role="status">{{ copy.catalogError }}</p>
+      } @else if (!catalog()?.content?.length) {
+        <p class="pet-feedback">{{ words.product.noProducts }}</p>
+      }
+    }
+
+    @for (section of productSections(); track section.key) {
+      <section class="pet-section" [attr.aria-label]="section.title">
+        @if (section.filter) {
+          <div class="pet-section-head">
+            <h2>{{ section.title }}</h2>
+            <div class="pet-section-actions">
+              @if (section.products.length > 2) {
+                <div class="pet-scroll-controls">
+                  <button type="button" (click)="scrollProducts(productRow, -1)" [attr.aria-label]="copy.previousPage + ' ' + section.title">
+                    <app-store-icon [name]="rtl ? 'right' : 'left'" [size]="16" />
+                  </button>
+                  <button type="button" (click)="scrollProducts(productRow, 1)" [attr.aria-label]="copy.nextPage + ' ' + section.title">
+                    <app-store-icon [name]="arrow" [size]="16" />
+                  </button>
+                </div>
+              }
+            </div>
+          </div>
+        }
+        <div #productRow class="pet-products" [class.pet-products-scroll]="mode === 'home'" [attr.tabindex]="mode === 'home' ? 0 : null" [attr.aria-label]="mode === 'home' ? section.title : null">
+          @for (item of section.products; track item.productId; let index = $index) {
+            @let sale = item.salePrice !== null && item.salePrice < item.basePrice ? item.salePrice : null;
+            <a [class]="'pet-product pet-tone-' + productTone(section.key, index)" [class.pet-unavailable]="!item.hasStock" [routerLink]="['/product', item.productId]">
+              <span class="pet-product-copy">
+                <strong><bdi>{{ item.productName }}</bdi></strong>
+                @if (item.hasStock) {
+                  <span class="pet-price">
+                    {{ money(sale ?? item.basePrice) }}
+                    @if (sale !== null) { <del>{{ money(item.basePrice) }}</del> }
+                  </span>
+                }
+              </span>
+              <span class="pet-product-image">
+                @if (!item.hasStock) { <span class="pet-stock-badge">{{ words.common.outOfStock }}</span> }
+                @if (item.productImageUrl) {
+                  <img [src]="imageUrl(item.productImageUrl)" alt="" loading="lazy">
+                } @else {
+                  <app-store-icon name="package" [size]="38" />
+                }
+              </span>
+            </a>
+          }
+        </div>
+        @if (section.filter) {
+          <div class="pet-section-footer">
+            <a class="pet-more" routerLink="/products" [queryParams]="section.filter">
+              {{ copy.viewAll }} <app-store-icon [name]="arrow" [size]="16" />
+            </a>
+          </div>
+        }
+      </section>
+    }
+
+    @if (mode === 'catalog' && catalog(); as page) {
+      @if (page.totalPages > 1) {
+        <nav class="pet-pagination" [attr.aria-label]="copy.navigation">
+          @if (!page.first) {
+            <a routerLink="/products" queryParamsHandling="merge" [queryParams]="{ page: page.number }">{{ copy.previousPage }}</a>
+          }
+          <span>{{ number(page.number + 1) }} / {{ number(page.totalPages) }}</span>
+          @if (!page.last) {
+            <a routerLink="/products" queryParamsHandling="merge" [queryParams]="{ page: page.number + 2 }">{{ copy.nextPage }}</a>
+          }
+        </nav>
+      }
+    }
+
+    @if (mode === 'product') {
+      @if (product(); as item) {
+        <article class="pet-detail">
+          @let selected = selectedVariant();
+          @let outOfStock = selected !== undefined && maxQuantity(selected) === 0;
+          <div class="pet-detail-visual" [class.pet-unavailable]="outOfStock">
+            @if (outOfStock) { <span class="pet-stock-badge">{{ words.common.outOfStock }}</span> }
+            <a class="pet-detail-back" routerLink="/products"><app-store-icon [name]="rtl ? 'right' : 'left'" [size]="17" /> {{ words.navbar.products }}</a>
+            @if (item.imageUrl) { <img class="pet-detail-image" [src]="imageUrl(item.imageUrl)" alt=""> }
+            @else { <app-store-icon name="package" [size]="70" /> }
+          </div>
+          <div class="pet-detail-info">
+            <span class="pet-detail-eyebrow"><app-store-icon name="paw" [size]="16" /> {{ storeName() }}</span>
+            <h1><bdi>{{ item.name }}</bdi></h1>
+            @if (item.description) { <p class="pet-detail-description">{{ item.description }}</p> }
+            @if (item.productVariantDetails.length) {
+              <div class="pet-detail-option"><span>{{ copy.variant }}</span><app-store-select [label]="copy.variant" [options]="variantOptions()" [value]="selectedVariantId() === null ? '' : '' + selectedVariantId()" (valueChange)="selectVariant($event)" /></div>
+            }
+            @if (selectedVariant(); as variant) {
+              <div class="pet-detail-purchase">
+                @if (variant.price !== null) { <div><span class="pet-detail-price-label">{{ words.product.price }}</span><p class="pet-detail-price">{{ money(variant.salePrice ?? variant.price) }}</p>@if (variant.salePrice !== null && variant.salePrice < variant.price) { <del>{{ money(variant.price) }}</del> }</div> }
+                @if (!canBuy(variant)) { <p class="pet-detail-stock">{{ words.common.outOfStock }}</p> }
+                @else if (signedIn) {
+                  <div class="pet-quantity"><span>{{ words.cart.quantity }}</span><div class="pet-quantity-control"><button type="button" [attr.aria-label]="words.cart.decreaseQuantity" [disabled]="quantity() <= 1 || adding()" (click)="quantity.set(quantity() - 1)">−</button><output aria-live="polite">{{ number(quantity()) }}</output><button type="button" [attr.aria-label]="words.cart.increaseQuantity" [disabled]="quantity() >= maxQuantity(variant) || adding()" (click)="quantity.set(quantity() + 1)">+</button></div></div>
+                  <button class="pet-action pet-detail-action" type="button" [disabled]="adding()" (click)="addToCart()"><app-store-icon name="bag" [size]="19" /> {{ adding() ? words.product.addingToCart : words.product.addToCart }}</button> }
+                @else { <a class="pet-action pet-detail-action" [routerLink]="account"><app-store-icon name="bag" [size]="19" /> {{ copy.signInToAdd }}</a> }
+              </div>
+            }
+            <p class="pet-feedback" role="status">{{ addMessage() }}</p>
+          </div>
+        </article>
+      } @else if (productLoading()) {
+        <p class="pet-feedback" role="status">{{ words.common.loading }}</p>
+      } @else {
+        <p class="pet-feedback" role="status">{{ words.product.loadFailed }}</p>
+      }
+    }
+
+    <footer class="pet-footer">
+      <span><app-store-icon name="paw" [size]="17" /> {{ storeName() }}</span>
+      <nav class="pet-footer-links" [attr.aria-label]="copy.navigation">
+        <a routerLink="/about">{{ words.navbar.aboutUs }}</a>
+        <a routerLink="/contact">{{ words.navbar.contactUs }}</a>
+      </nav>
+    </footer>
+  </main>
+
+  <nav class="pet-bottom-nav" [class.has-current]="mode === 'home' || mode === 'catalog'" [style.--nav-index]="navIndex" [style.--nav-previous]="previousNavIndex" [attr.aria-label]="copy.navigation">
+    <a routerLink="/" [attr.aria-current]="mode === 'home' ? 'page' : null"><app-store-icon name="house" /><span>{{ words.navbar.home }}</span></a>
+    <a routerLink="/products" [attr.aria-current]="mode === 'catalog' ? 'page' : null"><app-store-icon name="grid" /><span>{{ words.navbar.products }}</span></a>
+    <button type="button" (click)="openCart(cartDialog)"><app-store-icon name="bag" /><span>{{ words.cart.title }}</span></button>
+    <a [routerLink]="account"><app-store-icon name="account" /><span>{{ copy.account }}</span></a>
+  </nav>
+
+  <dialog #cartDialog class="pet-cart" aria-labelledby="pet-cart-title" (cancel)="$event.preventDefault(); closeCart(cartDialog)">
+    <div class="pet-cart-panel">
+    <header class="pet-cart-header">
+      <div class="pet-cart-heading"><span class="pet-cart-heading-icon"><app-store-icon name="bag" [size]="22" /></span><div><h2 id="pet-cart-title">{{ words.cart.title }}</h2>@if (cartCount() > 0) { <span class="pet-cart-count-label">{{ number(cartCount()) }}</span> }</div></div>
+      <button type="button" class="pet-icon-button" (click)="closeCart(cartDialog)" [attr.aria-label]="words.cart.close" autofocus><app-store-icon name="close" /></button>
+    </header>
+    @if (cartLoading()) { <p class="pet-feedback" role="status">{{ words.common.loading }}</p> }
+    @else if (cartError()) { <p class="pet-feedback" role="status">{{ copy.cartError }}</p> }
+    @else if (cart()?.items?.length) {
+      <ul class="pet-cart-items">
+        @for (item of cart()?.items; track item.id) {
+          <li><span class="pet-cart-item-icon"><app-store-icon name="package" [size]="24" /></span><div class="pet-cart-item-copy"><strong><bdi>{{ item.productName }}</bdi></strong><span>{{ number(item.variantAmount) }} {{ item.unitName }} · × {{ number(item.quantity) }}</span></div><div class="pet-cart-item-end"><strong class="pet-cart-item-price">{{ money((item.pricePerUnit ?? 0) * item.quantity) }}</strong><button type="button" class="pet-cart-remove" [disabled]="removingItem() !== null" (click)="removeCartItem(item.id)" [attr.aria-label]="words.cart.remove + ' ' + item.productName">{{ words.cart.remove }}</button></div></li>
+        }
+      </ul>
+      @if (removeError()) { <p class="pet-cart-remove-error" role="alert">{{ words.cart.removeError }}</p> }
+      <footer class="pet-cart-summary">
+        <div><span>{{ copy.subtotal }}</span><strong>{{ money(cartSubtotal()) }}</strong></div>
+        <a class="pet-action pet-cart-checkout" routerLink="/checkout" (click)="cartDialog.close()">
+          {{ copy.checkout }} <app-store-icon [name]="arrow" [size]="18" />
+        </a>
+      </footer>
+    } @else {
+      <div class="pet-cart-empty"><span><app-store-icon name="bag" [size]="32" /></span><p>{{ words.cart.empty }}</p>
+        @if (!signedIn) { <a class="pet-action" routerLink="/login" (click)="cartDialog.close()">{{ words.navbar.login }}</a> }
+        @else { <a class="pet-action" routerLink="/products" (click)="cartDialog.close()">{{ words.navbar.products }} <app-store-icon [name]="arrow" [size]="17" /></a> }
+      </div>
+    }
+    </div>
+    <nav class="pet-bottom-nav pet-cart-nav has-current" [style.--nav-index]="cartNavIndex()" [style.--nav-previous]="cartPreviousIndex()" [attr.aria-label]="copy.navigation">
+      <a routerLink="/" (click)="cartDialog.close()"><app-store-icon name="house" /><span>{{ words.navbar.home }}</span></a>
+      <a routerLink="/products" (click)="cartDialog.close()"><app-store-icon name="grid" /><span>{{ words.navbar.products }}</span></a>
+      <button type="button" aria-current="page" (click)="closeCart(cartDialog)"><app-store-icon name="bag" /><span>{{ words.cart.title }}</span></button>
+      <a [routerLink]="account" (click)="cartDialog.close()"><app-store-icon name="account" /><span>{{ copy.account }}</span></a>
+    </nav>
+  </dialog>
+</div>

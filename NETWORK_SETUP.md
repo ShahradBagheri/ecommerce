@@ -11,11 +11,11 @@ The frontend applications now **automatically detect** the backend URL based on 
 
 ## Starting All Services
 
-### 1. Admin Frontend (Port 5173/5174)
+### 1. Angular Admin (Port 4201)
 ```bash
-cd admin-frontend
-npm install
-npm run dev
+cd angular
+npm ci
+npm run dev:admin
 ```
 
 ### 2. Store Frontend (Port 3000/3001/3002)
@@ -46,13 +46,13 @@ Replace `YOUR_IP` with your actual IP address:
 
 | App | Local URL | Network URL |
 |-----|-----------|-------------|
-| Admin Frontend | http://localhost:5174/ | http://YOUR_IP:5174/ |
+| Admin Frontend | http://localhost:4201/ | http://YOUR_IP:4201/ |
 | Store Frontend | http://localhost:3002/ | http://YOUR_IP:3002/ |
 | Backend API | http://localhost:8080/ | http://YOUR_IP:8080/ |
 
 ### Example
 If your IP is `192.168.1.106`:
-- Admin: http://192.168.1.106:5174/
+- Admin: http://192.168.1.106:4201/
 - Store: http://192.168.1.106:3002/
 - API: http://192.168.1.106:8080/
 
@@ -61,7 +61,7 @@ If your IP is `192.168.1.106`:
 If auto-detection doesn't work, set the backend URL manually:
 
 ### Admin Frontend
-Edit `admin-frontend/.env`:
+Edit `angular/.env.admin`:
 ```
 VITE_API_BASE_URL=http://192.168.1.106:8080
 ```
@@ -89,5 +89,5 @@ Then restart the dev servers.
 4. Try using a different IP (e.g., 10.5.0.2 instead of 192.168.x.x)
 
 ### Port Already in Use
-The Vite servers will automatically try the next port (e.g., 5174→5175, 3002→3003)
+The React storefront may choose another port if its configured port is occupied.
 Check the terminal output for the actual port being used.
