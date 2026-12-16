@@ -1,6 +1,7 @@
 import { Injectable, signal } from '@angular/core';
 
 const fa: Record<string, string> = {
+  'About us description':'متن درباره ما',
   'Filters':'فیلترها', 'Clear filters':'پاک کردن فیلترها', 'No matching records.':'موردی با این فیلترها یافت نشد.',
   'Catalog':'کاتالوگ', 'Inventory':'انبار', 'Sales':'فروش', 'Open navigation':'باز کردن فهرست', 'Close navigation':'بستن فهرست', 'Expand sidebar':'باز کردن نوار کناری', 'Collapse sidebar':'جمع کردن نوار کناری',
   'Invoices':'فاکتورها', 'Invoice':'فاکتور', 'Manage invoices and due dates':'مدیریت فاکتورها و تاریخ سررسید', 'Edit invoice':'ویرایش فاکتور', 'Add invoice':'افزودن فاکتور', 'Select order':'انتخاب سفارش', 'Due date':'تاریخ سررسید', 'The invoice customer comes from the selected order.':'مشتری فاکتور از سفارش انتخاب‌شده تعیین می‌شود.', 'Invoice items':'اقلام فاکتور', 'Invoice date':'تاریخ فاکتور', 'Invoice or order ID':'شناسه فاکتور یا سفارش', 'PAID':'پرداخت‌شده', 'OVERDUE':'سررسید گذشته', 'Cancel invoice':'لغو فاکتور', 'Delete this invoice?':'آیا این فاکتور حذف شود؟', 'Cancel this invoice?':'آیا این فاکتور لغو شود؟', 'Select an order with a customer, a due date, and valid items.':'سفارش دارای مشتری، تاریخ سررسید و اقلام معتبر را انتخاب کنید.', 'Could not load invoice options.':'بارگذاری گزینه‌های فاکتور ناموفق بود.', 'Could not load invoices.':'بارگذاری فاکتورها ناموفق بود.', 'Could not save invoice.':'ذخیره فاکتور ناموفق بود.', 'Could not update invoice.':'تغییر فاکتور ناموفق بود.',

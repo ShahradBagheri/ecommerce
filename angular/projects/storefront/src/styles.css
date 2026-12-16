@@ -1,8 +1,13 @@
 :root { --surface: white; --muted: #4b5563; color: #111827; }
-:root.dark { --surface: #111827; --muted: #d1d5db; color: white; color-scheme: dark; }
 * { box-sizing: border-box; }
 body { margin: 0; font: 1rem/1.5 ui-sans-serif, system-ui, sans-serif; background: var(--surface); }
 input, button { font: inherit; }
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* Keep the outgoing page visible while the next route is rendered. */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 180ms; animation-timing-function: ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0s; }
+}

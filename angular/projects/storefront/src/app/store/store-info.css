@@ -1,0 +1,22 @@
+.info-page { min-height: 100dvh; padding: 0 24px 48px; background: #f8fafb; color: #17252e; font-family: Tahoma, 'Segoe UI', sans-serif; text-align: start; }
+.info-page a { color: inherit; text-decoration: none; }
+.info-page a:focus-visible { outline: 2px solid #3884ad; outline-offset: 3px; }
+.info-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; max-width: 1128px; min-height: 82px; margin-inline: auto; }
+.info-brand { display: inline-flex; align-items: center; gap: 10px; font-size: 1.1rem; font-weight: 800; }
+.info-brand-icon, .info-heading-icon { display: grid; place-items: center; flex: none; width: 43px; height: 43px; border-radius: 15px; background: #d1ecfb; }
+.info-brand-icon img { width: 100%; height: 100%; padding: 5px; object-fit: contain; }
+.info-back { display: inline-flex; align-items: center; gap: 7px; color: #526371 !important; font-size: .85rem; font-weight: 700; }
+.info-main { max-width: 850px; margin: 28px auto; }
+.info-card { padding: clamp(24px, 5vw, 48px); border: 1px solid #e6edf1; border-radius: 26px; background: #fff; }
+.info-heading-icon { width: 56px; height: 56px; border-radius: 20px; }
+.info-card h1 { margin: 22px 0 24px; font-size: clamp(1.8rem, 3vw, 2.4rem); font-weight: 800; }
+.info-card h2 { font-size: 1.2rem; font-weight: 700; }
+.info-card p { color: #526371; line-height: 1.9; }
+.info-description { white-space: pre-line; }
+.info-details { display: grid; gap: 0; margin: 22px 0 0; }
+.info-details > div { display: grid; grid-template-columns: minmax(100px, 1fr) 2fr; gap: 12px; padding: 16px 0; border-top: 1px solid #e6edf1; }
+.info-details dt { color: #647783; font-size: .85rem; }
+.info-details dd { margin: 0; overflow-wrap: anywhere; font-weight: 700; }
+.info-social { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+.info-social a { display: inline-flex; align-items: center; gap: 8px; padding: 10px 15px; border-radius: 14px; background: #e5f4fb; color: #245c76; font-weight: 700; font-size: .85rem; }
+@media (max-width: 600px) { .info-page { padding-inline: 16px; } .info-header { min-height: 72px; } .info-main { margin-top: 16px; } .info-details > div { grid-template-columns: 1fr; gap: 5px; } }
