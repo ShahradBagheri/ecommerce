@@ -9,5 +9,6 @@ export const routes: Routes = [
   { path: 'signup', canActivate: [guestGuard], data: { signup: true }, loadComponent: accountForm },
   { path: 'profile', canActivate: [customerGuard], loadComponent: () => import('./account/profile').then(m => m.Profile) },
   { path: 'checkout', title: 'Checkout', loadComponent: () => import('./checkout/checkout').then(m => m.Checkout) },
-  { path: '', pathMatch: 'full', redirectTo: 'checkout' },
+  { path: '', pathMatch: 'full', redirectTo: 'login' },
+  { path: '**', redirectTo: 'login' },
 ];
