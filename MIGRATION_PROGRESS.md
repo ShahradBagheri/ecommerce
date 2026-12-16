@@ -20,7 +20,7 @@ Both Angular applications build independently and are available as previews. The
 | --- | --- | --- |
 | `/login`, `/signin`, `/signup` | Customer auth forms, theme toggle, localized errors, cookie-enabled requests, profile navigation | Live cookie behavior, visual comparison and final home destination |
 | `/profile` | Guard, parallel profile/order reads, empty history, formatted order details, editable contact form | Shared layout and live read/write acceptance |
-| `/checkout` | Five-field responsive form, browser email validation, local submission | Shared layout and comparison. Deliberately omit customer details from console output. The original creates no order. |
+| `/checkout` | Five-field responsive form, browser email validation, signed-in cart stock check | Shared layout and comparison. Deliberately omit customer details from console output. The original creates no order. |
 | `/` | Preview root currently redirects to checkout | Home branding, slideshow, mini showcases, newest, best sellers and subcategory groups |
 | `/products`, `/search` | Pending | Query/filter synchronization, sorting, cards, pagination, loading and empty states |
 | `/product/:productId` | Pending | Detail gallery, variants, price/stock, quantity and cart integration |

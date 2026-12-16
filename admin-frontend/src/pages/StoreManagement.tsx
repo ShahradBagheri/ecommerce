@@ -21,6 +21,7 @@ export default function StoreManagement() {
     storeTelegramUrl: "",
     storeInstagramUrl: "",
     storeLanguage: "",
+    allowNegativeStock: false,
   });
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [bannerFile, setBannerFile] = useState<File | null>(null);
@@ -45,6 +46,7 @@ export default function StoreManagement() {
       storeTelegramUrl: data.storeTelegramUrl || "",
       storeInstagramUrl: data.storeInstagramUrl || "",
       storeLanguage: data.storeLanguage || "",
+      allowNegativeStock: data.allowNegativeStock === true,
     });
   };
 
@@ -108,6 +110,7 @@ export default function StoreManagement() {
       form.append("storeTelegramUrl", formData.storeTelegramUrl.trim());
       form.append("storeInstagramUrl", formData.storeInstagramUrl.trim());
       form.append("storeLanguage", formData.storeLanguage.trim());
+      form.append("allowNegativeStock", String(formData.allowNegativeStock));
 
       if (logoFile) {
         form.append("logo", logoFile);
@@ -481,6 +484,11 @@ export default function StoreManagement() {
                     </div>
 
                     {/* Logo Upload */}
+                    <label className="flex items-center gap-2 text-sm dark:text-white">
+                      <input type="checkbox" checked={formData.allowNegativeStock}
+                        onChange={(e) => setFormData((s) => ({ ...s, allowNegativeStock: e.target.checked }))} />
+                      Allow negative stock for admin inventory adjustments
+                    </label>
                     <div>
                       <FileInput
                         label="Store Logo"

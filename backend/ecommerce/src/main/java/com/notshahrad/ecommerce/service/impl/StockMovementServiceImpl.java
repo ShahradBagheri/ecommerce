@@ -19,6 +19,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -48,6 +49,7 @@ public class StockMovementServiceImpl extends BaseServiceImpl<StockMovement, Lon
     }
 
     @Override
+    @Transactional
     public StockMovement save(StockMovement stockMovement) {
         boolean hasProduct = stockMovement.getProduct() != null && stockMovement.getProduct().getId() != null;
         boolean hasProductVariant = stockMovement.getVariant() != null && stockMovement.getVariant().getId() != null;
@@ -84,8 +86,6 @@ public class StockMovementServiceImpl extends BaseServiceImpl<StockMovement, Lon
             productStockService.increaseStock(productStock,stockMovement.getMoveAmount());
         else if(movementType.getMovementDirection().isSubtraction())
             productStockService.decreaseStock(productStock,stockMovement.getMoveAmount());
-
-        stockMovement.setMovementType(movementType);
 
         return stockMovementRepository.save(stockMovement);
     }

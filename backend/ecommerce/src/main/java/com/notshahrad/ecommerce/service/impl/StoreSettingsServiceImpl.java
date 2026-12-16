@@ -62,6 +62,7 @@ public class StoreSettingsServiceImpl extends BaseServiceImpl<StoreSettings, Lon
                 });
 
         existing.setStoreName(settings.getStoreName());
+        if (settings.getAllowNegativeStock() != null) existing.setAllowNegativeStock(settings.getAllowNegativeStock());
 
         if (settings.getLogoUrl() != null) {
             existing.setLogoUrl(settings.getLogoUrl());
@@ -115,6 +116,7 @@ public class StoreSettingsServiceImpl extends BaseServiceImpl<StoreSettings, Lon
                     .orElseThrow();
 
             retry.setStoreName(settings.getStoreName());
+            if (settings.getAllowNegativeStock() != null) retry.setAllowNegativeStock(settings.getAllowNegativeStock());
 
             if (settings.getLogoUrl() != null) {
                 retry.setLogoUrl(settings.getLogoUrl());

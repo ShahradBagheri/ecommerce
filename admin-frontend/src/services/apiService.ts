@@ -314,7 +314,6 @@ export interface InvoiceItemResponse {
 }
 
 export interface InvoiceRequest {
-  userId?: number;
   orderId: number;
   dueDate: string;
   status: InvoiceStatus;
@@ -323,6 +322,7 @@ export interface InvoiceRequest {
 
 export interface InvoiceResponse {
   id: number;
+  userId: number | null;
   orderId: number;
   invoiceDate: string;
   dueDate: string;
@@ -354,6 +354,7 @@ export interface StoreSettingsResponse {
   storeTelegramUrl: string;
   storeInstagramUrl: string;
   storeLanguage: string;
+  allowNegativeStock: boolean;
 }
 
 export interface UpdateStoreSettingsRequest {
@@ -369,6 +370,7 @@ export interface UpdateStoreSettingsRequest {
   storeTelegramUrl?: string;
   storeInstagramUrl?: string;
   storeLanguage?: string;
+  allowNegativeStock?: boolean;
 }
 
 class ApiService {

@@ -62,6 +62,18 @@ class CartControllerTest {
     }
 
     @Test
+    void checkoutRechecksInventoryAfterAnAdminAdjustment() {
+        when(carts.findByUser(cart.getUser())).thenReturn(Optional.of(cart));
+        line(7L, variant);
+        assertThat(controller.checkCheckoutStock(principal).getStatusCode().is2xxSuccessful()).isTrue();
+        product.getStock().setQuantity(BigDecimal.ONE.negate());
+        assertThatThrownBy(() -> controller.checkCheckoutStock(principal)).hasMessageContaining("available stock");
+        product.setProductStockType(ProductStockType.VARIANT);
+        variant.setStock(product.getStock());
+        assertThatThrownBy(() -> controller.checkCheckoutStock(principal)).hasMessageContaining("available stock");
+    }
+
+    @Test
     void expiredPriceDoesNotCreateALine() {
         price.setStartDate(LocalDate.now().minusDays(2));
         price.setEndDate(LocalDate.now().minusDays(1));

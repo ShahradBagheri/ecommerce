@@ -44,7 +44,7 @@ Paths in this section are relative to `backend/ecommerce/src/main/java/com/notsh
 - Auth uses bearer JWT access tokens and an HTTP-only refresh cookie. Admin login uses `/auth/login`, storefront login and signup use `/auth/store/login` and `/auth/store/signup`, and both clients have their own refresh handling. Follow the auth controller, service, and consuming frontend together when changing token or cookie behavior.
 - `ProductStockType` distinguishes `SHARED` and `VARIANT` inventory. Product cards come from a custom SQL repository with stock, prices, filtering, and sorting. When changing the storefront, check the card and detail DTOs as well as entity CRUD.
 - Product and showcase image writes and admin store-settings updates use multipart requests. Uploaded files are served at `/uploads/**` from the relative `uploads/` directory, which is another reason to run from the backend module. Both clients resolve returned image paths against the API base URL.
-- Admin orders and invoices have separate item and status flows. Admin order progression is pending, confirmed, shipped, and delivered, with cancellation handled separately. The current storefront checkout flow ends at logging the submitted form. Order creation and payments remain unimplemented in that flow.
+- Admin orders and invoices have separate item and status flows. Admin order progression is pending, confirmed, shipped, and delivered, with cancellation handled separately. The current storefront checkout flow ends at a server-side stock check. Order creation and payments remain unimplemented in that flow.
 
 ## Admin frontend
 

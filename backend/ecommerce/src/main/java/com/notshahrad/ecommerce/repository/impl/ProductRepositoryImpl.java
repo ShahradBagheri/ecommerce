@@ -48,7 +48,12 @@ public class ProductRepositoryImpl implements ProductRepositoryCustom {
             p.priority
         FROM product p
         JOIN product_variant pv ON pv.product_id = p.id
-        JOIN product_price pp ON pp.variant_id = pv.id
+        JOIN product_price pp ON pp.id = (
+            SELECT current_price.id FROM product_price current_price
+            WHERE current_price.variant_id = pv.id AND current_price.start_date <= CURRENT_DATE
+              AND (current_price.end_date IS NULL OR current_price.end_date >= CURRENT_DATE)
+            ORDER BY current_price.start_date DESC, current_price.id DESC LIMIT 1
+        )
         LEFT JOIN product_stock shared_stock ON shared_stock.product_id = p.id
         LEFT JOIN product_stock variant_stock ON variant_stock.product_variant_id = pv.id
         JOIN subcategory sc ON p.subcategory_id = sc.id

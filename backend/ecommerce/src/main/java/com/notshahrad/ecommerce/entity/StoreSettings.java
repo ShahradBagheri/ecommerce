@@ -15,6 +15,14 @@ public class StoreSettings extends BaseEntity {
     @Column(name = "singleton_key", nullable = false, unique = true)
     private String singletonKey = "STORE_SETTINGS";
     private String storeName;
+    @Column(nullable = false)
+    @org.hibernate.annotations.ColumnDefault("false")
+    private Boolean allowNegativeStock;
+
+    @jakarta.persistence.PrePersist
+    private void defaultInventoryPolicy() {
+        if (allowNegativeStock == null) allowNegativeStock = false;
+    }
     private String logoUrl;
     private String bannerUrl;
     private String darkLogoUrl;

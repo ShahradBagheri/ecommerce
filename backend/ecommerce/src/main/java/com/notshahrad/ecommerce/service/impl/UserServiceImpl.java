@@ -7,6 +7,12 @@ import com.notshahrad.ecommerce.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.Locale;
 import java.util.Optional;
 
 @Service
@@ -27,27 +33,24 @@ public class UserServiceImpl extends BaseServiceImpl<User, Long> implements User
 
     @Override
     public Optional<User> findByEmail(String email) {
-        return userRepository.findByEmail(email);
+        return userRepository.findByEmail(User.normalizeEmail(email));
     }
 
     @Override
     public Optional<User> findByPhoneNumber(String phoneNumber) {
-        return userRepository.findByPhoneNumber(phoneNumber);
+        return userRepository.findByPhoneNumber(User.normalizePhone(phoneNumber));
     }
 
     @Override
     public Optional<User> findByLoginIdentifier(String identifier) {
-        Optional<User> directMatch = userRepository.findByUsernameOrEmailOrPhoneNumber(identifier, identifier, identifier);
+        if (identifier == null || identifier.isBlank()) return Optional.empty();
+        identifier = identifier.trim();
+        Optional<User> directMatch = userRepository.findByUsernameOrEmailOrPhoneNumber(identifier, User.normalizeEmail(identifier), identifier);
         if (directMatch.isPresent()) {
             return directMatch;
         }
 
-        String normalizedPhoneIdentifier = identifier
-                .trim()
-                .replace(" ", "")
-                .replace("-", "")
-                .replace("(", "")
-                .replace(")", "");
+        String normalizedPhoneIdentifier = User.normalizePhone(identifier);
 
         if (normalizedPhoneIdentifier.equals(identifier)) {
             return Optional.empty();
@@ -62,16 +65,33 @@ public class UserServiceImpl extends BaseServiceImpl<User, Long> implements User
 
     @Override
     public boolean existsByUsername(String username) {
-        return userRepository.existsByUsername(username);
+        return userRepository.existsByUsername(username.trim());
     }
 
     @Override
     public boolean existsByEmail(String email) {
-        return userRepository.existsByEmail(email);
+        return userRepository.existsByEmail(User.normalizeEmail(email));
     }
 
     @Override
     public boolean existsByPhoneNumber(String phoneNumber) {
-        return userRepository.existsByPhoneNumber(phoneNumber);
+        return userRepository.existsByPhoneNumber(User.normalizePhone(phoneNumber));
+    }
+
+    @Override
+    public User save(User user) {
+        try {
+            return userRepository.saveAndFlush(user);
+        } catch (DataIntegrityViolationException ex) {
+            for (Throwable cause = ex; cause != null; cause = cause.getCause()) {
+                if (cause instanceof ConstraintViolationException violation
+                        && violation.getConstraintName() != null
+                        && violation.getConstraintName().toLowerCase(Locale.ROOT).contains("uk_users_")) {
+                    throw new ResponseStatusException(
+                            HttpStatus.CONFLICT, "Account identifier already in use", ex);
+                }
+            }
+            throw ex;
+        }
     }
 }

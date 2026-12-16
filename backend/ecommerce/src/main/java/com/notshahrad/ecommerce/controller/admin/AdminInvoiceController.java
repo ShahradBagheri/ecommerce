@@ -8,18 +8,15 @@ import com.notshahrad.ecommerce.entity.Invoice;
 import com.notshahrad.ecommerce.entity.InvoiceItem;
 import com.notshahrad.ecommerce.entity.Order;
 import com.notshahrad.ecommerce.entity.ProductVariant;
-import com.notshahrad.ecommerce.entity.User;
 import com.notshahrad.ecommerce.enums.InvoiceStatus;
 import com.notshahrad.ecommerce.service.InvoiceItemService;
 import com.notshahrad.ecommerce.service.InvoiceService;
 import com.notshahrad.ecommerce.service.OrderService;
 import com.notshahrad.ecommerce.service.ProductVariantService;
-import com.notshahrad.ecommerce.service.UserService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
@@ -36,7 +33,6 @@ public class AdminInvoiceController {
     private final InvoiceService invoiceService;
     private final InvoiceItemService invoiceItemService;
     private final OrderService orderService;
-    private final UserService userService;
     private final ProductVariantService productVariantService;
     private final InvoiceMapper invoiceMapper;
 
@@ -44,13 +40,11 @@ public class AdminInvoiceController {
     public AdminInvoiceController(InvoiceService invoiceService,
                                   InvoiceItemService invoiceItemService,
                                   OrderService orderService,
-                                  UserService userService,
                                   ProductVariantService productVariantService,
                                   InvoiceMapper invoiceMapper) {
         this.invoiceService = invoiceService;
         this.invoiceItemService = invoiceItemService;
         this.orderService = orderService;
-        this.userService = userService;
         this.productVariantService = productVariantService;
         this.invoiceMapper = invoiceMapper;
     }
@@ -71,19 +65,9 @@ public class AdminInvoiceController {
 
     @PostMapping("/save")
     public ResponseEntity<InvoiceResponse> saveInvoice(@RequestBody InvoiceRequest request) {
-        Long userId = request.userId();
-        if (userId == null) {
-            userId = getCurrentUserId();
-        }
-        
-        User user = userService.findById(userId)
-                .orElseThrow(() -> new IllegalArgumentException("User not found"));
-
-        Order order = orderService.findById(request.orderId())
-                .orElseThrow(() -> new IllegalArgumentException("Order not found"));
+        Order order = invoiceOrder(request.orderId());
 
         Invoice invoice = invoiceMapper.toInvoice(request);
-        invoice.setUser(user);
         invoice.setOrder(order);
         invoice.setInvoiceDate(LocalDateTime.now());
 
@@ -115,17 +99,8 @@ public class AdminInvoiceController {
         Invoice existing = invoiceService.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Invoice not found"));
 
-        Long userId = request.userId();
-        if (userId == null) {
-            userId = getCurrentUserId();
-        }
-        
-        User user = userService.findById(userId)
-                .orElseThrow(() -> new IllegalArgumentException("User not found"));
-        Order order = orderService.findById(request.orderId())
-                .orElseThrow(() -> new IllegalArgumentException("Order not found"));
+        Order order = invoiceOrder(request.orderId());
 
-        existing.setUser(user);
         existing.setOrder(order);
         existing.setStatus(request.status());
         existing.getItems().clear();
@@ -169,10 +144,9 @@ public class AdminInvoiceController {
         return ResponseEntity.ok().body(invoiceMapper.toInvoiceResponse(updated));
     }
 
-    private Long getCurrentUserId() {
-        String username = SecurityContextHolder.getContext().getAuthentication().getName();
-        User user = userService.findByUsername(username)
-                .orElseThrow(() -> new IllegalArgumentException("Authenticated user not found"));
-        return user.getId();
+    private Order invoiceOrder(Long id) {
+        Order order = orderService.findById(id).orElseThrow(() -> new IllegalArgumentException("Order not found"));
+        if (order.getUser() == null) throw new IllegalArgumentException("The selected order has no customer");
+        return order;
     }
 }

@@ -1,4 +1,5 @@
 import { useState, type ChangeEvent, type FormEvent, type ReactElement } from 'react'
+import apiService from '../services/apiService'
 
 type CheckoutFormState = {
   name: string
@@ -22,9 +23,20 @@ export default function CheckoutPage(): ReactElement {
     setFormData((prev) => ({ ...prev, [name]: value }))
   }
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const [checking, setChecking] = useState(false)
+  const [status, setStatus] = useState('')
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    console.log('Checkout submitted', formData)
+    setChecking(true)
+    setStatus('')
+    try {
+      await apiService.checkCheckoutStock()
+      setStatus('Stock confirmed. Order placement is not available yet.')
+    } catch {
+      setStatus('Stock could not be confirmed. Check your cart and sign-in status.')
+    } finally {
+      setChecking(false)
+    }
   }
 
   return (
@@ -80,10 +92,12 @@ export default function CheckoutPage(): ReactElement {
           </label>
           <button
             type="submit"
+            disabled={checking}
             className="md:col-span-2 rounded-2xl bg-blue-600 px-6 py-3 text-white font-medium hover:bg-blue-700 transition"
           >
             Complete order
           </button>
+          <p role="status">{status}</p>
         </form>
       </div>
     </div>
