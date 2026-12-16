@@ -25,6 +25,8 @@ export class Orders {
  constructor(){void this.loadOptions();void this.load();}
  async loadOptions():Promise<void>{this.optionsError.set('');try{this.variants.set(await firstValueFrom(this.http.get<Variant[]>(`${this.base}/product-variant/all`)));}catch{this.optionsError.set('Could not load variants.');}}
  async load():Promise<void>{this.loading.set(true);this.error.set('');try{this.orders.set(await firstValueFrom(this.http.get<Order[]>(`${this.base}/admin/order/all`)));this.page.update(page=>Math.min(page,Math.max(0,this.totalPages()-1)));}catch{this.error.set('Could not load orders.');}finally{this.loading.set(false);}}
+ clearFilters():void { this.numberFilter.set(''); this.statusFilter.set(''); this.page.set(0); }
+ formatAmount(value:number|string|null):string { if(value === null || value === '') return '—'; const amount=Number(value); return Number.isFinite(amount) ? new Intl.NumberFormat(this.i18n.language()==='fa'?'fa-IR':'en-US', {maximumFractionDigits: 2}).format(amount) : String(value); }
  filterNumber(value:string):void{this.numberFilter.set(value);this.page.set(0);} filterStatus(value:string):void{this.statusFilter.set(value);this.page.set(0);}
  statusOptions():{value:string;label:string}[]{return this.statuses.map(status=>({value:status,label:this.i18n.t(status)}));}
  sortBy(field:'id'|'orderNumber'|'orderDate'|'status'):void{this.sortDirection.set(this.sortField()===field&&this.sortDirection()==='asc'?'desc':'asc');this.sortField.set(field);this.page.set(0);}

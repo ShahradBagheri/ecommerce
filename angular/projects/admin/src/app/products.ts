@@ -25,6 +25,8 @@ export class Products {
   editing: Product | null = null; form: ProductFields = this.emptyForm(); file: File | null = null;
   private readonly filterChanges = new Subject<void>();
   constructor() { this.filterChanges.pipe(debounceTime(400), takeUntilDestroyed()).subscribe(() => { void this.load(); }); void this.loadOptions(); void this.load(); }
+  hasFilters(): boolean { return Object.values(this.filters).some(value => !!value); }
+  clearFilters(): void { this.filters = { productName:'', productDescription:'', categoryId:'', subcategoryId:'', unitId:'', productStockType:'' }; this.page.set(0); void this.load(); }
   filterChanged(key: keyof Products['filters'], value: string): void { this.filters[key] = value; this.page.set(0); this.requestId++; this.filterChanges.next(); }
   sortBy(field: string): void { this.sortDirection.set(this.sortField() === field && this.sortDirection() === 'asc' ? 'desc' : 'asc'); this.sortField.set(field); this.page.set(0); this.requestId++; this.filterChanges.next(); }
   sortState(field: string): '' | 'asc' | 'desc' { return this.sortField() === field ? this.sortDirection() : ''; }

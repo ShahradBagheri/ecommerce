@@ -21,6 +21,40 @@ test('admin deep link requires sign-in and adapts branding to the viewport', asy
   else await expect(page.locator('aside')).toBeHidden();
 });
 
+test('admin dashboard widgets switch between light and dark mode', async ({ page }) => {
+  await page.route('**/store-settings/load', route => route.fulfill({ json: {} }));
+  await page.route('**/auth/login', route => route.fulfill({ json: { accessToken: 'test-admin-token' } }));
+  await page.route('**/auth/validate', route => route.fulfill({ body: 'Token is valid' }));
+  await page.route('**/admin/order/all', route => route.fulfill({ json: [
+    { id: 1, orderNumber: 'ORDER-1', orderDate: '2026-01-15', status: 'PENDING' },
+  ] }));
+  await page.route('**/admin/invoice/all', route => route.fulfill({ json: [] }));
+  await page.route('**/product/search?*', route => route.fulfill({ json: { totalElements: 3 } }));
+  await page.goto('http://127.0.0.1:4301/signin');
+  await page.getByLabel('Username').fill('operator');
+  await page.locator('#password').fill('sample');
+  await page.getByRole('button', { name: /^Sign in/ }).click();
+  await expect(page.getByText('ORDER-1')).toBeVisible();
+  const dashboard = page.locator('.admin-page-shell');
+  const footer = dashboard.locator('.dash-footer');
+  const dashboardBottom = await dashboard.evaluate(element => element.getBoundingClientRect().bottom);
+  const footerBottom = await footer.evaluate(element => element.getBoundingClientRect().bottom);
+  expect(dashboardBottom - footerBottom).toBeLessThanOrEqual(36);
+
+  const surfaces = ['.dashboard-stat', '.quick-link', '.recent-order', '.calendar-today'];
+  const backgroundColors = () => Promise.all(surfaces.map(selector =>
+    page.locator(selector).first().evaluate(element => getComputedStyle(element).backgroundColor),
+  ));
+  const lightColors = await backgroundColors();
+  await page.getByRole('button', { name: 'Switch to dark mode' }).click();
+  const darkColors = await backgroundColors();
+  for (const [index, lightColor] of lightColors.entries()) {
+    expect(darkColors[index], surfaces[index]).not.toBe(lightColor);
+  }
+  await page.getByRole('button', { name: 'Switch to light mode' }).click();
+  expect(await backgroundColors()).toEqual(lightColors);
+});
+
 test('storefront signup uses Persian RTL and shows validation in the selected language', async ({ page }) => {
   await page.goto('http://127.0.0.1:4300/signup');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
