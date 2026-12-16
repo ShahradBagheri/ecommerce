@@ -27,6 +27,7 @@ export class Invoices {
  constructor(){void this.loadOptions();void this.load();}
  async loadOptions():Promise<void>{this.optionsError.set('');try{const [variants,orders]=await Promise.all([firstValueFrom(this.http.get<Variant[]>(`${this.base}/product-variant/all`)),firstValueFrom(this.http.get<Order[]>(`${this.base}/admin/order/all`))]);this.variants.set(variants);this.orders.set(orders);}catch{this.optionsError.set('Could not load invoice options.');}}
  async load():Promise<void>{this.loading.set(true);this.error.set('');try{this.invoices.set(await firstValueFrom(this.http.get<Invoice[]>(`${this.base}/admin/invoice/all`)));this.page.update(page=>Math.min(page,Math.max(0,this.totalPages()-1)));}catch{this.error.set('Could not load invoices.');}finally{this.loading.set(false);}}
+ clearFilters():void { this.numberFilter.set(''); this.statusFilter.set(''); this.page.set(0); }
  filterNumber(value:string):void{this.numberFilter.set(value);this.page.set(0);} filterStatus(value:string):void{this.statusFilter.set(value);this.page.set(0);}
  statusOptions():{value:string;label:string}[]{return this.statuses.map(status=>({value:status,label:this.i18n.t(status)}));}
  sortBy(field:'id'|'orderId'|'invoiceDate'|'dueDate'|'status'):void{this.sortDirection.set(this.sortField()===field&&this.sortDirection()==='asc'?'desc':'asc');this.sortField.set(field);this.page.set(0);}
