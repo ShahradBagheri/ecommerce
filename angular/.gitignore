@@ -5,3 +5,5 @@
 /out-tsc/
 /test-results/
 /playwright-report/
+
+/.env.admin

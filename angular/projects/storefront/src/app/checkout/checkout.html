@@ -1,15 +1,57 @@
-<main>
-  <section>
-    <h1>Checkout</h1>
-    <form [formGroup]="form" (ngSubmit)="submit()" ngNativeValidate>
-      @for (field of fields; track field.key) {
-        <label [class.full]="field.key === 'address'">
-          <span>{{ field.label }}</span>
-          <input [name]="field.key" [type]="field.key === 'email' ? 'email' : 'text'" [formControlName]="field.key" />
-        </label>
+<main class="checkout" [attr.dir]="language === 'fa' ? 'rtl' : 'ltr'">
+  <header class="checkout-header">
+    <a class="checkout-brand" routerLink="/"><span><app-store-icon name="paw" [size]="22" /></span>{{ words.home.storeName }}</a>
+    <a routerLink="/" [queryParams]="{ cart: 'open' }">{{ words.cart.title }}</a>
+  </header>
+
+  @if (completed()) {
+    <section class="checkout-success" aria-labelledby="success-title">
+      <span class="checkout-success-icon" aria-hidden="true">✓</span>
+      <h1 id="success-title">{{ copy.successTitle }}</h1>
+      <p>{{ copy.simulated }}</p>
+      <a routerLink="/products">{{ words.navbar.products }} <app-store-icon [name]="language === 'fa' ? 'left' : 'right'" [size]="17" /></a>
+    </section>
+  } @else {
+  <h1>{{ words.cart.checkout }}</h1>
+  <div class="checkout-layout">
+    <section class="checkout-panel checkout-summary" aria-labelledby="summary-title">
+      <h2 id="summary-title">{{ copy.summary }}</h2>
+      @if (loading()) {
+        <p role="status">{{ words.common.loading }}</p>
+      } @else if (cart(); as currentCart) {
+        @if (currentCart.items.length) {
+          <ul>
+            @for (item of currentCart.items; track item.id) {
+              <li>
+                <div><strong><bdi>{{ item.productName }}</bdi></strong><small>{{ words.cart.quantity }} {{ number(item.quantity) }}</small></div>
+                <bdi>{{ money((item.pricePerUnit ?? 0) * item.quantity) }}</bdi>
+              </li>
+            }
+          </ul>
+          <div class="checkout-subtotal"><strong>{{ words.cart.subtotal }}</strong><strong><bdi>{{ money(subtotal()) }}</bdi></strong></div>
+        } @else {
+          <p>{{ words.cart.empty }}</p>
+          <a routerLink="/products">{{ words.navbar.products }}</a>
+        }
       }
-      <button class="full" type="submit">Complete order</button>
-      <p role="status">{{ status() }}</p>
-    </form>
-  </section>
+    </section>
+    <section class="checkout-panel" aria-labelledby="delivery-title">
+      <h2 id="delivery-title">{{ copy.delivery }}</h2>
+      <form [formGroup]="form" (ngSubmit)="submit()" ngNativeValidate>
+        @for (field of fields; track field.key) {
+          <label [class.full]="field.key === 'address'">
+            <span>{{ copy[field.key] }}</span>
+            <input [name]="field.key" [type]="field.key === 'email' ? 'email' : 'text'" [attr.autocomplete]="field.autocomplete" [formControlName]="field.key" />
+          </label>
+        }
+        <button class="full" type="submit" [disabled]="loading() || checking() || !cart()?.items?.length">
+          {{ checking() ? copy.checking : copy.simulate }}
+        </button>
+      </form>
+      <p class="checkout-status" role="status">{{ status() }}</p>
+    </section>
+
+
+  </div>
+  }
 </main>

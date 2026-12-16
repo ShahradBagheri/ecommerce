@@ -95,6 +95,9 @@ public class StoreSettingsServiceImpl extends BaseServiceImpl<StoreSettings, Lon
         if (settings.getStoreAddress() != null) {
             existing.setStoreAddress(settings.getStoreAddress());
         }
+        if (settings.getAboutDescription() != null) {
+            existing.setAboutDescription(settings.getAboutDescription());
+        }
 
         if (settings.getStoreTelegramUrl() != null) {
             existing.setStoreTelegramUrl(settings.getStoreTelegramUrl());
@@ -148,6 +151,9 @@ public class StoreSettingsServiceImpl extends BaseServiceImpl<StoreSettings, Lon
 
             if (settings.getStoreAddress() != null) {
                 retry.setStoreAddress(settings.getStoreAddress());
+            }
+            if (settings.getAboutDescription() != null) {
+                retry.setAboutDescription(settings.getAboutDescription());
             }
 
             if (settings.getStoreTelegramUrl() != null) {

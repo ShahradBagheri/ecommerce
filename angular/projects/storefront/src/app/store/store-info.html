@@ -1,0 +1,32 @@
+<div class="info-page" [attr.dir]="language === 'fa' ? 'rtl' : 'ltr'">
+  <header class="info-header">
+    <a class="info-brand" routerLink="/">
+      <span class="info-brand-icon">@if (logo()) { <img [src]="logo()" alt=""> } @else { <app-store-icon name="paw" [size]="23" /> }</span>
+      {{ name() }}
+    </a>
+    <a class="info-back" routerLink="/"><app-store-icon [name]="language === 'fa' ? 'right' : 'left'" [size]="17" />{{ words.common.backHome }}</a>
+  </header>
+  <main class="info-main">
+    <section class="info-card">
+      <div class="info-heading-icon"><app-store-icon [name]="contact ? 'account' : 'paw'" [size]="26" /></div>
+      <h1>{{ contact ? words.navbar.contactUs : words.navbar.aboutUs }}</h1>
+      @if (loading()) { <p role="status">{{ words.common.loading }}</p> }
+      @else if (failed()) { <p role="status">{{ words.storeInfo.loadError }}</p> }
+      @else {
+        @if (!contact) { <h2>{{ name() }}</h2> }
+        @if (!contact && settings()?.aboutDescription; as description) { <p class="info-description">{{ description }}</p> }
+        @if (details().length) {
+          <dl class="info-details">
+            @for (item of details(); track item.label) { <div><dt>{{ item.label }}</dt><dd><bdi>{{ item.value }}</bdi></dd></div> }
+          </dl>
+        }
+        @if (socialLinks().length) {
+          <div class="info-social">
+            @for (link of socialLinks(); track link.label) { <a [href]="link.url" target="_blank" rel="noopener noreferrer">{{ link.label }} <app-store-icon [name]="language === 'fa' ? 'left' : 'right'" [size]="16" /></a> }
+          </div>
+        }
+        @if (!details().length && !socialLinks().length && (contact || !settings()?.aboutDescription)) { <p>{{ words.storeInfo.unavailable }}</p> }
+      }
+    </section>
+  </main>
+</div>

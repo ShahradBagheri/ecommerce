@@ -9,7 +9,7 @@ import { RouterOutlet } from '@angular/router';
 })
 export class App {
   constructor() {
-    document.documentElement.classList.toggle('dark', localStorage.getItem('theme') === 'dark');
+    document.documentElement.classList.remove('dark');
     const language = localStorage.getItem('language');
     const locale = language && ['fa', 'en', 'fr', 'es'].includes(language) ? language : 'fa';
     document.documentElement.lang = locale;

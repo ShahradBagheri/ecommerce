@@ -25,6 +25,12 @@ public class Order extends BaseEntity {
 
     private LocalDateTime orderDate;
 
+    private String deliveryName;
+    private String deliveryEmail;
+    private String deliveryAddress;
+    private String deliveryCity;
+    private String deliveryPostalCode;
+
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<OrderItem> items = new ArrayList<>();
 

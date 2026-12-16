@@ -33,6 +33,7 @@ public class AdminStoreSettingsController {
                                                         @RequestParam(required = false) String storeEmail,
                                                         @RequestParam(required = false) String storeMobile,
                                                         @RequestParam(required = false) String storeAddress,
+                                                        @RequestParam(required = false) String aboutDescription,
                                                         @RequestParam(required = false) String storeTelegramUrl,
                                                         @RequestParam(required = false) String storeInstagramUrl,
                                                         @RequestParam(required = false) Boolean allowNegativeStock,
@@ -68,6 +69,7 @@ public class AdminStoreSettingsController {
         storeSettings.setStoreEmail(storeEmail);
         storeSettings.setStoreMobile(storeMobile);
         storeSettings.setStoreAddress(storeAddress);
+        storeSettings.setAboutDescription(aboutDescription);
         storeSettings.setStoreTelegramUrl(storeTelegramUrl);
         storeSettings.setStoreInstagramUrl(storeInstagramUrl);
         if (storeLanguage != null && !storeLanguage.isEmpty()) {

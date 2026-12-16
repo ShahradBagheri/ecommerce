@@ -14,6 +14,10 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface ProductStockRepository extends JpaRepository<ProductStock,Long> {
 
+    @Modifying(flushAutomatically = true)
+    @Query("UPDATE ProductStock s SET s.quantity = s.quantity - :amount WHERE s.id = :id AND s.quantity >= :amount")
+    int reserveForCheckout(@Param("id") Long id, @Param("amount") java.math.BigDecimal amount);
+
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("""
         UPDATE ProductStock s SET s.quantity = s.quantity + :delta, s.updatedAt = LOCAL DATETIME

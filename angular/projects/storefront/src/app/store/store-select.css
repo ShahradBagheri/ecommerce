@@ -1,0 +1,12 @@
+:host { display: block; min-width: 0; }
+.store-select summary { appearance:none; display:flex; align-items:center; list-style:none; width:100%; min-width:0; min-height:50px; padding:10px 14px; padding-inline-end:42px; border:1px solid #dfe9ee; border-radius:15px; background:#f5f9fb url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23456879' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat left 14px center / 16px 16px; color:#17252e; font-size:.88rem; font-weight:500; cursor:pointer; }
+:host-context([dir="ltr"]) .store-select summary { background-position:right 14px center; }
+.store-select summary::-webkit-details-marker { display:none; }
+.store-select summary:focus-visible, .store-select-options button:focus-visible { outline:2px solid #73b5d4; outline-offset:2px; }
+.store-select[open] summary { border-color:#9dcfe5; background-color:#eaf6fc; }
+.store-select-options { display:grid; gap:3px; max-height:190px; overflow-y:auto; margin-block-start:6px; padding:6px; border:1px solid #e6edf1; border-radius:15px; background:#fff; box-shadow:0 8px 22px #17252e12; }
+.store-select-options button { width:100%; padding:10px 12px; border:0; border-radius:10px; background:transparent; color:#17252e; text-align:start; font:inherit; font-size:.85rem; font-weight:500; cursor:pointer; }
+.store-select-options button:hover { background:#f0f7fa; }
+.store-select-options button[aria-pressed="true"] { background:#dceff9; color:#174b65; font-weight:700; }
+.store-select { position: relative; }
+.store-select-options { position: absolute; z-index: 20; inset-inline: 0; top: 100%; }

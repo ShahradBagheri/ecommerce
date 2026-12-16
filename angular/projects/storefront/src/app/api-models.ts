@@ -107,8 +107,8 @@ export interface ProductVariantDetailsResponse {
   id: number;
   name: string;
   stock: number;
-  price: number;
-  salePrice: number;
+  price: number | null;
+  salePrice: number | null;
   baseUnitAmount: number;
 }
 
@@ -195,6 +195,13 @@ export interface StoreSettings {
   contactPhone?: string;
   address?: string;
   description?: string;
+  aboutDescription?: string | null;
+  storeTelephone?: string | null;
+  storeMobile?: string | null;
+  storeEmail?: string | null;
+  storeAddress?: string | null;
+  storeTelegramUrl?: string | null;
+  storeInstagramUrl?: string | null;
 }
 
 // Cart Types
