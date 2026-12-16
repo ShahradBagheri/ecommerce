@@ -173,7 +173,6 @@
                   </span>
                 }
               </span>
-              <span class="pet-product-open"><app-store-icon [name]="arrow" [size]="18" /></span>
               <span class="pet-product-image">
                 @if (!item.hasStock) { <span class="pet-stock-badge">{{ words.common.outOfStock }}</span> }
                 @if (item.productImageUrl) {
@@ -252,7 +251,6 @@
       <nav class="pet-footer-links" [attr.aria-label]="copy.navigation">
         <a routerLink="/about">{{ words.navbar.aboutUs }}</a>
         <a routerLink="/contact">{{ words.navbar.contactUs }}</a>
-        <a routerLink="/products">{{ words.navbar.products }} <app-store-icon [name]="arrow" [size]="15" /></a>
       </nav>
     </footer>
   </main>
