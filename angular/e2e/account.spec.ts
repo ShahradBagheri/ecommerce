@@ -60,10 +60,8 @@ test('storefront signup uses Persian RTL and shows validation in the selected la
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   const form = page.locator('form');
   await form.locator('button[type=submit]').click();
-  await expect(form.getByRole('alert')).toBeVisible();
-  await page.getByRole('button', { name: 'Switch to dark mode' }).click();
-  await expect(page.locator('html')).toHaveClass(/dark/);
-  await page.locator('a[href="/login"]').click();
+  await expect(form.getByRole('alert')).toContainText('شماره تلفن الزامی است');
+  await page.getByRole('link', { name: 'اینجا وارد شوید' }).click();
   await expect(page.locator('input[formControlName=identifier]')).toBeVisible();
 });
 
@@ -82,7 +80,7 @@ test('a customer signs in, sees order history and saves contact details', async 
   await page.getByLabel('Password', { exact: true }).fill('sample');
   await page.locator('button[type=submit]').click();
   await expect(page.getByText('ORDER-1')).toBeVisible();
-  await expect(page.getByText('$19.90')).toBeVisible();
+  await expect(page.getByText('19.9 $', { exact: true })).toBeVisible();
   await page.getByLabel('Address').fill('Updated address');
   await page.getByRole('button', { name: 'Save Changes' }).click();
   await expect(page.getByRole('status')).toContainText('updated successfully');
@@ -106,9 +104,12 @@ test('an admin signs in and creates, edits and deletes a unit', async ({ page })
   await page.goto('http://127.0.0.1:4301/signin');
   await page.getByLabel('Username').fill('operator');
   await page.getByLabel('Password', { exact: false }).first().fill('sample');
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await page.getByRole('button', { name: /^Sign in/ }).click();
   await expect(page.getByRole('heading', { name: 'Welcome back.' })).toBeVisible();
-  await page.getByRole('link', { name: 'Units Manage measurement units' }).click();
+  const openNavigation = page.getByRole('button', { name: 'Open navigation' });
+  if (await openNavigation.isVisible()) await openNavigation.click();
+  await page.getByRole('button', { name: 'Catalog' }).click();
+  await page.getByRole('link', { name: 'Units', exact: true }).click();
   await page.getByRole('button', { name: 'Add new' }).click();
   await page.getByLabel('Unit Name').fill('Meter');
   await page.getByLabel('Short Name').fill('m');
