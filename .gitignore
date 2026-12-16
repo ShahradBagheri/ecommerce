@@ -1,0 +1,2 @@
+# Local dependencies left behind if Windows keeps retired admin binaries open.
+/admin-frontend/node_modules/

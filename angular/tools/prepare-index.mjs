@@ -1,9 +1,9 @@
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { parseEnv } from 'node:util';
 
-for (const [app, legacy] of [['admin', 'admin-frontend'], ['storefront', 'store-frontend']]) {
+for (const app of ['admin', 'storefront']) {
   if (process.argv[2] && process.argv[2] !== app) continue;
-  const localFile = new URL(`../../${legacy}/.env`, import.meta.url);
+  const localFile = app === 'admin' ? new URL('../.env.admin', import.meta.url) : new URL('../../store-frontend/.env', import.meta.url);
   let local = {};
   try { local = parseEnv(await readFile(localFile, 'utf8')); }
   catch (error) { if (error.code !== 'ENOENT') throw error; }
