@@ -7,6 +7,13 @@ import com.notshahrad.ecommerce.entity.Cart;
 import com.notshahrad.ecommerce.entity.CartItem;
 import com.notshahrad.ecommerce.entity.ProductVariant;
 import com.notshahrad.ecommerce.entity.User;
+import com.notshahrad.ecommerce.entity.Order;
+import com.notshahrad.ecommerce.entity.OrderItem;
+import com.notshahrad.ecommerce.enums.OrderStatus;
+import com.notshahrad.ecommerce.repository.OrderRepository;
+import com.notshahrad.ecommerce.repository.ProductStockRepository;
+import com.notshahrad.ecommerce.dto.order.OrderMapper;
+import com.notshahrad.ecommerce.dto.order.OrderResponse;
 import com.notshahrad.ecommerce.enums.ProductStockType;
 import com.notshahrad.ecommerce.service.CartItemService;
 import com.notshahrad.ecommerce.service.CartService;
@@ -32,17 +39,72 @@ public class CartController {
     private final UserService userService;
     private final ProductVariantService productVariantService;
     private final CartMapper cartMapper;
+    private final OrderRepository orders;
+    private final ProductStockRepository stocks;
 
     public CartController(CartService cartService,
                           CartItemService cartItemService,
                           UserService userService,
                           ProductVariantService productVariantService,
-                          CartMapper cartMapper) {
+                          CartMapper cartMapper, OrderRepository orders, ProductStockRepository stocks) {
         this.cartService = cartService;
         this.cartItemService = cartItemService;
         this.userService = userService;
         this.productVariantService = productVariantService;
         this.cartMapper = cartMapper;
+        this.orders = orders;
+        this.stocks = stocks;
+    }
+
+    public record CheckoutRequest(String name, String email, String address, String city, String zip) {}
+
+    @PostMapping("/me/checkout")
+    @Transactional(isolation = Isolation.SERIALIZABLE)
+    public ResponseEntity<OrderResponse> checkout(@RequestBody CheckoutRequest request, Principal principal) {
+        User user = getAuthenticatedUser(principal);
+        Cart cart = cartService.findByUser(user)
+                .filter(current -> !current.getCartItems().isEmpty())
+                .orElseThrow(() -> new IllegalArgumentException("Cart is empty"));
+        if (request.name() == null || request.name().isBlank() || request.address() == null || request.address().isBlank()
+                || request.city() == null || request.city().isBlank() || request.zip() == null || request.zip().isBlank()) {
+            throw new IllegalArgumentException("Delivery name and address are required");
+        }
+
+        Order order = new Order();
+        order.setUser(user);
+        order.setStatus(OrderStatus.PENDING);
+        order.setDeliveryName(request.name().trim());
+        order.setDeliveryEmail(request.email());
+        order.setDeliveryAddress(request.address().trim());
+        order.setDeliveryCity(request.city().trim());
+        order.setDeliveryPostalCode(request.zip().trim());
+
+        java.util.Map<Long, BigDecimal> quantities = new java.util.TreeMap<>();
+        for (CartItem cartItem : cart.getCartItems()) {
+            ProductVariant variant = cartItem.getProductVariant();
+            validateAvailableQuantity(cart, cartItem, variant, cartItem.getQuantity());
+            boolean shared = variant.getProduct().getProductStockType() == ProductStockType.SHARED;
+            var stock = shared ? variant.getProduct().getStock() : variant.getStock();
+            BigDecimal amount = shared ? baseUnits(variant, cartItem.getQuantity()) : BigDecimal.valueOf(cartItem.getQuantity());
+            quantities.merge(stock.getId(), amount, BigDecimal::add);
+            BigDecimal price = activeUnitPrice(variant);
+            OrderItem item = new OrderItem();
+            item.setOrder(order);
+            item.setProductVariant(variant);
+            item.setQuantity(cartItem.getQuantity());
+            item.setUnitPrice(price);
+            item.setTotalPrice(price.multiply(BigDecimal.valueOf(cartItem.getQuantity())));
+            order.getItems().add(item);
+        }
+        quantities.forEach((id, amount) -> {
+            if (stocks.reserveForCheckout(id, amount) != 1) {
+                throw new IllegalArgumentException("Requested quantity is greater than available stock");
+            }
+        });
+        Order saved = orders.saveAndFlush(order);
+        cart.getCartItems().clear();
+        cartService.save(cart);
+        return ResponseEntity.ok(OrderMapper.INSTANCE.toOrderResponse(saved));
     }
 
     @PostMapping("/add")

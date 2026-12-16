@@ -4,6 +4,7 @@
 @if (saved()) { <p role="status">{{ i18n.t('Settings saved.') }}</p> }
 @if (loading()) { <app-table-skeleton [label]="i18n.t('Loading...')" /> } @else if (loaded()) {
 <form (ngSubmit)="save()" class="settings-form"><div class="settings-grid">@for (field of fields; track field.key) { <label>{{ i18n.t(field.label) }}<input [type]="field.type" [name]="field.key" [ngModel]="value(field.key)" (ngModelChange)="setValue(field.key, $event)" [required]="field.key === 'storeName'"></label> }</div>
+<label class="settings-description">{{ i18n.t('About us description') }}<textarea name="aboutDescription" rows="6" [(ngModel)]="settings.aboutDescription"></textarea></label>
 <label class="settings-checkbox"><input type="checkbox" name="allowNegativeStock" [(ngModel)]="settings.allowNegativeStock"> {{ i18n.t('Allow negative stock') }}</label>
 <h3>{{ i18n.t('Brand images') }}</h3><div class="settings-grid">@for (image of images; track image.key) { <label>{{ i18n.t(image.label) }} @if (settings[image.url]) { <img class="settings-image" [src]="imageUrl(settings[image.url])" [alt]="i18n.t(image.label)"> }<input type="file" accept="image/*" (change)="setFile(image.key, $event)"></label> }</div><button class="primary" type="submit" [disabled]="busy()">{{ i18n.t(busy() ? 'Saving...' : 'Save changes') }}</button></form> }
 </section></main>

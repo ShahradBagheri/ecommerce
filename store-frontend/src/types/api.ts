@@ -187,6 +187,7 @@ export interface ShowcaseItemSearchCriteria {
 export interface StoreSettings {
   id: number;
   storeName: string;
+  aboutDescription?: string | null;
   logoUrl?: string;
   darkLogoUrl?: string;
   bannerUrl?: string;

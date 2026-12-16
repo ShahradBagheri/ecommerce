@@ -4,14 +4,15 @@ import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { CustomerSession } from './customer-session';
+import { StoreIcon } from '../store/store-icon';
 import en from '../locales/en/translation.json';
 import fa from '../locales/fa/translation.json';
 import fr from '../locales/fr/translation.json';
 import es from '../locales/es/translation.json';
 
 @Component({
-  selector: 'app-account-form', imports: [ReactiveFormsModule, RouterLink],
-  changeDetection: ChangeDetectionStrategy.OnPush, templateUrl: './account-form.html',
+  selector: 'app-account-form', imports: [ReactiveFormsModule, RouterLink, StoreIcon],
+  changeDetection: ChangeDetectionStrategy.OnPush, templateUrl: './account-form.html', styleUrl: './account-form.css',
 })
 export class AccountForm {
   private readonly session = inject(CustomerSession);
@@ -22,13 +23,6 @@ export class AccountForm {
   readonly busy = signal(false);
   readonly language = document.documentElement.lang;
   readonly words = ({ en, fa, fr, es })[this.language as 'en' | 'fa' | 'fr' | 'es'] ?? fa;
-  readonly dark = signal(document.documentElement.classList.contains('dark'));
-
-  toggleTheme(): void {
-    this.dark.set(document.documentElement.classList.toggle('dark'));
-    localStorage.setItem('theme', this.dark() ? 'dark' : 'light');
-  }
-
   async submit(): Promise<void> {
     if (this.busy()) return;
     const { identifier, password, phoneNumber, email, address, confirmPassword } = this.form.getRawValue();

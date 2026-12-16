@@ -34,7 +34,7 @@ it('resolves explicit, loopback and LAN API addresses', () => {
 it('redirects signed-out profile navigation to the customer login', async () => {
   const harness = await RouterTestingHarness.create('/profile');
   expect(TestBed.inject(Router).url).toBe('/login');
-  expect(harness.routeNativeElement?.querySelector('h2')?.textContent).toBe('Welcome back');
+  expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('Welcome back');
 });
 
 it('rejects short passwords and mismatched signup confirmation before contacting the API', async () => {
@@ -70,12 +70,27 @@ it('loads profile and order history with the customer bearer', async () => {
   expect((await result).orders).toEqual([]);
 });
 
-it('renders all five checkout fields and rejects an invalid email', async () => {
+it('shows the signed-in cart and checks stock only with a valid checkout form', async () => {
+  localStorage.setItem('authToken', 'issued');
   const harness = await RouterTestingHarness.create();
   const checkout = await harness.navigateByUrl('/checkout', Checkout);
+  const cart = { userId: 1, items: [{ id: 1, productName: 'Pet food', quantity: 2, pricePerUnit: 5 }] };
+  http.expectOne(base + '/profile/me').flush({ username: 'customer', email: 'customer@example.com', address: 'Main Street' });
+  http.expectOne(base + '/cart/me').flush(cart);
+  expect(checkout.form.controls.address.value).toBe('Main Street');
+  harness.detectChanges();
   expect(harness.routeNativeElement?.querySelectorAll('input')).toHaveLength(5);
+  expect(harness.routeNativeElement?.textContent).toContain('Pet food');
+  expect(harness.routeNativeElement?.textContent).toContain('$10');
   checkout.form.controls.email.setValue('bad');
-  expect(checkout.form.valid).toBe(false);
-  checkout.form.controls.email.setValue('customer@example.com');
-  expect(checkout.form.valid).toBe(true);
+  checkout.submit();
+  http.expectNone(base + '/cart/me/checkout');
+  checkout.form.patchValue({ email: 'customer@example.com', city: 'City', zip: '12345' });
+  checkout.submit();
+  const request = http.expectOne(base + '/cart/me/checkout');
+  expect(request.request.method).toBe('POST');
+  expect(request.request.body.address).toBe('Main Street');
+  request.flush({ id: 1, orderNumber: 'ORD-1' });
+  harness.detectChanges();
+  expect(harness.routeNativeElement?.textContent).toContain('Order placed successfully');
 });

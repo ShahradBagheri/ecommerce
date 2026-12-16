@@ -23,7 +23,10 @@ class CartControllerTest {
     final CartItemService items = mock(CartItemService.class);
     final UserService users = mock(UserService.class);
     final ProductVariantService variants = mock(ProductVariantService.class);
-    final CartController controller = new CartController(carts, items, users, variants, CartMapper.INSTANCE);
+    final com.notshahrad.ecommerce.repository.OrderRepository orders = mock(com.notshahrad.ecommerce.repository.OrderRepository.class);
+    final com.notshahrad.ecommerce.repository.ProductStockRepository stocks = mock(com.notshahrad.ecommerce.repository.ProductStockRepository.class);
+    final CartController controller = new CartController(carts, items, users, variants, CartMapper.INSTANCE,
+            orders, stocks);
     final Principal principal = () -> "customer";
     final Cart cart = new Cart();
     final Product product = new Product();
@@ -71,6 +74,33 @@ class CartControllerTest {
         product.setProductStockType(ProductStockType.VARIANT);
         variant.setStock(product.getStock());
         assertThatThrownBy(() -> controller.checkCheckoutStock(principal)).hasMessageContaining("available stock");
+    }
+
+    @Test
+    void checkoutReservesStockCreatesOrderAndClearsCart() {
+        when(carts.findByUser(cart.getUser())).thenReturn(Optional.of(cart));
+        product.getStock().setId(9L);
+        line(7L, variant);
+        when(stocks.reserveForCheckout(9L, BigDecimal.valueOf(5))).thenReturn(1);
+        when(orders.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        controller.checkout(new CartController.CheckoutRequest("Customer", "", "Street", "City", "123"), principal);
+        var saved = org.mockito.ArgumentCaptor.forClass(Order.class);
+        verify(orders).saveAndFlush(saved.capture());
+        assertThat(saved.getValue().getItems()).hasSize(1);
+        assertThat(saved.getValue().getItems().get(0).getTotalPrice()).isEqualByComparingTo("19.99");
+        assertThat(cart.getCartItems()).isEmpty();
+    }
+
+    @Test
+    void checkoutKeepsCartWhenStockReservationFails() {
+        when(carts.findByUser(cart.getUser())).thenReturn(Optional.of(cart));
+        product.getStock().setId(9L);
+        line(7L, variant);
+        assertThatThrownBy(() -> controller.checkout(
+                new CartController.CheckoutRequest("Customer", "", "Street", "City", "123"), principal))
+                .hasMessageContaining("available stock");
+        verify(orders, never()).saveAndFlush(any());
+        assertThat(cart.getCartItems()).hasSize(1);
     }
 
     @Test

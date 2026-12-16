@@ -43,6 +43,7 @@ class StoreSettingsServiceImplTest {
         StoreSettings incoming = new StoreSettings();
         incoming.setStoreName("Updated");
         incoming.setStoreEmail("shop@example.com");
+        incoming.setAboutDescription("A neighborhood shop.\nWelcome!");
 
         when(storeSettingsRepository.findBySingletonKey("STORE_SETTINGS")).thenReturn(Optional.empty());
         when(storeSettingsRepository.saveAndFlush(org.mockito.ArgumentMatchers.any(StoreSettings.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -51,6 +52,21 @@ class StoreSettingsServiceImplTest {
 
         assertEquals("Updated", result.getStoreName());
         assertEquals("shop@example.com", result.getStoreEmail());
+        assertEquals("A neighborhood shop.\nWelcome!", result.getAboutDescription());
         verify(storeSettingsRepository).saveAndFlush(org.mockito.ArgumentMatchers.any(StoreSettings.class));
+    }
+
+    @Test
+    void descriptionCanBeClearedAndIsPreservedWhenOmitted() {
+        StoreSettings existing = new StoreSettings();
+        existing.setAboutDescription("Previous description");
+        when(storeSettingsRepository.findBySingletonKey("STORE_SETTINGS")).thenReturn(Optional.of(existing));
+        when(storeSettingsRepository.saveAndFlush(org.mockito.ArgumentMatchers.any(StoreSettings.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        StoreSettings incoming = new StoreSettings();
+        incoming.setStoreName("Shop");
+        assertEquals("Previous description", storeSettingsService.updateSetting(incoming).getAboutDescription());
+        incoming.setAboutDescription("");
+        assertEquals("", storeSettingsService.updateSetting(incoming).getAboutDescription());
     }
 }
