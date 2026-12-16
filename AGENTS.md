@@ -2,18 +2,18 @@
 
 Use [the project reference](PROJECT_REFERENCE.md) to trace customer and staff workflows across the API, React applications and Angular previews.
 
-This repository contains one Spring Boot API and two independently built React applications. Use the relevant application's working directory for build and run commands. Each frontend has its own `package.json` and lockfile.
+This repository contains one Spring Boot API, a React storefront, and an Angular workspace with admin and storefront applications. Use each application’s working directory for build and run commands.
 
 ## Application map
 
 | Area | Entry points | Local port |
 | --- | --- | --- |
 | [Backend](backend/ecommerce/pom.xml) | `com.notshahrad.ecommerce.EcommerceApplication`, Maven wrapper, Spring Boot 3.5.6 | 8080 |
-| [Admin](admin-frontend/src/App.tsx) | `admin-frontend/src/main.tsx` and `App.tsx`, React 19, TypeScript, Vite 6, Tailwind 4 and TailAdmin | 5173 |
+| [Admin](angular/projects/admin/src/app/routes.ts) | Angular 21, TypeScript, shared Angular workspace | 4201 |
 | [Storefront](store-frontend/src/App.tsx) | `store-frontend/src/main.tsx` and `App.tsx`, React 19, TypeScript, Vite 8, Tailwind 3 and i18next | 3002 |
 | PostgreSQL | Local development database `ecommerce` | 5432 |
 
-Both Vite servers listen on `0.0.0.0` and can choose another port if the configured port is occupied. Both API clients read `VITE_API_BASE_URL` first and otherwise use the browser hostname on port 8080, with `localhost` for local loopback access. See [NETWORK_SETUP.md](NETWORK_SETUP.md) for LAN development. Check the actual Vite output for the port. Frontend `VITE_*` values are public client configuration.
+The React storefront and Angular admin use public `VITE_API_BASE_URL` configuration or the browser hostname on port 8080, with `localhost` for local loopback access. See [NETWORK_SETUP.md](NETWORK_SETUP.md) for LAN development.
 
 ## Backend setup and verification
 
@@ -48,10 +48,9 @@ Paths in this section are relative to `backend/ecommerce/src/main/java/com/notsh
 
 ## Admin frontend
 
-- `src/App.tsx` contains the routes. `src/components/auth/ProtectedRoute.tsx`, `src/context/AuthContext.tsx`, and `src/layout/` form the signed-in app shell. Start with `src/pages/*Management.tsx` for catalog, inventory, order, invoice, or store branding changes. TailAdmin examples and shared components also live in `src/pages/` and `src/components/`.
-- The backend also has a standalone `src/main/resources/static/admin.html` document. The Vite admin application lives in `admin-frontend/`.
-- [The API client](admin-frontend/src/services/apiService.ts) contains request and response types, authenticated requests, refresh handling, and endpoint methods. [TOKEN_REFRESH.md](admin-frontend/TOKEN_REFRESH.md) explains the intended refresh flow. Use the implementation as the source of truth for current behavior.
-- Run `npm ci`, `npm run dev`, `npm run build`, or `npm run lint` from `admin-frontend/`. The build runs `tsc -b` before Vite.
+- The Angular admin lives in `angular/projects/admin/`. Routes are in `src/app/routes.ts`; the shared shell, authentication and management features live in `src/app/`.
+- Run `npm ci`, `npm run dev:admin`, `npm run build`, `npm run lint`, or `npm test` from `angular/`. The admin reads `angular/.env.admin` for its public API URL.
+- The backend also has a standalone `src/main/resources/static/admin.html` document.
 
 ## Storefront
 

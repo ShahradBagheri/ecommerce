@@ -1,5 +1,7 @@
 # React to Angular migration
 
+> Historical planning baseline: the React admin has since been removed; see the current architecture and progress documents.
+
 ## Scope and baseline
 
 The storefront and admin deploy independently. Develop their replacements in a two-project Angular workspace in `angular/`. Keep the original Vite commands and deployments available during verification. Each Angular target owns its routes, styles and session policy. Share tool versions and public API address resolution. Spring Boot remains the contract owner.

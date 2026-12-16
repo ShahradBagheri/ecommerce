@@ -2,14 +2,14 @@
 
 ## Which application owns a feature?
 
-The two React apps provide the full storefront and admin interfaces. Both call the same Spring Boot API, which persists commerce data in PostgreSQL and serves uploaded media from disk. Two separately served Angular previews implement a subset of the React routes.
+The React storefront and Angular admin call the same Spring Boot API, which persists commerce data in PostgreSQL and serves uploaded media from disk. The Angular storefront is a separate preview.
 
 | Application | Start here | Default local port |
 | --- | --- | --- |
 | Customer storefront | [React routes](store-frontend/src/App.tsx), [providers](store-frontend/src/main.tsx), [API client](store-frontend/src/services/apiService.ts), [response and request types](store-frontend/src/types/api.ts) | 3002 |
-| Staff admin | [React routes](admin-frontend/src/App.tsx), [management pages](admin-frontend/src/pages), [typed API client](admin-frontend/src/services/apiService.ts) | 5173 |
+| Staff admin | [Angular routes](angular/projects/admin/src/app/routes.ts), [admin features](angular/projects/admin/src/app/) | 4201 |
 | API | [Maven module](backend/ecommerce/pom.xml), [controllers][controllers], [runtime settings](backend/ecommerce/src/main/resources/application.properties) | 8080 |
-| Angular previews | [Customer routes](angular/projects/storefront/src/app/routes.ts), [admin routes](angular/projects/admin/src/app/routes.ts), [shared API address](angular/projects/shared/api-base.ts) | 4200 customer, 4201 admin |
+| Angular storefront preview | [Customer routes](angular/projects/storefront/src/app/routes.ts), [shared API address](angular/projects/shared/api-base.ts) | 4200 |
 
 ## Follow a request
 
@@ -17,11 +17,11 @@ The two React apps provide the full storefront and admin interfaces. Both call t
 
 **Pricing and inventory.** Staff manage products, variants, prices, stocks, movement types and stock movements on separate pages. Prices have variant-specific effective dates. Price windows use inclusive dates. Price writes lock the variant, close an earlier open price the day before its successor starts, and reject other overlaps. For legacy overlapping rows, cards, details and carts select the active price with the latest start date, then the highest ID. Stock can belong to the product (`SHARED`) or variant (`VARIANT`). Saving a new movement resolves one stock owner and applies the movement type's direction to adjust stock. Editing a movement updates its record through a separate method. Trace these operations in `ProductPriceServiceImpl`, `StockMovementServiceImpl` and `ProductStockServiceImpl` under [service implementations][services].
 
-**Sign-in and sessions.** Customer login and signup call `/auth/store/login` and `/auth/store/signup`. Staff login calls `/auth/login`. The API issues bearer access tokens and an HTTP-only refresh cookie. The React admin request wrapper attempts one refresh and retry on eligible 401/403 responses. The storefront auth context schedules expiry using the access token's expiration time. For a session issue, match the specific client's handling to [AuthController][auth] and the [JWT filter and security configuration][security].
+**Sign-in and sessions.** Customer login and signup call `/auth/store/login` and `/auth/store/signup`. Staff login calls `/auth/login`. The API issues bearer access tokens and an HTTP-only refresh cookie. The Angular admin interceptor attempts one refresh and retry on eligible 401/403 responses. The storefront auth context schedules expiry using the access token's expiration time. For a session issue, match the specific client's handling to [AuthController][auth] and the [JWT filter and security configuration][security].
 
 **Cart and checkout.** [CartContext](store-frontend/src/contexts/CartContext.tsx) loads the signed-in user's cart, replaces its state with the cart returned by an add, and derives the badge count and subtotal from item quantities and prices. `POST /cart/add` merges repeated additions for the same variant. On add or quantity change, the [cart controller][cart] prices the entire edited line using the active sale price or base price and stores it as a decimal. Older clients may still send a price field, which the API ignores. A variant needs an active price for either write. Checkout rechecks the signed-in cart against current inventory through `POST /cart/me/check-stock`. This read-only check does not reserve stock. Completing the form creates neither an order nor a payment.
 
-**Profile, orders and invoices.** The storefront profile reads and updates `/profile/me` and loads the customer's order history from `GET /order/me`. For staff actions, start at `OrderManagement.tsx` or `InvoiceManagement.tsx`, then follow its API client method into the [admin controllers][admin]. Invoices derive their customer from the linked order on every read. Older requests can still send a user ID, which is ignored. Orders and invoices each have their own item controller and status enum. Staff order progression is pending → confirmed → shipped → delivered, with cancellation handled separately.
+**Profile, orders and invoices.** The storefront profile reads and updates `/profile/me` and loads the customer's order history from `GET /order/me`. For staff actions, start at [orders](angular/projects/admin/src/app/orders.ts) or [invoices](angular/projects/admin/src/app/invoices.ts), then follow the request into the [admin controllers][admin]. Invoices derive their customer from the linked order on every read. Older requests can still send a user ID, which is ignored. Orders and invoices each have their own item controller and status enum. Staff order progression is pending → confirmed → shipped → delivered, with cancellation handled separately.
 
 **Branding, images and languages.** Staff store management updates settings with multipart requests. The storefront reads branding through [useStoreSettings](store-frontend/src/hooks/useStoreSettings.ts). Product and showcase images also use multipart writes. The backend stores images in `C:\Website Repository\Photos` by default and serves them at `/uploads/**`. Set `FILE_UPLOAD_DIR` to an absolute path for another location. Clients resolve returned image paths against the API base. For storefront text or direction changes, start with [i18next initialization](store-frontend/src/i18n/config.js) and the [four locale resources](store-frontend/src/locales). Persian is the default and fallback.
 
@@ -44,7 +44,7 @@ PostgreSQL holds the current balance in `product_stock.quantity`. The [ProductSt
 
 ## Angular migration
 
-The customer preview implements login, signup, profile and checkout, with the root redirecting to checkout. The admin preview implements sign-in, guarded unit management and a fallback page, with the root redirecting to units. Both use the existing API. Each preview has a separate browser origin and session from its React counterpart. Consult the [route-by-route progress checklist](MIGRATION_PROGRESS.md) for missing features and live acceptance work, and the [Angular architecture guide](ARCHITECTURE.md) for build configuration, test suites and deployment.
+The customer preview implements login, signup, profile and checkout, with the root redirecting to checkout. The Angular admin implements sign-in, a guarded dashboard and management routes. Both use the existing API. The applications use separate browser origins and sessions. Consult the [route-by-route progress checklist](MIGRATION_PROGRESS.md) for missing features and live acceptance work, and the [Angular architecture guide](ARCHITECTURE.md) for build configuration, test suites and deployment.
 
 ## Existing account data
 
@@ -56,7 +56,6 @@ Before deploying these changes on an existing PostgreSQL database, run [the acco
 | --- | --- |
 | `backend/ecommerce` | Start PostgreSQL, supply the local settings described in [AGENTS.md](AGENTS.md), then launch the IntelliJ **Backend** configuration. Run `.\mvnw.cmd test` on Windows. A GET to `http://localhost:8080/showcase-item/all` exercises the database path. An empty array is valid. |
 | `store-frontend` | Install with `npm ci`, start with `npm run dev`. Run `npm run type-check`, `npm run build` and `npm run lint`. Edit the active TypeScript client when same-name legacy JavaScript files exist. |
-| `admin-frontend` | Install with `npm ci`, start with `npm run dev`. Run `npm run build` (includes TypeScript) and `npm run lint`. |
 | `angular` | Install with `npm ci`. Run `npm run dev:storefront` or `npm run dev:admin`. Checks include `npm run build`, `npm run lint`, `npm test` and `npm run e2e`. The browser suite uses controlled API responses. |
 
 For an API contract change, trace the controller's request and response [DTOs and mappers][dto], its service, and the repository query. Search for the endpoint in both React clients and the implemented Angular features. For local port, hostname or upload URL issues, see [NETWORK_SETUP.md](NETWORK_SETUP.md).
