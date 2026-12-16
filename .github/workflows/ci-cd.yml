@@ -17,22 +17,8 @@ concurrency:
 jobs:
   backend:
     name: Spring API
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
-    services:
-      postgres:
-        image: postgres:17
-        env:
-          POSTGRES_DB: ecommerce
-          POSTGRES_USER: ecommerce
-          POSTGRES_PASSWORD: ci-postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd 'pg_isready -U ecommerce -d ecommerce'
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
     defaults:
       run:
         working-directory: backend/ecommerce
@@ -48,6 +34,13 @@ jobs:
           cache-dependency-path: backend/ecommerce/pom.xml
       - name: Test and package
         run: bash ./mvnw --batch-mode --no-transfer-progress verify
+      - name: Start the runner's PostgreSQL instance
+        run: |
+          sudo systemctl start postgresql.service
+          sudo -u postgres psql --set ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE ecommerce LOGIN PASSWORD 'ci-postgres';
+          CREATE DATABASE ecommerce OWNER ecommerce;
+          SQL
       - name: Smoke-test the API with PostgreSQL
         env:
           SPRING_DATASOURCE_URL: jdbc:postgresql://127.0.0.1:5432/ecommerce
@@ -77,7 +70,7 @@ jobs:
 
   storefront:
     name: React storefront
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     defaults:
       run:
@@ -96,7 +89,7 @@ jobs:
       - run: npm run type-check
       - run: npm run build
         env:
-          VITE_API_BASE_URL: ${{ github.ref == 'refs/heads/main' && 'https://46.249.111.55/api' || '' }}
+          VITE_API_BASE_URL: ${{ github.ref == 'refs/heads/main' && 'https://46.249.111.55:9443/api' || '' }}
       - uses: actions/upload-artifact@v6
         with:
           name: storefront
@@ -105,7 +98,7 @@ jobs:
 
   angular:
     name: Angular admin and storefront preview
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 20
     defaults:
       run:
@@ -122,7 +115,6 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm test
-      - run: npx playwright install --with-deps chrome
       - run: npm run e2e
         env:
           VITE_ADMIN_API_BASE_URL: ${{ github.ref == 'refs/heads/main' && 'https://46.249.111.55:8443/admin-api' || '' }}
@@ -136,11 +128,11 @@ jobs:
     name: Deploy production
     if: github.ref == 'refs/heads/main' && vars.PRODUCTION_DEPLOY_ENABLED == 'true'
     needs: [backend, storefront, angular]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 10
     environment:
       name: production
-      url: https://46.249.111.55/
+      url: https://46.249.111.55:9443/
     steps:
       - uses: actions/download-artifact@v7
         with:
@@ -167,8 +159,8 @@ jobs:
       - name: Verify the public HTTPS routes
         run: |
           set -euo pipefail
-          for url in https://46.249.111.55/ https://46.249.111.55:8443/ \
-            https://46.249.111.55/api/showcase-item/all \
+          for url in https://46.249.111.55:9443/ https://46.249.111.55:8443/ \
+            https://46.249.111.55:9443/api/showcase-item/all \
             https://46.249.111.55:8443/admin-api/showcase-item/all; do
             curl --fail --silent --show-error --retry 3 --max-time 10 "$url" >/dev/null
           done
