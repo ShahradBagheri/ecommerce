@@ -2,28 +2,27 @@
 
 ## Which application owns a feature?
 
-The React storefront and Angular admin call the same Spring Boot API, which persists commerce data in PostgreSQL and serves uploaded media from disk. The Angular storefront is a separate preview.
+The Angular storefront and admin call the same Spring Boot API, which persists commerce data in PostgreSQL and serves uploaded media from disk.
 
 | Application | Start here | Default local port |
 | --- | --- | --- |
-| Customer storefront | [React routes](store-frontend/src/App.tsx), [providers](store-frontend/src/main.tsx), [API client](store-frontend/src/services/apiService.ts), [response and request types](store-frontend/src/types/api.ts) | 3002 |
+| Customer storefront | [Routes](angular/projects/storefront/src/app/routes.ts), [catalog and cart](angular/projects/storefront/src/app/store/store.ts), [API types](angular/projects/storefront/src/app/api-models.ts) | 4200 |
 | Staff admin | [Angular routes](angular/projects/admin/src/app/routes.ts), [admin features](angular/projects/admin/src/app/) | 4201 |
 | API | [Maven module](backend/ecommerce/pom.xml), [controllers][controllers], [runtime settings](backend/ecommerce/src/main/resources/application.properties) | 8080 |
-| Angular storefront preview | [Customer routes](angular/projects/storefront/src/app/routes.ts), [shared API address](angular/projects/shared/api-base.ts) | 4200 |
 
 ## Follow a request
 
-**Catalog browsing.** The React home page combines showcase content with newest, best-selling and subcategory product groups. Both `/products` and `/search` open the search page. Its client calls `getProductCards` with filters and paging and receives a Spring page of cards. The product page at `/product/:productId` requests a separate detail model with variants. For a list/detail discrepancy, follow the corresponding method in the storefront client through `ProductController` and `ProductServiceImpl`. Card filtering, stock, price and sorting also depend on the [custom product query](backend/ecommerce/src/main/java/com/notshahrad/ecommerce/repository/impl/ProductRepositoryImpl.java).
+**Catalog browsing.** The Angular home page combines showcase content with newest, best-selling and subcategory product groups. Both `/products` and `/search` open the search page. Its client calls `getProductCards` with filters and paging and receives a Spring page of cards. The product page at `/product/:productId` requests a separate detail model with variants. For a list/detail discrepancy, follow the corresponding method in the storefront client through `ProductController` and `ProductServiceImpl`. Card filtering, stock, price and sorting also depend on the [custom product query](backend/ecommerce/src/main/java/com/notshahrad/ecommerce/repository/impl/ProductRepositoryImpl.java).
 
 **Pricing and inventory.** Staff manage products, variants, prices, stocks, movement types and stock movements on separate pages. Prices have variant-specific effective dates. Price windows use inclusive dates. Price writes lock the variant, close an earlier open price the day before its successor starts, and reject other overlaps. For legacy overlapping rows, cards, details and carts select the active price with the latest start date, then the highest ID. Stock can belong to the product (`SHARED`) or variant (`VARIANT`). Saving a new movement resolves one stock owner and applies the movement type's direction to adjust stock. Editing a movement updates its record through a separate method. Trace these operations in `ProductPriceServiceImpl`, `StockMovementServiceImpl` and `ProductStockServiceImpl` under [service implementations][services].
 
 **Sign-in and sessions.** Customer login and signup call `/auth/store/login` and `/auth/store/signup`. Staff login calls `/auth/login`. The API issues bearer access tokens and an HTTP-only refresh cookie. The Angular admin interceptor attempts one refresh and retry on eligible 401/403 responses. The storefront auth context schedules expiry using the access token's expiration time. For a session issue, match the specific client's handling to [AuthController][auth] and the [JWT filter and security configuration][security].
 
-**Cart and checkout.** [CartContext](store-frontend/src/contexts/CartContext.tsx) loads the signed-in user's cart, replaces its state with the cart returned by an add, and derives the badge count and subtotal from item quantities and prices. `POST /cart/add` merges repeated additions for the same variant. On add or quantity change, the [cart controller][cart] prices the entire edited line using the active sale price or base price and stores it as a decimal. Older clients may still send a price field, which the API ignores. A variant needs an active price for either write. Checkout rechecks the signed-in cart against current inventory through `POST /cart/me/check-stock`. This read-only check does not reserve stock. Completing the form creates neither an order nor a payment.
+**Cart and checkout.** [The Angular store component](angular/projects/storefront/src/app/store/store.ts) loads the signed-in user's cart, replaces its state with the cart returned by an add, and derives the badge count and subtotal from item quantities and prices. `POST /cart/add` merges repeated additions for the same variant. On add or quantity change, the [cart controller][cart] prices the entire edited line using the active sale price or base price and stores it as a decimal. Older clients may still send a price field, which the API ignores. A variant needs an active price for either write. Checkout rechecks the signed-in cart against current inventory through `POST /cart/me/check-stock`. This read-only check does not reserve stock. Completing the form creates neither an order nor a payment.
 
 **Profile, orders and invoices.** The storefront profile reads and updates `/profile/me` and loads the customer's order history from `GET /order/me`. For staff actions, start at [orders](angular/projects/admin/src/app/orders.ts) or [invoices](angular/projects/admin/src/app/invoices.ts), then follow the request into the [admin controllers][admin]. Invoices derive their customer from the linked order on every read. Older requests can still send a user ID, which is ignored. Orders and invoices each have their own item controller and status enum. Staff order progression is pending → confirmed → shipped → delivered, with cancellation handled separately.
 
-**Branding, images and languages.** Staff store management updates settings with multipart requests. The storefront reads branding through [useStoreSettings](store-frontend/src/hooks/useStoreSettings.ts). Product and showcase images also use multipart writes. The backend stores images in `C:\Website Repository\Photos` by default and serves them at `/uploads/**`. Set `FILE_UPLOAD_DIR` to an absolute path for another location. Clients resolve returned image paths against the API base. For storefront text or direction changes, start with [i18next initialization](store-frontend/src/i18n/config.js) and the [four locale resources](store-frontend/src/locales). Persian is the default and fallback.
+**Branding, images and languages.** Staff store management updates settings with multipart requests. The storefront reads branding through [the store component](angular/projects/storefront/src/app/store/store.ts). Product and showcase images also use multipart writes. The backend stores images in `C:\Website Repository\Photos` by default and serves them at `/uploads/**`. Set `FILE_UPLOAD_DIR` to an absolute path for another location. Clients resolve returned image paths against the API base. For storefront text or direction changes, start with the [four locale resources](angular/projects/storefront/src/app/locales). Persian is the default and fallback.
 
 ## How stock is stored
 
@@ -42,9 +41,9 @@ PostgreSQL holds the current balance in `product_stock.quantity`. The [ProductSt
 
 **Manual row creation.** The admin stock-save endpoint takes a different path from automatic product and variant creation. Its [request mapper](backend/ecommerce/src/main/java/com/notshahrad/ecommerce/dto/productstock/ProductStockMapper.java) ignores both owner associations, while the stock service's generic save method requires both. As written, manual creation fails the service's owner validation.
 
-## Angular migration
+## Angular applications
 
-The customer preview implements login, signup, profile and checkout, with the root redirecting to checkout. The Angular admin implements sign-in, a guarded dashboard and management routes. Both use the existing API. The applications use separate browser origins and sessions. Consult the [route-by-route progress checklist](MIGRATION_PROGRESS.md) for missing features and live acceptance work, and the [Angular architecture guide](ARCHITECTURE.md) for build configuration, test suites and deployment.
+The customer storefront serves the home page at the root and implements catalog, product detail, login, signup, profile and checkout. The Angular admin implements sign-in, a guarded dashboard and management routes. Both use the existing API. The applications use separate browser origins and sessions. Consult the [route-by-route progress checklist](MIGRATION_PROGRESS.md) for missing features and live acceptance work, and the [Angular architecture guide](ARCHITECTURE.md) for build configuration, test suites and deployment.
 
 ## Existing account data
 
@@ -55,10 +54,9 @@ Before deploying these changes on an existing PostgreSQL database, run [the acco
 | Working directory | Development and verification |
 | --- | --- |
 | `backend/ecommerce` | Start PostgreSQL, supply the local settings described in [AGENTS.md](AGENTS.md), then launch the IntelliJ **Backend** configuration. Run `.\mvnw.cmd test` on Windows. A GET to `http://localhost:8080/showcase-item/all` exercises the database path. An empty array is valid. |
-| `store-frontend` | Install with `npm ci`, start with `npm run dev`. Run `npm run type-check`, `npm run build` and `npm run lint`. Edit the active TypeScript client when same-name legacy JavaScript files exist. |
 | `angular` | Install with `npm ci`. Run `npm run dev:storefront` or `npm run dev:admin`. Checks include `npm run build`, `npm run lint`, `npm test` and `npm run e2e`. The browser suite uses controlled API responses. |
 
-For an API contract change, trace the controller's request and response [DTOs and mappers][dto], its service, and the repository query. Search for the endpoint in both React clients and the implemented Angular features. For local port, hostname or upload URL issues, see [NETWORK_SETUP.md](NETWORK_SETUP.md).
+For an API contract change, trace the controller's request and response [DTOs and mappers][dto], its service, and the repository query. Search for the endpoint in the Angular admin and storefront projects. For local port, hostname or upload URL issues, see [NETWORK_SETUP.md](NETWORK_SETUP.md).
 
 [controllers]: backend/ecommerce/src/main/java/com/notshahrad/ecommerce/controller
 [admin]: backend/ecommerce/src/main/java/com/notshahrad/ecommerce/controller/admin

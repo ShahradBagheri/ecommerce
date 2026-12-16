@@ -1,6 +1,6 @@
 # Angular application architecture
 
-The Angular workspace lives in `angular/`. Its two browser projects compile to separate bundles and run on separate origins. The storefront and admin have independent route tables, injectors, styles, assets and session handling. The React storefront remains the reference for customer features listed in [the progress checklist](MIGRATION_PROGRESS.md).
+The Angular workspace lives in `angular/`. Its two browser projects compile to separate bundles and run on separate origins. The storefront and admin have independent route tables, injectors, styles, assets and session handling. See [the progress checklist](MIGRATION_PROGRESS.md) for customer and staff flow coverage.
 
 ## Running the applications
 
@@ -10,16 +10,16 @@ Run `npm run build` for both production bundles, `npm run lint` for Angular and 
 
 ## Configuration and deployment
 
-The npm lifecycle scripts prepare each application's HTML entry point. They read the public `VITE_API_BASE_URL` from the process environment or `angular/.env.admin` for admin or `store-frontend/.env` for the storefront. An empty value selects the browser host on port 8080, with loopback normalized to localhost. The generated index includes only the escaped public API setting. The Angular applications also build without those local files when the environment provides configuration or the default address is sufficient.
+The npm lifecycle scripts prepare each application's HTML entry point. They read the public `VITE_API_BASE_URL` from the process environment or `angular/.env.admin` for admin or `angular/.env.storefront` for the storefront. An empty value selects the browser host on port 8080, with loopback normalized to localhost. The generated index includes only the escaped public API setting. The Angular applications also build without those local files when the environment provides configuration or the default address is sufficient.
 
 Production outputs are `dist/storefront/browser` and `dist/admin/browser` under the Angular workspace. Serve each output on its own origin with history fallback to its own index. Frontend session storage is origin-scoped. Different origins therefore have separate sign-ins.
 
 ## Application structure
 
 - Each `projects/<app>/src/main.ts` bootstraps a standalone root with Router and HttpClient providers. Route components load on demand. OnPush components expose signals for intermediate UI state and typed reactive forms for user input.
-- `projects/shared/api-base.ts` owns the injected API address. Angular feature services own endpoints, methods and payloads. Storefront models and translation resources are initially copied from the typed React implementation so the bundles can deploy independently.
+- `projects/shared/api-base.ts` owns the injected API address. Angular feature services own endpoints, methods and payloads. The storefront keeps its API models and translation resources in its own project.
 - Storefront account requests use credentialed customer login and signup. The session persists the access token and user summary under the existing storage keys and handles token expiry. Scoped customer requests carry a bearer token. A protected 401 clears the session and navigates to login. Profile and order reads run concurrently.
 - The admin validates protected navigation through the text response from `GET /auth/validate`. Its functional HTTP interceptor attaches credentials for API requests and shares an in-flight cookie refresh across concurrent authorization failures. Unit list/create/update/delete calls are isolated in `UnitService`.
-- Storefront account screens use the original Tailwind 3 utility classes and translations. The admin uses grouped navigation, scoped layout classes, dark mode and English/Persian localization. The storefront preview still needs the navigation and interactions tracked in the progress checklist.
+- Storefront account screens use the original Tailwind 3 utility classes and translations. The admin uses grouped navigation, scoped layout classes, dark mode and English/Persian localization. The storefront uses its own navigation and cart flows.
 
 The workspace targets Angular 21 with strict template checking, TypeScript 5.9 and Vitest. The selected versions match the local Node 22 toolchain. [Angular version compatibility](https://angular.dev/reference/versions) · [Angular testing guide](https://angular.dev/guide/testing)

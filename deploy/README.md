@@ -1,6 +1,6 @@
 # GitHub Actions and VPS deployment
 
-Pull requests to `main` and pushes to `main` run the Spring API, React storefront, and Angular checks. They publish an executable API JAR and static bundles for the React storefront and Angular admin. CI also builds and exercises the Angular storefront preview. The production job uses the artifacts from that workflow run.
+Pull requests to `main` and pushes to `main` run the Spring API and Angular checks. They publish an executable API JAR and static bundles for the Angular storefront and admin. The production job uses the artifacts from that workflow run.
 
 Production uses [the storefront](https://46.249.111.55:2083/) on port 2083 and [the admin](https://46.249.111.55:8443/) on port 8443. The VPS already uses port 443 for Xray. Nginx serves each app and proxies its API on the same origin. The distinct proxy paths keep both refresh cookies scoped to their respective API paths. The Spring API listens on loopback.
 

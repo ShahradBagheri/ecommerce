@@ -18,11 +18,10 @@ npm ci
 npm run dev:admin
 ```
 
-### 2. Store Frontend (Port 3000/3001/3002)
+### 2. Angular Storefront (Port 4200)
 ```bash
-cd store-frontend
-npm install
-npm run dev
+cd angular
+npm run dev:storefront
 ```
 
 ### 3. Backend (Port 8080)
@@ -47,13 +46,13 @@ Replace `YOUR_IP` with your actual IP address:
 | App | Local URL | Network URL |
 |-----|-----------|-------------|
 | Admin Frontend | http://localhost:4201/ | http://YOUR_IP:4201/ |
-| Store Frontend | http://localhost:3002/ | http://YOUR_IP:3002/ |
+| Store Frontend | http://localhost:4200/ | http://YOUR_IP:4200/ |
 | Backend API | http://localhost:8080/ | http://YOUR_IP:8080/ |
 
 ### Example
 If your IP is `192.168.1.106`:
 - Admin: http://192.168.1.106:4201/
-- Store: http://192.168.1.106:3002/
+- Store: http://192.168.1.106:4200/
 - API: http://192.168.1.106:8080/
 
 ## Custom Backend URL (Optional)
@@ -67,7 +66,7 @@ VITE_API_BASE_URL=http://192.168.1.106:8080
 ```
 
 ### Store Frontend
-Edit `store-frontend/.env`:
+Edit `angular/.env.storefront`:
 ```
 VITE_API_BASE_URL=http://192.168.1.106:8080
 ```
@@ -89,5 +88,4 @@ Then restart the dev servers.
 4. Try using a different IP (e.g., 10.5.0.2 instead of 192.168.x.x)
 
 ### Port Already in Use
-The React storefront may choose another port if its configured port is occupied.
-Check the terminal output for the actual port being used.
+Check the Angular CLI output for the address and port in use.

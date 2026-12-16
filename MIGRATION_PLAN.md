@@ -1,6 +1,6 @@
 # React to Angular migration
 
-> Historical planning baseline: the React admin has since been removed; see the current architecture and progress documents.
+> Historical planning baseline. See the current architecture and progress documents for the Angular applications.
 
 ## Scope and baseline
 

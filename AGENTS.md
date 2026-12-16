@@ -1,8 +1,8 @@
 # Ecommerce project context
 
-Use [the project reference](PROJECT_REFERENCE.md) to trace customer and staff workflows across the API, React applications and Angular previews.
+Use [the project reference](PROJECT_REFERENCE.md) to trace customer and staff workflows across the API and Angular applications.
 
-This repository contains one Spring Boot API, a React storefront, and an Angular workspace with admin and storefront applications. Use each application’s working directory for build and run commands.
+This repository contains one Spring Boot API and an Angular workspace with admin and storefront applications. Use each application’s working directory for build and run commands.
 
 ## Application map
 
@@ -10,10 +10,10 @@ This repository contains one Spring Boot API, a React storefront, and an Angular
 | --- | --- | --- |
 | [Backend](backend/ecommerce/pom.xml) | `com.notshahrad.ecommerce.EcommerceApplication`, Maven wrapper, Spring Boot 3.5.6 | 8080 |
 | [Admin](angular/projects/admin/src/app/routes.ts) | Angular 21, TypeScript, shared Angular workspace | 4201 |
-| [Storefront](store-frontend/src/App.tsx) | `store-frontend/src/main.tsx` and `App.tsx`, React 19, TypeScript, Vite 8, Tailwind 3 and i18next | 3002 |
+| [Storefront](angular/projects/storefront/src/app/routes.ts) | Angular 21, TypeScript, shared Angular workspace | 4200 |
 | PostgreSQL | Local development database `ecommerce` | 5432 |
 
-The React storefront and Angular admin use public `VITE_API_BASE_URL` configuration or the browser hostname on port 8080, with `localhost` for local loopback access. See [NETWORK_SETUP.md](NETWORK_SETUP.md) for LAN development.
+Both Angular applications use public `VITE_API_BASE_URL` configuration or the browser hostname on port 8080, with `localhost` for local loopback access. See [NETWORK_SETUP.md](NETWORK_SETUP.md) for LAN development.
 
 ## Backend setup and verification
 
@@ -54,14 +54,12 @@ Paths in this section are relative to `backend/ecommerce/src/main/java/com/notsh
 
 ## Storefront
 
-- `src/main.tsx` installs the theme, auth, cart and error boundary providers. `src/App.tsx` maps the home page, catalog search, product detail, checkout, profile, login and signup routes. `src/layout/Layout.tsx` owns the shared storefront shell.
-- `FrontPage.tsx` and `MiniShowcase.tsx` show curated and grouped products. `SearchProductsPage.tsx` and `ProductPage.tsx` use the card/detail API. `src/contexts/CartContext.tsx` owns cart state and `ProfilePage.tsx` loads profile and order history. `src/hooks/useStoreSettings.ts` loads storefront branding and settings.
-- [The TypeScript API client](store-frontend/src/services/apiService.ts) and [API types](store-frontend/src/types/api.ts) define frontend contracts. Legacy same-name JavaScript and JSX files are still present for the API client, theme context, and auth buttons. The Vite resolver prefers `.tsx` and `.ts`; follow the active imports before editing a duplicate.
-- i18next is initialized in `src/i18n/config.js`. Translation resources are in `src/locales/{fa,en,es,fr}/translation.json`. Persian is the default and fallback. See [the i18n guide](store-frontend/src/I18N_GUIDE.md) for translation changes and check RTL layouts. Some integration TODOs in [STRUCTURE.md](store-frontend/STRUCTURE.md) predate the code.
-- Run `npm ci`, `npm run dev`, `npm run build`, `npm run type-check`, or `npm run lint` from `store-frontend/`. Its Vite build and TypeScript check are separate. A Node 22 release at or above 22.12 meets both frontends' locked Vite engine requirements.
+- The Angular storefront lives in `angular/projects/storefront/`. `src/app/routes.ts` maps the home page, catalog, product detail, checkout and account flows.
+- `src/app/store/store.ts` handles catalog and cart requests. `src/app/account/` handles customer sessions, profile and order history. `src/app/api-models.ts` defines API contracts, and `src/app/locales/` contains Persian, English, Spanish and French resources.
+- From `angular/`, run `npm ci`, `npm run dev:storefront`, `npm run build`, `npm run lint`, `npm test` or `npm run e2e`. The storefront reads `angular/.env.storefront` for its public API URL.
 
 ## Working across applications
 
 - When changing an API contract, trace the controller, DTO, mapper, service, and repository involved. Find consumers in both API clients and update their types and pages as needed. Pay particular attention to pagination, stock variants, decimal prices, and multipart writes.
 - Use Maven for the backend. IntelliJ can generate `gradle.xml` migration metadata, which is ignored in both project settings directories. The root `.idea/misc.xml` links the Maven POM. Keep generated output and local credentials out of commits.
-- No frontend test command or CI workflow was found in the repository. Use the package build, type-check, and lint scripts for relevant frontend changes and exercise the affected browser flow when available.
+- GitHub Actions runs the backend and Angular checks. Exercise the affected browser flow for frontend changes.

@@ -1,6 +1,6 @@
 # Migration progress
 
-Both Angular applications build independently. The React storefront remains the customer deployment; the React admin has been removed. The table records implemented behavior separately from live integration and visual acceptance.
+Both Angular applications build independently. The Angular storefront and admin are the customer and staff deployments. The table records implemented behavior and remaining acceptance checks.
 
 | Phase | Status |
 | --- | --- |
@@ -12,7 +12,7 @@ Both Angular applications build independently. The React storefront remains the 
 | 6. Features | See route checklist below. |
 | 7. UI comparison | Chrome exercises sign-in layouts at 1440 × 900 and 390 × 844. Full comparisons with React, keyboard checks and dark/RTL parity across remaining routes pending. |
 | 8. Regression | Both production builds, lint and ten Angular tests pass. Browser tests cover protected navigation, Persian signup validation, profile editing and unit CRUD on desktop and mobile. HTTP responses are controlled in these suites. Live API/database checks remain open. |
-| 9. Cutover | Preview commands and architecture documented. Deployment cutover and legacy retirement pending. |
+| 9. Cutover | GitHub Actions deploys the Angular storefront and admin. The legacy React storefront has been removed. |
 
 ## Storefront route checklist
 
@@ -21,9 +21,9 @@ Both Angular applications build independently. The React storefront remains the 
 | `/login`, `/signin`, `/signup` | Customer auth forms, theme toggle, localized errors, cookie-enabled requests, profile navigation | Live cookie behavior, visual comparison and final home destination |
 | `/profile` | Guard, parallel profile/order reads, empty history, formatted order details, editable contact form | Shared layout and live read/write acceptance |
 | `/checkout` | Five-field responsive form, browser email validation, signed-in cart stock check | Shared layout and comparison. Deliberately omit customer details from console output. The original creates no order. |
-| `/` | Preview root currently redirects to checkout | Home branding, slideshow, mini showcases, newest, best sellers and subcategory groups |
-| `/products`, `/search` | Pending | Query/filter synchronization, sorting, cards, pagination, loading and empty states |
-| `/product/:productId` | Pending | Detail gallery, variants, price/stock, quantity and cart integration |
+| `/` | Home route serves the storefront with branding, showcase and product groups | Visual comparison with the historical storefront |
+| `/products`, `/search` | Catalog route with search alias, filters and sorting | Live catalog acceptance |
+| `/product/:productId` | Product detail route with variants and cart controls | Live product and cart acceptance |
 
 The global navbar, category navigation, footer, language switching, cart drawer and cart reconciliation belong to the remaining storefront shell work.
 
