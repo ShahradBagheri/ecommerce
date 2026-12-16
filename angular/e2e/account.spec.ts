@@ -9,9 +9,15 @@ test('admin deep link requires sign-in and adapts branding to the viewport', asy
   await page.goto('http://127.0.0.1:4301/unit');
   await expect(page).toHaveURL(/\/signin$/);
   await expect(page.getByRole('heading', { name: 'Sign In' })).toBeVisible();
+  await page.getByRole('button', { name: 'Switch to dark mode' }).click();
+  await expect(page.locator('html')).toHaveClass(/dark/);
+  await page.reload();
+  await expect(page.locator('html')).toHaveClass(/dark/);
+  await page.getByRole('button', { name: 'Switch to light mode' }).click();
+  await expect(page.locator('html')).not.toHaveClass(/dark/);
   await page.getByRole('button', { name: 'Show password' }).click();
   await expect(page.locator('#password')).toHaveAttribute('type', 'text');
-  if ((page.viewportSize()?.width ?? 0) >= 1024) await expect(page.locator('aside')).toBeVisible();
+  if ((page.viewportSize()?.width ?? 0) > 600) await expect(page.locator('aside')).toBeVisible();
   else await expect(page.locator('aside')).toBeHidden();
 });
 
@@ -67,7 +73,9 @@ test('an admin signs in and creates, edits and deletes a unit', async ({ page })
   await page.getByLabel('Username').fill('operator');
   await page.getByLabel('Password', { exact: false }).first().fill('sample');
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await page.getByRole('button', { name: 'Add Unit' }).click();
+  await expect(page.getByRole('heading', { name: 'Welcome back.' })).toBeVisible();
+  await page.getByRole('link', { name: 'Units Manage measurement units' }).click();
+  await page.getByRole('button', { name: 'Add new' }).click();
   await page.getByLabel('Unit Name').fill('Meter');
   await page.getByLabel('Short Name').fill('m');
   await page.getByRole('button', { name: 'Create' }).click();
@@ -80,3 +88,6 @@ test('an admin signs in and creates, edits and deletes a unit', async ({ page })
   await page.getByRole('button', { name: 'Delete' }).click();
   await expect(page.getByText('No units available. Add one.')).toBeVisible();
 });
+
+
+

@@ -1,24 +1,5 @@
-<main class="auth">
-  <section class="auth-column">
-    <a class="back" routerLink="/">‹ Back to dashboard</a>
-    <div class="auth-form">
-      <h1>Sign In</h1>
-      <form [formGroup]="form" (ngSubmit)="submitted.next()" ngNativeValidate>
-        @if (error()) { <p role="alert">{{ error() }}</p> }
-        <label>Username <em>*</em><input formControlName="username" autocomplete="username" placeholder="username" required></label>
-        <label for="password">Password <em>*</em></label>
-        <div class="password">
-          <input id="password" formControlName="password" autocomplete="current-password" [type]="reveal() ? 'text' : 'password'" placeholder="Enter your password" required>
-          <button type="button" (click)="reveal.set(!reveal())" [attr.aria-label]="reveal() ? 'Hide password' : 'Show password'">{{ reveal() ? 'Hide' : 'Show' }}</button>
-        </div>
-        <div class="options"><label><input type="checkbox"> Remember me</label><a routerLink="/">Forgot password?</a></div>
-        <button class="primary" type="submit" [disabled]="busy()">{{ busy() ? 'Signing in...' : 'Sign in' }}</button>
-      </form>
-    </div>
-  </section>
-  <aside class="grid-shapes"><div>
-    <a routerLink="/"><img class="light-logo" [src]="logo().light" alt="Logo"><img class="dark-logo" [src]="logo().dark" alt="Logo"></a>
-    <p>Free and Open-Source Tailwind CSS Admin Dashboard Template</p>
-  </div></aside>
-  <button class="theme" type="button" aria-label="Toggle theme" (click)="toggleTheme()">◐</button>
-</main>
+<main class="login-page"><div class="login-shell"><section class="login-main"><div class="login-brand"><span>✳</span> {{ i18n.t('store.') }} <small>{{ i18n.t('ADMIN WORKSPACE') }}</small></div><div class="login-form"><span class="eyebrow">{{ i18n.t('WELCOME BACK') }}</span><h1>{{ i18n.t('Sign In') }}<span class="yellow-dot">{{ i18n.t('.') }}</span></h1><p>{{ i18n.t('Good to see you again. Let\'s get back to business.') }}</p><form [formGroup]="form" (ngSubmit)="submitted.next()" ngNativeValidate>
+@if (error()) { <p class="login-error" role="alert">{{ i18n.t(error()) }}</p> }
+<label>{{ i18n.t('Username') }}<input formControlName="username" autocomplete="username" [attr.placeholder]="i18n.t('Enter your username')" required></label>
+<label for="password">{{ i18n.t('Password') }}</label><div class="password"><input id="password" formControlName="password" autocomplete="current-password" [type]="reveal() ? 'text' : 'password'" [attr.placeholder]="i18n.t('Enter your password')" required><button type="button" (click)="reveal.set(!reveal())" [attr.aria-label]="i18n.t(reveal() ? 'Hide password' : 'Show password')">{{ i18n.t(reveal() ? 'Hide' : 'Show') }}</button></div>
+<button class="login-submit" type="submit" [disabled]="busy()">{{ i18n.t(busy() ? 'Signing in...' : 'Sign in') }} <span>↗</span></button></form></div><div class="login-foot">{{ i18n.t('A little more room for big ideas.') }} <span>✳</span></div></section><aside class="login-art"><div class="art-top">{{ i18n.t('A BETTER WAY TO WORK') }} <span>✳</span></div><div class="art-copy"><span class="eyebrow">{{ i18n.t('YOUR STORE WORKSPACE') }}</span><h2>{{ i18n.t('Good things') }}<br>{{ i18n.t('are in store') }}<span>{{ i18n.t('.') }}</span></h2><p>{{ i18n.t('Everything you need to take care of business, all in one place.') }}</p></div><div class="art-orbit art-orbit-one">✳</div><div class="art-orbit art-orbit-two"></div><div class="art-bottom">{{ i18n.t('A LITTLE CLARITY, EVERY DAY') }} <span>01 / 01</span></div></aside></div></main>
