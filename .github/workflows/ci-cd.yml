@@ -68,36 +68,8 @@ jobs:
           path: ${{ runner.temp }}/ecommerce.jar
           if-no-files-found: error
 
-  storefront:
-    name: React storefront
-    runs-on: ubuntu-26.04
-    timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: store-frontend
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@v6
-        with:
-          node-version: '22'
-          cache: npm
-          cache-dependency-path: store-frontend/package-lock.json
-      - run: npm ci
-      - run: npm run lint
-      - run: npm run type-check
-      - run: npm run build
-        env:
-          VITE_API_BASE_URL: ${{ github.ref == 'refs/heads/main' && 'https://46.249.111.55:2083/api' || '' }}
-      - uses: actions/upload-artifact@v6
-        with:
-          name: storefront
-          path: store-frontend/dist/
-          if-no-files-found: error
-
   angular:
-    name: Angular admin and storefront preview
+    name: Angular admin and storefront
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     defaults:
@@ -116,8 +88,17 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run e2e
+      - name: Build with production API URLs
+        if: github.ref == 'refs/heads/main'
+        run: npm run build
         env:
-          VITE_ADMIN_API_BASE_URL: ${{ github.ref == 'refs/heads/main' && 'https://46.249.111.55:8443/admin-api' || '' }}
+          VITE_API_BASE_URL: https://46.249.111.55:2083/api
+          VITE_ADMIN_API_BASE_URL: https://46.249.111.55:8443/admin-api
+      - uses: actions/upload-artifact@v6
+        with:
+          name: storefront
+          path: angular/dist/storefront/browser/
+          if-no-files-found: error
       - uses: actions/upload-artifact@v6
         with:
           name: admin
@@ -127,7 +108,7 @@ jobs:
   deploy:
     name: Deploy production
     if: github.ref == 'refs/heads/main' && vars.PRODUCTION_DEPLOY_ENABLED == 'true'
-    needs: [backend, storefront, angular]
+    needs: [backend, angular]
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     environment:
