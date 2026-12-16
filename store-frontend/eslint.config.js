@@ -5,7 +5,11 @@ import reactRefresh from 'eslint-plugin-react-refresh'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist']),
+  globalIgnores([
+    'dist',
+    'src/components/I18N_QUICK_REFERENCE.js', // Standalone documentation snippets.
+    'src/contexts/ThemeContext.jsx', // Vite resolves imports to ThemeContext.tsx.
+  ]),
   {
     files: ['**/*.{js,jsx}'],
     extends: [

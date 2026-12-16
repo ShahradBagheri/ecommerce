@@ -1,0 +1,174 @@
+name: Ecommerce CI/CD
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ecommerce-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  backend:
+    name: Spring API
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: ecommerce
+          POSTGRES_USER: ecommerce
+          POSTGRES_PASSWORD: ci-postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd 'pg_isready -U ecommerce -d ecommerce'
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    defaults:
+      run:
+        working-directory: backend/ecommerce
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          cache-dependency-path: backend/ecommerce/pom.xml
+      - name: Test and package
+        run: bash ./mvnw --batch-mode --no-transfer-progress verify
+      - name: Smoke-test the API with PostgreSQL
+        env:
+          SPRING_DATASOURCE_URL: jdbc:postgresql://127.0.0.1:5432/ecommerce
+          SPRING_DATASOURCE_USERNAME: ecommerce
+          SPRING_DATASOURCE_PASSWORD: ci-postgres
+          SERVER_ADDRESS: 127.0.0.1
+        run: |
+          set -euo pipefail
+          export JWT_SECRET="$(openssl rand -base64 48)"
+          export FILE_UPLOAD_DIR="$RUNNER_TEMP/uploads"
+          mkdir -p "$FILE_UPLOAD_DIR"
+          jar=$(find target -maxdepth 1 -name 'ecommerce-*.jar' -type f)
+          install -m 0644 "$jar" "$RUNNER_TEMP/ecommerce.jar"
+          java -jar "$RUNNER_TEMP/ecommerce.jar" > "$RUNNER_TEMP/ecommerce.log" 2>&1 &
+          api_pid=$!
+          trap 'kill "$api_pid" 2>/dev/null || true' EXIT
+          if ! curl --fail --silent --show-error --retry 30 --retry-connrefused \
+            --retry-delay 2 --max-time 5 http://127.0.0.1:8080/showcase-item/all; then
+            cat "$RUNNER_TEMP/ecommerce.log"
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v6
+        with:
+          name: backend
+          path: ${{ runner.temp }}/ecommerce.jar
+          if-no-files-found: error
+
+  storefront:
+    name: React storefront
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: store-frontend
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: store-frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run type-check
+      - run: npm run build
+        env:
+          VITE_API_BASE_URL: ${{ github.ref == 'refs/heads/main' && 'https://46.249.111.55/api' || '' }}
+      - uses: actions/upload-artifact@v6
+        with:
+          name: storefront
+          path: store-frontend/dist/
+          if-no-files-found: error
+
+  angular:
+    name: Angular admin and storefront preview
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: angular
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: angular/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      - run: npx playwright install --with-deps chrome
+      - run: npm run e2e
+        env:
+          VITE_ADMIN_API_BASE_URL: ${{ github.ref == 'refs/heads/main' && 'https://46.249.111.55:8443/admin-api' || '' }}
+      - uses: actions/upload-artifact@v6
+        with:
+          name: admin
+          path: angular/dist/admin/browser/
+          if-no-files-found: error
+
+  deploy:
+    name: Deploy production
+    if: github.ref == 'refs/heads/main' && vars.PRODUCTION_DEPLOY_ENABLED == 'true'
+    needs: [backend, storefront, angular]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: production
+      url: https://46.249.111.55/
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          path: release
+      - name: Send the verified build to the VPS
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ vars.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          : "${DEPLOY_SSH_KEY:?Configure the production SSH key}"
+          : "${DEPLOY_KNOWN_HOSTS:?Configure the verified VPS host key}"
+          ssh_dir=$(mktemp -d)
+          trap 'rm -rf -- "$ssh_dir"' EXIT
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$ssh_dir/key"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          chmod 600 "$ssh_dir/key"
+          tar -C release -czf - backend storefront admin | ssh -T \
+            -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=15 \
+            -o ServerAliveInterval=15 -o ServerAliveCountMax=3 \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$ssh_dir/known_hosts" \
+            -o GlobalKnownHostsFile=/dev/null -i "$ssh_dir/key" \
+            ecommerce-deploy@46.249.111.55 "deploy $GITHUB_SHA"
+      - name: Verify the public HTTPS routes
+        run: |
+          set -euo pipefail
+          for url in https://46.249.111.55/ https://46.249.111.55:8443/ \
+            https://46.249.111.55/api/showcase-item/all \
+            https://46.249.111.55:8443/admin-api/showcase-item/all; do
+            curl --fail --silent --show-error --retry 3 --max-time 10 "$url" >/dev/null
+          done

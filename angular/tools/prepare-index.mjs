@@ -7,7 +7,8 @@ for (const app of ['admin', 'storefront']) {
   let local = {};
   try { local = parseEnv(await readFile(localFile, 'utf8')); }
   catch (error) { if (error.code !== 'ENOENT') throw error; }
-  const value = process.env.VITE_API_BASE_URL ?? local.VITE_API_BASE_URL ?? '';
+  const adminOverride = app === 'admin' ? process.env.VITE_ADMIN_API_BASE_URL : undefined;
+  const value = adminOverride ?? process.env.VITE_API_BASE_URL ?? local.VITE_API_BASE_URL ?? '';
   const escaped = value.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
   const template = await readFile(new URL(`../projects/${app}/src/index.html`, import.meta.url), 'utf8');
   const output = new URL(`../.angular/config/${app}/`, import.meta.url);
