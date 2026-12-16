@@ -1,0 +1,33 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { expect, it } from 'vitest';
+import { API_BASE } from '@shared/api-base';
+import { Products } from './products';
+
+it('loads product options and submits a multipart product with the selected image', async () => {
+  TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), { provide: API_BASE, useValue: 'http://api.test' }] });
+  const fixture = TestBed.createComponent(Products);
+  const http = TestBed.inject(HttpTestingController);
+  for (const path of ['category', 'subcategory', 'unit']) http.expectOne(`http://api.test/${path}/all`).flush([]);
+  const search = http.expectOne(request => request.url === 'http://api.test/product/search');
+  expect(search.request.params.get('size')).toBe('20');
+  search.flush({ content: [], totalElements: 0, totalPages: 0 });
+  await fixture.whenStable();
+  const component = fixture.componentInstance;
+  component.form = { name:'  Tea ', description:' Green ', baseUnitId:2, subCategoryId:3, productStockType:'SHARED', priority:4 };
+  component.file = new File(['image'], 'tea.png', { type:'image/png' });
+  const saving = component.save();
+  const request = http.expectOne('http://api.test/admin/product/save');
+  expect(request.request.method).toBe('POST');
+  const body = request.request.body as FormData;
+  expect(body.get('name')).toBe('Tea');
+  expect(body.get('baseUnitId')).toBe('2');
+  expect((body.get('image') as File).name).toBe('tea.png');
+  request.flush({ id: 1 });
+  await Promise.resolve();
+  http.expectOne(request => request.url === 'http://api.test/product/search').flush({ content: [], totalElements: 0, totalPages: 0 });
+  await saving;
+  http.verify();
+});

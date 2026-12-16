@@ -26,8 +26,7 @@ afterEach(() => http.verify());
 it('redirects a signed-out unit deep link to sign-in', async () => {
   const harness = await RouterTestingHarness.create('/unit');
   expect(TestBed.inject(Router).url).toBe('/signin');
-  expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('Sign In');
-  http.expectOne(base + '/store-settings/load').flush({});
+  expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('Sign In.');
 });
 
 it('posts the admin device and credentials and saves the access token', async () => {
@@ -69,3 +68,4 @@ it('keeps bearer credentials scoped to the backend', async () => {
   req.flush({});
   await result;
 });
+

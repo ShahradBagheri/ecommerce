@@ -1,3 +1,6 @@
+import { RowActions } from '../row-actions';
+import { TableSkeleton } from '../table-skeleton';
+import { LanguageService } from '../language';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
@@ -6,10 +9,11 @@ import { Unit, UnitService } from './unit-service';
 import { AdminSession } from '../auth/session';
 
 @Component({
-  selector: 'app-units', imports: [ReactiveFormsModule, RouterLink],
+  selector: 'app-units', imports: [ReactiveFormsModule, RouterLink, TableSkeleton, RowActions],
   templateUrl: './units.html', changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Units {
+  readonly i18n = inject(LanguageService);
   private readonly api = inject(UnitService);
   private readonly session = inject(AdminSession);
   private readonly router = inject(Router);
@@ -50,7 +54,7 @@ export class Units {
   }
 
   async remove(id: number): Promise<void> {
-    if (this.busy() || !confirm('Are you sure you want to delete this unit?')) return;
+    if (this.busy() || !confirm(this.i18n.t('Are you sure you want to delete this unit?'))) return;
     this.busy.set(true);
     try { await firstValueFrom(this.api.remove(id)); await this.load(); }
     catch { this.error.set('Failed to delete unit'); }
