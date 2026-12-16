@@ -4,7 +4,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -14,7 +13,7 @@ import java.util.UUID;
 @Service
 public class FileStorageService {
 
-    @Value("${file.upload-dir:uploads/}")
+    @Value("${file.upload-dir}")
     private String uploadDir;
 
     @Value("${server.servlet.context-path:}")
@@ -34,16 +33,12 @@ public class FileStorageService {
             throw new IllegalArgumentException("Invalid file type. Only images are allowed.");
         }
 
-        // Create upload directory if it doesn't exist
-        File uploadDirectory = new File(uploadDir);
-        if (!uploadDirectory.exists()) {
-            uploadDirectory.mkdirs();
-        }
+        Path uploadDirectory = Files.createDirectories(Paths.get(uploadDir));
 
         // Generate unique filename
         String fileExtension = getFileExtension(filename);
         String uniqueFilename = UUID.randomUUID() + "." + fileExtension;
-        Path filePath = Paths.get(uploadDir, uniqueFilename);
+        Path filePath = uploadDirectory.resolve(uniqueFilename);
 
         // Save file
         Files.write(filePath, file.getBytes());
