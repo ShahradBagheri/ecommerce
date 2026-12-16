@@ -89,7 +89,7 @@ jobs:
       - run: npm run type-check
       - run: npm run build
         env:
-          VITE_API_BASE_URL: ${{ github.ref == 'refs/heads/main' && 'https://46.249.111.55:9443/api' || '' }}
+          VITE_API_BASE_URL: ${{ github.ref == 'refs/heads/main' && 'https://46.249.111.55:2083/api' || '' }}
       - uses: actions/upload-artifact@v6
         with:
           name: storefront
@@ -132,7 +132,7 @@ jobs:
     timeout-minutes: 10
     environment:
       name: production
-      url: https://46.249.111.55:9443/
+      url: https://46.249.111.55:2083/
     steps:
       - uses: actions/download-artifact@v7
         with:
@@ -159,8 +159,8 @@ jobs:
       - name: Verify the public HTTPS routes
         run: |
           set -euo pipefail
-          for url in https://46.249.111.55:9443/ https://46.249.111.55:8443/ \
-            https://46.249.111.55:9443/api/showcase-item/all \
+          for url in https://46.249.111.55:2083/ https://46.249.111.55:8443/ \
+            https://46.249.111.55:2083/api/showcase-item/all \
             https://46.249.111.55:8443/admin-api/showcase-item/all; do
             curl --fail --silent --show-error --retry 3 --max-time 10 "$url" >/dev/null
           done
