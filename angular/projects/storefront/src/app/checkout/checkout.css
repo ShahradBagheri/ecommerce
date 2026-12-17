@@ -1,4 +1,4 @@
-.checkout { width: min(100% - 32px, 1128px); margin-inline: auto; padding-block-end: 40px; color: #17252e; font-family: Tahoma, 'Segoe UI', sans-serif; }
+.checkout { width: min(100% - 32px, 1128px); margin-inline: auto; padding-block-end: 40px; color: #17252e; }
 .checkout-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 72px; }
 .checkout-header a, .checkout-summary a { color: #245c76; font-weight: 700; }
 .checkout-brand { display: inline-flex; align-items: center; gap: 9px; }

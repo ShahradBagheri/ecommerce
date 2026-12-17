@@ -1,7 +1,15 @@
+@font-face {
+  font-family: Vazirmatn;
+  src: url('./fonts/vazirmatn.woff2') format('woff2');
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
 :root { --surface: white; --muted: #4b5563; color: #111827; }
 * { box-sizing: border-box; }
-body { margin: 0; font: 1rem/1.5 ui-sans-serif, system-ui, sans-serif; background: var(--surface); }
-input, button { font: inherit; }
+body { margin: 0; font: 1rem/1.5 Vazirmatn, Tahoma, 'Segoe UI', sans-serif; background: var(--surface); }
+button, input, select, textarea { font: inherit; }
 @tailwind base;
 @tailwind components;
 @tailwind utilities;

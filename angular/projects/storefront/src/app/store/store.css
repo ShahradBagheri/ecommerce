@@ -10,7 +10,6 @@
   padding-block-end: calc(94px + env(safe-area-inset-bottom));
   background: var(--pet-paper);
   color: var(--pet-ink);
-  font-family: Tahoma, 'Segoe UI', sans-serif;
   text-align: start;
 }
 
