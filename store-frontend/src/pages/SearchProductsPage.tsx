@@ -5,6 +5,7 @@ import PaginatedProductGrid from '../components/PaginatedProductGrid'
 import SearchProductFilters from '../components/SearchProductFilters'
 import apiService from '../services/apiService'
 import {
+  ProductSortType,
   type CategoryResponse,
   type Page,
   type ProductCardResponse,
@@ -33,6 +34,8 @@ export default function SearchProductsPage(): ReactElement {
   const query = searchParams.get('q')?.trim() ?? ''
   const categoryId = toPositiveNumber(searchParams.get('category'))
   const subcategoryId = toPositiveNumber(searchParams.get('subcategory'))
+  const sort = searchParams.get('sort')
+  const productSortType = sort === 'popular' ? ProductSortType.TOP_SELLERS : sort === 'new' ? ProductSortType.NEW : undefined
   const currentPage = Math.max(0, Number(searchParams.get('page') ?? '1') - 1 || 0)
   useEffect(() => {
     const fetchFilters = async (): Promise<void> => {
@@ -64,7 +67,8 @@ export default function SearchProductsPage(): ReactElement {
           {
             name: query || undefined,
             categoryId,
-            subcategoryId
+            subcategoryId,
+            productSortType
           },
           {
             page: currentPage,
@@ -83,7 +87,7 @@ export default function SearchProductsPage(): ReactElement {
     }
 
     void fetchProducts()
-  }, [categoryId, currentPage, query, subcategoryId])
+  }, [categoryId, currentPage, productSortType, query, subcategoryId])
 
   const handlePageChange = (page: number) => {
     const nextParams = new URLSearchParams(searchParams)
@@ -97,6 +101,7 @@ export default function SearchProductsPage(): ReactElement {
     if (filters.query) nextParams.set('q', filters.query)
     if (filters.categoryId) nextParams.set('category', String(filters.categoryId))
     if (filters.subcategoryId) nextParams.set('subcategory', String(filters.subcategoryId))
+    if (productSortType && sort) nextParams.set('sort', sort)
 
     setSearchParams(nextParams)
   }

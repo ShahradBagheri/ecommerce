@@ -9,7 +9,7 @@ import { LanguageService } from './language';
 import { SortHeader } from './sort-header';
 import { TableFilter } from './table-filter';
 import { TableSkeleton } from './table-skeleton';
-interface Stock { id:number; productId:number|null; productName:string|null; productVariantId:number|null; productVariantName:string|null; quantity:number|string }
+interface Stock { id:number; productId:number|null; productName:string|null; baseUnitName:string|null; productVariantId:number|null; productVariantName:string|null; quantity:number|string }
 interface Page<T> { content:T[]; totalElements:number; totalPages:number }
 @Component({selector:'app-stock',imports:[FormsModule,RouterLink,SortHeader,TableFilter,TableSkeleton],templateUrl:'./stock.html',changeDetection:ChangeDetectionStrategy.OnPush})
 export class StockPanel {

@@ -1,18 +1,20 @@
 import type { ReactElement } from 'react'
-import { Outlet } from 'react-router-dom'
+import { Outlet, useMatch } from 'react-router-dom'
 import Navbar from '../components/Navbar'
 import Footer from '../components/Footer'
 import ShoppingDrawer from '../components/ShoppingDrawer'
 
 export default function Layout(): ReactElement {
+  const isHome = useMatch('/')
+
   return (
     <>
-      <Navbar />
+      {!isHome && <Navbar />}
       <ShoppingDrawer />
       <main>
         <Outlet />
       </main>
-      <Footer />
+      {!isHome && <Footer />}
     </>
   )
 }

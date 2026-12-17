@@ -40,7 +40,8 @@ public interface ProductStockRepository extends JpaRepository<ProductStock,Long>
     FROM ProductStock ps
     LEFT JOIN ps.product p
     LEFT JOIN ps.productVariant pv
-    WHERE (:productName IS NULL OR :productName = '' OR LOWER(COALESCE(p.name, '')) LIKE LOWER(CONCAT('%', :productName, '%')))
+    LEFT JOIN pv.product variantProduct
+    WHERE (:productName IS NULL OR :productName = '' OR LOWER(COALESCE(p.name, variantProduct.name, '')) LIKE LOWER(CONCAT('%', :productName, '%')))
     AND (:variantName IS NULL OR :variantName = '' OR LOWER(COALESCE(pv.name, '')) LIKE LOWER(CONCAT('%', :variantName, '%')))
     """)
     Page<ProductStock> findByProductAndVariantOptional(String productName, String variantName, Pageable pageable);

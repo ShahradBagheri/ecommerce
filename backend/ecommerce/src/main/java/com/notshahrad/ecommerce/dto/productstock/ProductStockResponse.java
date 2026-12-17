@@ -7,5 +7,6 @@ public record ProductStockResponse(Long id,
                                    String productName,
                                    BigDecimal quantity,
                                    Long productVariantId,
-                                   String productVariantName) {
+                                   String productVariantName,
+                                   String baseUnitName) {
 }
