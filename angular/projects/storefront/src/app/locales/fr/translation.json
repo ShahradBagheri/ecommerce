@@ -84,6 +84,7 @@
     "clear": "Effacer"
   },
   "accountPage": {
+    "logoutError": "Impossible de se déconnecter. Réessayez.",
     "title": "Votre compte",
     "subtitle": "Vos coordonnées et commandes au même endroit.",
     "details": "Informations personnelles",

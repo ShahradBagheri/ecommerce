@@ -3,10 +3,9 @@ import { TableSkeleton } from '../table-skeleton';
 import { LanguageService } from '../language';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { Unit, UnitService } from './unit-service';
-import { AdminSession } from '../auth/session';
 
 @Component({
   selector: 'app-units', imports: [ReactiveFormsModule, RouterLink, TableSkeleton, RowActions],
@@ -15,8 +14,6 @@ import { AdminSession } from '../auth/session';
 export class Units {
   readonly i18n = inject(LanguageService);
   private readonly api = inject(UnitService);
-  private readonly session = inject(AdminSession);
-  private readonly router = inject(Router);
   readonly rows = signal<Unit[]>([]);
   readonly loading = signal(true);
   readonly busy = signal(false);
@@ -61,5 +58,4 @@ export class Units {
     finally { this.busy.set(false); }
   }
 
-  logout(): void { this.session.clear(); void this.router.navigateByUrl('/signin'); }
 }

@@ -36,11 +36,11 @@ it('posts the admin device and credentials and saves the access token', async ()
   expect(login.request.body).toEqual({ username: 'operator', password: 'sample', userAgent: navigator.userAgent, deviceId: localStorage.getItem('deviceId') });
   login.flush({ accessToken: 'issued' });
   await result;
-  expect(localStorage.getItem('authToken')).toBe('issued');
+  expect(localStorage.getItem('adminAuthToken')).toBe('issued');
 });
 
-it('shares a refresh across concurrent denied requests and retries each once', async () => {
-  localStorage.setItem('authToken', 'old');
+it('shares a refresh across concurrent unauthorized requests and retries each once', async () => {
+  localStorage.setItem('adminAuthToken', 'old');
   const units = TestBed.inject(UnitService);
   const fields = { name: 'Meter', shortName: 'm' };
   const writes = Promise.all([firstValueFrom(units.save(fields, null)), firstValueFrom(units.save(fields, 3))]);
@@ -49,7 +49,7 @@ it('shares a refresh across concurrent denied requests and retries each once', a
   expect(create.request.method).toBe('POST');
   expect(update.request.body).toEqual({ id: 3, ...fields });
   create.flush(null, { status: 401, statusText: 'Unauthorized' });
-  update.flush(null, { status: 403, statusText: 'Forbidden' });
+  update.flush(null, { status: 401, statusText: 'Unauthorized' });
   http.expectOne(base + '/auth/refresh').flush({ accessToken: 'new' });
   for (const retry of http.match(r => r.url.includes('/admin/unit/'))) {
     expect(retry.request.headers.get('Authorization')).toBe('Bearer new');
@@ -59,7 +59,7 @@ it('shares a refresh across concurrent denied requests and retries each once', a
 });
 
 it('keeps bearer credentials scoped to the backend', async () => {
-  localStorage.setItem('authToken', 'stored');
+  localStorage.setItem('adminAuthToken', 'stored');
   const url = 'https://other.test/logo.svg';
   const result = firstValueFrom(TestBed.inject(HttpClient).get(url));
   const req = http.expectOne(url);
@@ -69,3 +69,45 @@ it('keeps bearer credentials scoped to the backend', async () => {
   await result;
 });
 
+it('refreshes an expired admin route validation and retries it once', async () => {
+  localStorage.setItem('adminAuthToken', 'expired');
+  const result = firstValueFrom(TestBed.inject(AdminSession).validate());
+  http.expectOne(base + '/auth/validate').flush(null, { status: 401, statusText: 'Unauthorized' });
+  const refresh = http.expectOne(base + '/auth/refresh');
+  expect(refresh.request.withCredentials).toBe(true);
+  refresh.flush({ accessToken: 'renewed' });
+  const retry = http.expectOne(base + '/auth/validate');
+  expect(retry.request.headers.get('Authorization')).toBe('Bearer renewed');
+  retry.flush(null, { status: 204, statusText: 'No Content' });
+  expect(await result).toBe(true);
+});
+
+it('preserves the session on a permissions error', async () => {
+  localStorage.setItem('adminAuthToken', 'valid');
+  const result = firstValueFrom(TestBed.inject(HttpClient).get(base + '/admin/orders'));
+  const failure = expect(result).rejects.toMatchObject({ status: 403 });
+  http.expectOne(base + '/admin/orders').flush(null, { status: 403, statusText: 'Forbidden' });
+  http.expectNone(base + '/auth/refresh');
+  await failure;
+  expect(localStorage.getItem('adminAuthToken')).toBe('valid');
+});
+
+it('revokes the server session and discards a refresh that finishes after sign-out', async () => {
+  localStorage.setItem('adminAuthToken', 'old');
+  const session = TestBed.inject(AdminSession);
+  const validation = firstValueFrom(session.validate());
+  http.expectOne(base + '/auth/validate').flush(null, { status: 401, statusText: 'Unauthorized' });
+  const refresh = http.expectOne(base + '/auth/refresh');
+
+  const result = firstValueFrom(session.signOut());
+  const logout = http.expectOne(base + '/auth/logout');
+  expect(logout.request.withCredentials).toBe(true);
+  expect(logout.request.headers.get('Authorization')).toBe('Bearer old');
+  logout.flush(null, { status: 204, statusText: 'No Content' });
+  await result;
+  refresh.flush({ accessToken: 'late' });
+
+  expect(await validation).toBe(false);
+  http.expectNone(base + '/auth/validate');
+  expect(localStorage.getItem('adminAuthToken')).toBeNull();
+});

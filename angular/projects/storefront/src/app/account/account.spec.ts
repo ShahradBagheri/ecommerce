@@ -111,3 +111,41 @@ it('shows the signed-in cart and checks stock only with a valid checkout form', 
   harness.detectChanges();
   expect(harness.routeNativeElement?.textContent).toContain('Order placed successfully');
 });
+
+it('refreshes a customer session and retries profile and orders with the new token', async () => {
+  localStorage.setItem('authToken', 'expired');
+  const result = firstValueFrom(TestBed.inject(ProfileService).load());
+  for (const path of ['/profile/me', '/order/me']) {
+    http.expectOne(base + path).flush(null, { status: 401, statusText: 'Unauthorized' });
+  }
+  const refresh = http.expectOne(base + '/auth/store/refresh');
+  expect(refresh.request.withCredentials).toBe(true);
+  refresh.flush({ accessToken: 'renewed' });
+  const profile = http.expectOne(base + '/profile/me');
+  const orders = http.expectOne(base + '/order/me');
+  expect(profile.request.headers.get('Authorization')).toBe('Bearer renewed');
+  expect(orders.request.headers.get('Authorization')).toBe('Bearer renewed');
+  profile.flush({ id: 21, username: 'customer' });
+  orders.flush([]);
+  expect((await result).profile.username).toBe('customer');
+});
+
+it('clears customer data after server sign-out and allows retry after a network failure', async () => {
+  localStorage.setItem('authToken', 'issued');
+  localStorage.setItem('authUser', '{"id":"21"}');
+  const session = TestBed.inject(CustomerSession);
+  const failed = firstValueFrom(session.signOut());
+  const failure = expect(failed).rejects.toMatchObject({ status: 503 });
+  http.expectOne(base + '/auth/store/logout').flush(null, { status: 503, statusText: 'Unavailable' });
+  await failure;
+  expect(session.token()).toBe('issued');
+
+  const result = firstValueFrom(session.signOut());
+  const logout = http.expectOne(base + '/auth/store/logout');
+  expect(logout.request.withCredentials).toBe(true);
+  expect(logout.request.headers.get('Authorization')).toBe('Bearer issued');
+  logout.flush(null, { status: 204, statusText: 'No Content' });
+  await result;
+  expect(localStorage.getItem('authToken')).toBeNull();
+  expect(localStorage.getItem('authUser')).toBeNull();
+});

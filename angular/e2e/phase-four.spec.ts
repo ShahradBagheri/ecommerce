@@ -7,7 +7,7 @@ const dates = {
 const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZsAAAAASUVORK5CYII=', 'base64');
 
 test('admin configures a recurring day and a closed-date override', async ({ page }) => {
-  await page.addInitScript(() => { localStorage.setItem('authToken', 'admin-test'); localStorage.setItem('adminLanguage', 'en'); });
+  await page.addInitScript(() => { localStorage.setItem('adminAuthToken', 'admin-test'); localStorage.setItem('adminLanguage', 'en'); });
   await page.route('**/auth/validate', route => route.fulfill({ body: 'OK' }));
   await page.route('**/store-settings/load', route => route.fulfill({ json: {} }));
   const weekly = ['MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY','SUNDAY'].map(weekday => ({ weekday, enabled: false, slots: [] }));
@@ -77,7 +77,7 @@ test('checkout requires a movable map marker and available delivery slot', async
 });
 
 test('staff can view the saved delivery location and schedule', async ({ page }) => {
-  await page.addInitScript(() => { localStorage.setItem('authToken', 'admin-test'); localStorage.setItem('adminLanguage', 'en'); });
+  await page.addInitScript(() => { localStorage.setItem('adminAuthToken', 'admin-test'); localStorage.setItem('adminLanguage', 'en'); });
   await page.route('**/auth/validate', route => route.fulfill({ body: 'OK' }));
   await page.route('**/store-settings/load', route => route.fulfill({ json: {} }));
   await page.route('**/product-variant/all', route => route.fulfill({ json: [] }));

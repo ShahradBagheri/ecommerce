@@ -1,152 +1,72 @@
 package com.notshahrad.ecommerce.security.config;
 
 import com.notshahrad.ecommerce.dto.auth.*;
-import com.notshahrad.ecommerce.entity.RefreshToken;
 import com.notshahrad.ecommerce.entity.User;
 import com.notshahrad.ecommerce.enums.Role;
 import com.notshahrad.ecommerce.security.jwt.JwtService;
 import com.notshahrad.ecommerce.service.RefreshTokenService;
 import com.notshahrad.ecommerce.service.UserService;
+import io.jsonwebtoken.JwtException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
-import java.util.Map;
 import java.util.Objects;
-import java.util.UUID;
 
 @Service
 public class AuthenticationService {
 
     private final AuthenticationManager authenticationManager;
     private final JwtService jwtService;
-    private final CustomUserDetailsService customUserDetailsService;
     private final RefreshTokenService refreshTokenService;
     private final UserService userService;
     private final SecurityConfig securityConfig;
 
     public AuthenticationService(AuthenticationManager authenticationManager,
                                  JwtService jwtService,
-                                 CustomUserDetailsService customUserDetailsService,
                                  UserService userService,
                                  RefreshTokenService refreshTokenService,
                                  SecurityConfig securityConfig) {
         this.authenticationManager = authenticationManager;
         this.jwtService = jwtService;
-        this.customUserDetailsService = customUserDetailsService;
         this.refreshTokenService = refreshTokenService;
         this.userService = userService;
         this.securityConfig = securityConfig;
     }
 
     public AuthResponse login(LoginRequest request) {
-        Authentication authentication = authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(
-                        request.username(),
-                        request.password()
-                )
-        );
-
-        SecurityContextHolder.getContext().setAuthentication(authentication);
-
-        String role = authentication.getAuthorities()
-                .iterator()
-                .next()
-                .getAuthority();
-
-        Map<String, Object> claims = Map.of(
-                "role", role
-        );
-
-        UserDetails userDetails = (UserDetails) authentication.getPrincipal();
-        User user = userService.findByUsername(userDetails.getUsername())
-                .orElseThrow();
-
-        String accessToken = jwtService.generateAccessToken(
-                user.getUsername(),
-                claims
-        );
-
-        String refreshToken = jwtService.generateRefreshToken(
-                user.getUsername()
-        );
-
-        String deviceId = request.deviceId();
-
-        if (deviceId == null || deviceId.isBlank()) {
-            deviceId = UUID.randomUUID().toString();
-        }
-        String userAgent = request.userAgent();
-
-        refreshTokenService.createRefreshToken(user, refreshToken, deviceId, userAgent);
-
-        return new AuthResponse(accessToken, refreshToken, toAuthUserResponse(user));
+        User user = authenticate(request.username(), request.password(), Role.ADMIN);
+        return startSession(user, request.deviceId(), request.userAgent());
     }
 
-    public RefreshResponse refreshToken(RefreshRequest request) {
-
-        RefreshToken storedToken = refreshTokenService
-                .findByRefreshToken(request.refreshToken())
-                .orElseThrow(() -> new RuntimeException("Token not found"));
-
-        refreshTokenService.verifyExpiration(storedToken);
-
-        User user = storedToken.getUser();
-        UserDetails userDetails = customUserDetailsService.loadUserByUsername(user.getUsername());
-        String newAccessToken = jwtService.generateAccessToken(userDetails);
-
-        return new RefreshResponse(newAccessToken);
+    public RefreshResponse refreshToken(String credential, Role role) {
+        var session = refreshTokenService.requireActiveSession(credential, role);
+        return new RefreshResponse(jwtService.generateAccessToken(session), toAuthUserResponse(session.getUser()));
     }
 
-    public void logout(String header) {
-
-        if (header == null || !header.startsWith("Bearer ")) {
-            throw new RuntimeException("Invalid Authorization header");
+    @Transactional
+    public void logout(String credential, Role role, String authorization) {
+        refreshTokenService.revokeSession(credential, role);
+        if (authorization != null && authorization.startsWith("Bearer ")) {
+            JwtService.AccessToken access;
+            try {
+                access = jwtService.readAccessToken(authorization.substring(7));
+            } catch (JwtException | IllegalArgumentException ignored) {
+                return;
+            }
+            refreshTokenService.revokeAccessSession(access.sessionId(), access.username(), role);
         }
-
-        String accessToken = header.substring(7);
-
-        String username = jwtService.extractUsername(accessToken);
-
-        User user = userService.findByUsername(username)
-                .orElseThrow(() -> new RuntimeException("User not found"));
-
-        List<RefreshToken> tokens = refreshTokenService.findAllByUser(user);
-
-        for (RefreshToken token : tokens) {
-            token.setRevoked(true);
-        }
-
-        refreshTokenService.saveAll(tokens);
     }
 
-    public void logoutDevice(String header, String deviceId) {
-
-        if (header == null || !header.startsWith("Bearer ")) {
-            throw new RuntimeException("Invalid Authorization header");
-        }
-
-        String accessToken = header.substring(7);
-
-        String username = jwtService.extractUsername(accessToken);
-
-        User user = userService.findByUsername(username)
-                .orElseThrow(() -> new RuntimeException("User not found"));
-
-        RefreshToken token = refreshTokenService
-                .findByUserAndDeviceId(user, deviceId)
-                .orElseThrow(() ->
-                        new RuntimeException("No token found for this device")
-                );
-
-        token.setRevoked(true);
-        refreshTokenService.save(token);
+    public void logoutDevice(String username, String deviceId) {
+        refreshTokenService.revokeDevice(username, deviceId);
     }
 
+    @Transactional
     public AuthResponse signup(SignupRequest request) {
 
         if (userService.existsByUsername(request.username())) {
@@ -169,52 +89,15 @@ public class AuthenticationService {
 
         userService.save(user);
 
-        UserDetails userDetails = org.springframework.security.core.userdetails.User
-                .withUsername(user.getUsername())
-                .password(user.getPassword())
-                .authorities(user.getRole().name())
-                .build();
-
-        String accessToken = jwtService.generateAccessToken(userDetails);
-        String refreshToken = jwtService.generateRefreshToken(userDetails);
-        String deviceId = UUID.randomUUID().toString();
-
-        refreshTokenService.createRefreshToken(user,refreshToken,deviceId,request.userAgent());
-        return new AuthResponse(accessToken, refreshToken, toAuthUserResponse(user));
+        return startSession(user, null, request.userAgent());
     }
 
     public AuthResponse storeLogin(StoreLoginRequest request) {
-        Authentication authentication = authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(
-                        normalizeIdentifier(request.identifier()),
-                        request.password()
-                )
-        );
-
-        SecurityContextHolder.getContext().setAuthentication(authentication);
-
-        UserDetails userDetails = (UserDetails) authentication.getPrincipal();
-        User user = userService.findByUsername(userDetails.getUsername())
-                .orElseThrow(() -> new IllegalArgumentException("User not found"));
-
-        String role = authentication.getAuthorities()
-                .iterator()
-                .next()
-                .getAuthority();
-
-        Map<String, Object> claims = Map.of("role", role);
-        String accessToken = jwtService.generateAccessToken(user.getUsername(), claims);
-        String refreshToken = jwtService.generateRefreshToken(user.getUsername());
-
-        String deviceId = request.deviceId();
-        if (deviceId == null || deviceId.isBlank()) {
-            deviceId = UUID.randomUUID().toString();
-        }
-
-        refreshTokenService.createRefreshToken(user, refreshToken, deviceId, request.userAgent());
-        return new AuthResponse(accessToken, refreshToken, toAuthUserResponse(user));
+        User user = authenticate(normalizeIdentifier(request.identifier()), request.password(), Role.USER);
+        return startSession(user, request.deviceId(), request.userAgent());
     }
 
+    @Transactional
     public AuthResponse storeSignup(StoreSignupRequest request) {
         String normalizedPhoneNumber = normalizePhoneNumber(request.phoneNumber());
         String normalizedEmail = normalizeOptional(request.email());
@@ -238,32 +121,21 @@ public class AuthenticationService {
 
         userService.save(user);
 
-        UserDetails userDetails = org.springframework.security.core.userdetails.User
-                .withUsername(user.getUsername())
-                .password(user.getPassword())
-                .authorities(user.getRole().name())
-                .build();
-
-        String accessToken = jwtService.generateAccessToken(userDetails);
-        String refreshToken = jwtService.generateRefreshToken(userDetails);
-        String deviceId = UUID.randomUUID().toString();
-
-        refreshTokenService.createRefreshToken(user, refreshToken, deviceId, request.userAgent());
-        return new AuthResponse(accessToken, refreshToken, toAuthUserResponse(user));
+        return startSession(user, null, request.userAgent());
     }
 
-    public void validateToken(String header) {
-        if (header == null || !header.startsWith("Bearer ")) {
-            throw new RuntimeException("Invalid Authorization header");
-        }
+    private User authenticate(String identifier, String password, Role role) {
+        Authentication authentication = authenticationManager.authenticate(
+                new UsernamePasswordAuthenticationToken(identifier, password));
+        UserDetails principal = (UserDetails) authentication.getPrincipal();
+        return userService.findByUsername(principal.getUsername())
+                .filter(user -> user.getRole() == role)
+                .orElseThrow(() -> new BadCredentialsException("Invalid credentials"));
+    }
 
-        String accessToken = header.substring(7);
-
-        // This will throw an exception if token is invalid or expired
-        String username = jwtService.extractUsername(accessToken);
-
-        User user = userService.findByUsername(username)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+    private AuthResponse startSession(User user, String deviceId, String userAgent) {
+        var issued = refreshTokenService.createSession(user, deviceId, userAgent);
+        return new AuthResponse(jwtService.generateAccessToken(issued.session()), issued.credential(), toAuthUserResponse(user));
     }
 
     private AuthUserResponse toAuthUserResponse(User user) {

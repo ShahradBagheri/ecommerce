@@ -1,95 +1,93 @@
 package com.notshahrad.ecommerce.service.impl;
 
-import com.notshahrad.ecommerce.base.BaseServiceImpl;
 import com.notshahrad.ecommerce.entity.RefreshToken;
 import com.notshahrad.ecommerce.entity.User;
+import com.notshahrad.ecommerce.enums.Role;
 import com.notshahrad.ecommerce.repository.RefreshTokenRepository;
-import com.notshahrad.ecommerce.repository.UserRepository;
 import com.notshahrad.ecommerce.service.RefreshTokenService;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.security.SecureRandom;
 import java.time.Instant;
-import java.util.List;
-import java.util.Optional;
+import java.util.Base64;
+import java.util.UUID;
 
 @Service
-public class RefreshTokenServiceImpl extends BaseServiceImpl<RefreshToken,Long>  implements RefreshTokenService {
+public class RefreshTokenServiceImpl implements RefreshTokenService {
 
-    private final RefreshTokenRepository refreshTokenRepository;
-    private final UserRepository userRepository;
+    private final RefreshTokenRepository repository;
+    private final SecureRandom secureRandom = new SecureRandom();
+    private final long refreshTokenDuration;
 
-    @Value("${jwt.refresh.expiration}")
-    private Long refreshTokenDuration;
-
-    protected RefreshTokenServiceImpl(RefreshTokenRepository repository,
-                                      UserRepository userRepository) {
-        super(repository);
-        this.refreshTokenRepository = repository;
-        this.userRepository = userRepository;
+    public RefreshTokenServiceImpl(RefreshTokenRepository repository,
+                                   @Value("${jwt.refresh.expiration}") long refreshTokenDuration) {
+        this.repository = repository;
+        this.refreshTokenDuration = refreshTokenDuration;
     }
 
     @Override
-    public RefreshToken createRefreshToken(User user, String token, String deviceId, String userAgent) {
-        RefreshToken refreshToken = new RefreshToken();
-        refreshToken.setUser(user);
-        refreshToken.setToken(token);
-        refreshToken.setExpiryDate(
-                Instant.now().plusMillis(refreshTokenDuration)
-        );
-        refreshToken.setRevoked(false);
-        refreshToken.setDeviceId(deviceId);
-        refreshToken.setUserAgent(userAgent);
+    public IssuedSession createSession(User user, String deviceId, String userAgent) {
+        byte[] secret = new byte[32];
+        secureRandom.nextBytes(secret);
+        String credential = Base64.getUrlEncoder().withoutPadding().encodeToString(secret);
 
-        return refreshTokenRepository.save(refreshToken);
+        RefreshToken session = new RefreshToken();
+        session.setUser(user);
+        session.setSessionRole(user.getRole());
+        session.setToken(digest(credential));
+        session.setExpiryDate(Instant.now().plusMillis(refreshTokenDuration));
+        session.setDeviceId(deviceId == null || deviceId.isBlank() ? UUID.randomUUID().toString() : deviceId);
+        session.setUserAgent(userAgent);
+        return new IssuedSession(repository.save(session), credential);
     }
 
     @Override
-    public RefreshToken verifyExpiration(RefreshToken token) {
-        if (token.getExpiryDate().isBefore(Instant.now())) {
-            refreshTokenRepository.delete(token);
-            throw new RuntimeException("Refresh token expired");
+    public RefreshToken requireActiveSession(String credential, Role role) {
+        if (credential == null || credential.isBlank()) {
+            throw new BadCredentialsException("Missing session cookie");
         }
+        return repository.findByTokenAndSessionRoleAndRevokedFalseAndExpiryDateAfter(digest(credential), role, Instant.now())
+                .filter(session -> session.getUser().getRole() == role)
+                .orElseThrow(() -> new BadCredentialsException("Session expired or invalid"));
+    }
 
-        if (token.isRevoked()) {
-            throw new RuntimeException("Refresh token revoked");
+    @Override
+    public boolean isActive(long id, String username) {
+        return repository.isActive(id, username, Instant.now());
+    }
+
+    @Override
+    @Transactional
+    public void revokeSession(String credential, Role role) {
+        if (credential != null && !credential.isBlank()) {
+            repository.revokeSession(digest(credential), role);
         }
-
-        return token;
     }
 
     @Override
-    public Optional<RefreshToken> findByRefreshToken(String refreshToken) {
-        return refreshTokenRepository.findByToken(refreshToken);
+    @Transactional
+    public void revokeAccessSession(long id, String username, Role role) {
+        repository.revokeAccessSession(id, username, role);
     }
 
     @Override
-    public RefreshToken verifyToken(String token) {
-        RefreshToken refreshToken = refreshTokenRepository
-                .findByToken(token)
-                .orElseThrow(() -> new RuntimeException("Token not found"));
+    @Transactional
+    public void revokeDevice(String username, String deviceId) {
+        repository.revokeDevice(username, deviceId);
+    }
 
-        if (refreshToken.isRevoked()) {
-            throw new RuntimeException("Token revoked");
+    private static String digest(String credential) {
+        try {
+            byte[] hash = MessageDigest.getInstance("SHA-256").digest(credential.getBytes(StandardCharsets.UTF_8));
+            return Base64.getUrlEncoder().withoutPadding().encodeToString(hash);
+        } catch (NoSuchAlgorithmException ex) {
+            throw new IllegalStateException("SHA-256 unavailable", ex);
         }
-        verifyExpiration(refreshToken);
-
-        return refreshToken;
     }
-
-    @Override
-    public List<RefreshToken> findAllByUser(User user) {
-        return refreshTokenRepository.findAllByUser(user).orElseThrow(() -> new RuntimeException("User not found"));
-    }
-
-    @Override
-    public void saveAll(List<RefreshToken> tokens) {
-        refreshTokenRepository.saveAll(tokens);
-    }
-
-    @Override
-    public Optional<RefreshToken> findByUserAndDeviceId(User user, String deviceId) {
-        return refreshTokenRepository.findByUserAndDeviceId(user, deviceId);
-    }
-
 }

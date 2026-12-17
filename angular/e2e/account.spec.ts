@@ -61,19 +61,31 @@ test('storefront signup uses Persian RTL and shows validation in the selected la
   const form = page.locator('form');
   await form.locator('button[type=submit]').click();
   await expect(form.getByRole('alert')).toBeVisible();
-  await page.getByRole('button', { name: 'Switch to dark mode' }).click();
-  await expect(page.locator('html')).toHaveClass(/dark/);
-  await page.locator('a[href="/login"]').click();
+  await page.getByRole('link', { name: 'اینجا وارد شوید' }).click();
   await expect(page.locator('input[formControlName=identifier]')).toBeVisible();
 });
 
-test('a customer signs in, sees order history and saves contact details', async ({ page }) => {
+test('a customer signs in, refreshes the session, saves contact details and signs out', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('language', 'en'));
   await page.route('**/auth/store/login', route => route.fulfill({ json: { accessToken: 'test-customer-token', user: { id: 21, username: 'customer' } } }));
-  await page.route('**/profile/me', route => route.fulfill({ json: {
-    username: 'customer', phoneNumber: '01234', email: null,
-    address: route.request().method() === 'PUT' ? route.request().postDataJSON().address : '',
-  } }));
+  let refreshes = 0;
+  let signedOut = false;
+  await page.route('**/auth/store/refresh', route => {
+    refreshes++;
+    return route.fulfill({ json: { accessToken: 'refreshed-customer' } });
+  });
+  await page.route('**/auth/store/logout', route => {
+    expect(route.request().headers().authorization).toBe('Bearer refreshed-customer');
+    signedOut = true;
+    return route.fulfill({ status: 204 });
+  });
+  await page.route('**/profile/me', route => {
+    if (route.request().headers().authorization === 'Bearer test-customer-token') return route.fulfill({ status: 401 });
+    return route.fulfill({ json: {
+      username: 'customer', phoneNumber: '01234', email: null,
+      address: route.request().method() === 'PUT' ? route.request().postDataJSON().address : '',
+    } });
+  });
   await page.route('**/order/me', route => route.fulfill({ json: [
     { id: 1, orderNumber: 'ORDER-1', orderDate: '2026-01-15', totalPrice: '19.90', status: 'DELIVERED' },
   ] }));
@@ -82,17 +94,36 @@ test('a customer signs in, sees order history and saves contact details', async 
   await page.getByLabel('Password', { exact: true }).fill('sample');
   await page.locator('button[type=submit]').click();
   await expect(page.getByText('ORDER-1')).toBeVisible();
-  await expect(page.getByText('$19.90')).toBeVisible();
+  await expect(page.getByText('19.9 $', { exact: true })).toBeVisible();
   await page.getByLabel('Address').fill('Updated address');
-  await page.getByRole('button', { name: 'Save Changes' }).click();
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click();
   await expect(page.getByRole('status')).toContainText('updated successfully');
+  expect(refreshes).toBe(1);
+  await page.getByRole('button', { name: 'Logout', exact: true }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  expect(signedOut).toBe(true);
+  await page.goto('http://127.0.0.1:4300/profile');
+  await expect(page).toHaveURL(/\/login$/);
 });
 
-test('an admin signs in and creates, edits and deletes a unit', async ({ page }) => {
+test('an admin signs in and refreshes the session, manages a unit and signs out', async ({ page }) => {
   const rows: { id: number; name: string; shortName: string }[] = [];
   await page.route('**/store-settings/load', route => route.fulfill({ json: {} }));
   await page.route('**/auth/login', route => route.fulfill({ json: { accessToken: 'test-admin-token' } }));
-  await page.route('**/auth/validate', route => route.fulfill({ body: 'Token is valid' }));
+  let refreshes = 0;
+  let signedOut = false;
+  await page.route('**/auth/validate', route => route.fulfill({
+    status: route.request().headers().authorization === 'Bearer refreshed-admin' ? 204 : 401,
+  }));
+  await page.route('**/auth/refresh', route => {
+    refreshes++;
+    return route.fulfill({ json: { accessToken: 'refreshed-admin' } });
+  });
+  await page.route('**/auth/logout', route => {
+    expect(route.request().headers().authorization).toBe('Bearer refreshed-admin');
+    signedOut = true;
+    return route.fulfill({ status: 204 });
+  });
   await page.route('**/unit/all', route => route.fulfill({ json: rows }));
   await page.route('**/admin/unit/save', route => {
     rows.push({ id: 1, ...route.request().postDataJSON() });
@@ -106,9 +137,9 @@ test('an admin signs in and creates, edits and deletes a unit', async ({ page })
   await page.goto('http://127.0.0.1:4301/signin');
   await page.getByLabel('Username').fill('operator');
   await page.getByLabel('Password', { exact: false }).first().fill('sample');
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await page.getByRole('button', { name: /^Sign in/ }).click();
   await expect(page.getByRole('heading', { name: 'Welcome back.' })).toBeVisible();
-  await page.getByRole('link', { name: 'Units Manage measurement units' }).click();
+  await page.goto('http://127.0.0.1:4301/unit');
   await page.getByRole('button', { name: 'Add new' }).click();
   await page.getByLabel('Unit Name').fill('Meter');
   await page.getByLabel('Short Name').fill('m');
@@ -121,7 +152,12 @@ test('an admin signs in and creates, edits and deletes a unit', async ({ page })
   page.once('dialog', dialog => dialog.accept());
   await page.getByRole('button', { name: 'Delete' }).click();
   await expect(page.getByText('No units available. Add one.')).toBeVisible();
+  expect(refreshes).toBe(1);
+  const mobileMenu = page.getByRole('button', { name: 'Open navigation' });
+  if (await mobileMenu.isVisible()) await mobileMenu.click();
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await expect(page).toHaveURL(/\/signin$/);
+  expect(signedOut).toBe(true);
+  await page.goto('http://127.0.0.1:4301/unit');
+  await expect(page).toHaveURL(/\/signin$/);
 });
-
-
-

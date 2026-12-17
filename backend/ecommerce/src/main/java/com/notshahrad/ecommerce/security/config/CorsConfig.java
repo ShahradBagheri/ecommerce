@@ -18,6 +18,9 @@ public class CorsConfig implements WebMvcConfigurer {
     @Value("${file.upload-dir}")
     private String uploadDir;
 
+    @Value("${auth.allowed-origins}")
+    private List<String> authOrigins;
+
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
@@ -29,7 +32,12 @@ public class CorsConfig implements WebMvcConfigurer {
         config.setAllowedHeaders(List.of("*"));
         config.setAllowCredentials(true);
 
+        CorsConfiguration authConfig = new CorsConfiguration(config);
+        authConfig.setAllowedOriginPatterns(List.of());
+        authConfig.setAllowedOrigins(authOrigins);
+
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/auth/**", authConfig);
         source.registerCorsConfiguration("/**", config);
 
         return source;

@@ -14,6 +14,7 @@ import fa from '../locales/fa/translation.json';
 import fr from '../locales/fr/translation.json';
 import { StoreIcon, StoreIconName } from './store-icon';
 import { StoreSelect } from './store-select';
+import { CustomerSession } from '../account/customer-session';
 import { RichDescriptionPipe } from './rich-description-pipe';
 
 const tones = ['lilac', 'peach', 'mint', 'blue'] as const;
@@ -66,8 +67,9 @@ export class Store implements AfterViewInit {
       return previous !== null && /^[0-3]$/.test(previous) ? Number(previous) : this.navIndex;
     } catch { return this.navIndex; }
   }
-  readonly signedIn = Boolean(localStorage.getItem('authToken'));
-  readonly account = this.signedIn ? '/profile' : '/login';
+  private readonly session = inject(CustomerSession);
+  readonly signedIn = computed(() => !!this.session.token());
+  readonly account = computed(() => this.signedIn() ? '/profile' : '/login');
   readonly settings = signal<StoreSettings | null>(null);
   readonly categories = signal<CategoryResponse[]>([]);
   readonly subcategories = signal<SubcategoryResponse[]>([]);
@@ -422,7 +424,7 @@ export class Store implements AfterViewInit {
   }
 
   private loadCart(): void {
-    if (!this.signedIn || this.cartLoading()) return;
+    if (!this.signedIn() || this.cartLoading()) return;
     this.cartLoading.set(true);
     this.cartError.set(false);
     this.http.get<CartResponse>(this.base + '/cart/me').pipe(
@@ -452,7 +454,7 @@ export class Store implements AfterViewInit {
 
   addToCart(): void {
     const variant = this.selectedVariant();
-    if (!this.signedIn || !variant || !this.canBuy(variant) || this.adding() || this.quantity() < 1 || this.quantity() > this.maxQuantity(variant)) return;
+    if (!this.signedIn() || !variant || !this.canBuy(variant) || this.adding() || this.quantity() < 1 || this.quantity() > this.maxQuantity(variant)) return;
     this.adding.set(true);
     this.addMessage.set('');
     this.http.post<CartResponse>(this.base + '/cart/add', { productVariantId: variant.id, quantity: this.quantity() }).pipe(

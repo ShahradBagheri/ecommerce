@@ -1,25 +1,22 @@
 package com.notshahrad.ecommerce.service;
 
-import com.notshahrad.ecommerce.base.BaseService;
 import com.notshahrad.ecommerce.entity.RefreshToken;
 import com.notshahrad.ecommerce.entity.User;
+import com.notshahrad.ecommerce.enums.Role;
 
-import java.util.List;
-import java.util.Optional;
+public interface RefreshTokenService {
 
-public interface RefreshTokenService extends BaseService<RefreshToken,Long> {
+    IssuedSession createSession(User user, String deviceId, String userAgent);
 
-    RefreshToken createRefreshToken(User user, String token, String deviceId, String userAgent);
+    RefreshToken requireActiveSession(String credential, Role role);
 
-    RefreshToken verifyExpiration(RefreshToken token);
+    boolean isActive(long id, String username);
 
-    Optional<RefreshToken> findByRefreshToken(String refreshToken);
+    void revokeSession(String credential, Role role);
 
-    RefreshToken verifyToken(String token);
+    void revokeAccessSession(long id, String username, Role role);
 
-    List<RefreshToken> findAllByUser(User user);
+    void revokeDevice(String username, String deviceId);
 
-    void saveAll(List<RefreshToken> tokens);
-
-    Optional<RefreshToken> findByUserAndDeviceId(User user, String deviceId);
+    record IssuedSession(RefreshToken session, String credential) {}
 }

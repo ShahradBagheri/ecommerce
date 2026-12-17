@@ -2,7 +2,6 @@ package com.notshahrad.ecommerce.security.config;
 
 import com.notshahrad.ecommerce.dto.auth.AuthResponse;
 import com.notshahrad.ecommerce.dto.auth.LoginRequest;
-import com.notshahrad.ecommerce.dto.auth.RefreshRequest;
 import com.notshahrad.ecommerce.dto.auth.SignupRequest;
 import com.notshahrad.ecommerce.dto.auth.StoreLoginRequest;
 import com.notshahrad.ecommerce.dto.auth.StoreSignupRequest;
@@ -21,7 +20,6 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.List;
@@ -44,9 +42,6 @@ class AuthenticationServiceTest {
     private JwtService jwtService;
 
     @Mock
-    private CustomUserDetailsService customUserDetailsService;
-
-    @Mock
     private RefreshTokenService refreshTokenService;
 
     @Mock
@@ -65,7 +60,6 @@ class AuthenticationServiceTest {
         authenticationService = new AuthenticationService(
                 authenticationManager,
                 jwtService,
-                customUserDetailsService,
                 userService,
                 refreshTokenService,
                 securityConfig
@@ -78,7 +72,7 @@ class AuthenticationServiceTest {
         user.setUsername("alice");
         user.setEmail("alice@example.com");
         user.setPhoneNumber("123");
-        user.setRole(Role.USER);
+        user.setRole(Role.ADMIN);
 
         Authentication authentication = new UsernamePasswordAuthenticationToken(
                 new org.springframework.security.core.userdetails.User("alice", "pw", List.of(new SimpleGrantedAuthority("ROLE_USER"))),
@@ -88,9 +82,10 @@ class AuthenticationServiceTest {
 
         when(authenticationManager.authenticate(any())).thenReturn(authentication);
         when(userService.findByUsername("alice")).thenReturn(Optional.of(user));
-        when(jwtService.generateAccessToken("alice", java.util.Map.of("role", "ROLE_USER"))).thenReturn("access");
-        when(jwtService.generateRefreshToken("alice")).thenReturn("refresh");
-        when(refreshTokenService.createRefreshToken(user, "refresh", "device", "agent")).thenReturn(new RefreshToken());
+        RefreshToken session = new RefreshToken();
+        when(refreshTokenService.createSession(user, "device", "agent"))
+                .thenReturn(new RefreshTokenService.IssuedSession(session, "refresh"));
+        when(jwtService.generateAccessToken(session)).thenReturn("access");
 
         AuthResponse response = authenticationService.login(new LoginRequest("alice", "pw", "device", "agent"));
 
@@ -121,8 +116,10 @@ class AuthenticationServiceTest {
 
         when(authenticationManager.authenticate(any())).thenReturn(authentication);
         when(userService.findByUsername("123456789")).thenReturn(Optional.of(user));
-        when(jwtService.generateAccessToken("123456789", java.util.Map.of("role", "ROLE_USER"))).thenReturn("store-access");
-        when(jwtService.generateRefreshToken("123456789")).thenReturn("store-refresh");
+        RefreshToken session = new RefreshToken();
+        when(refreshTokenService.createSession(user, null, "agent"))
+                .thenReturn(new RefreshTokenService.IssuedSession(session, "store-refresh"));
+        when(jwtService.generateAccessToken(session)).thenReturn("store-access");
 
         AuthResponse response = authenticationService.storeLogin(new StoreLoginRequest("123456789", "pw", null, "agent"));
 
@@ -137,8 +134,10 @@ class AuthenticationServiceTest {
         when(userService.existsByEmail("a@b.com")).thenReturn(false);
         when(passwordEncoder.encode("pw")).thenReturn("encoded");
         when(userService.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(jwtService.generateAccessToken(any(UserDetails.class))).thenReturn("access");
-        when(jwtService.generateRefreshToken(any(UserDetails.class))).thenReturn("refresh");
+        RefreshToken session = new RefreshToken();
+        when(refreshTokenService.createSession(any(User.class), org.mockito.ArgumentMatchers.isNull(), org.mockito.ArgumentMatchers.eq("agent")))
+                .thenReturn(new RefreshTokenService.IssuedSession(session, "refresh"));
+        when(jwtService.generateAccessToken(session)).thenReturn("access");
 
         AuthResponse response = authenticationService.storeSignup(new StoreSignupRequest("123456789", "pw", "a@b.com", "addr", "agent"));
 

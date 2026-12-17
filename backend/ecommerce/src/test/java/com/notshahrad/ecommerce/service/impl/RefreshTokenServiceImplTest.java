@@ -2,81 +2,51 @@ package com.notshahrad.ecommerce.service.impl;
 
 import com.notshahrad.ecommerce.entity.RefreshToken;
 import com.notshahrad.ecommerce.entity.User;
+import com.notshahrad.ecommerce.enums.Role;
 import com.notshahrad.ecommerce.repository.RefreshTokenRepository;
-import com.notshahrad.ecommerce.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.security.authentication.BadCredentialsException;
 
 import java.time.Instant;
-import java.util.List;
-import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class RefreshTokenServiceImplTest {
 
     @Mock
-    private RefreshTokenRepository refreshTokenRepository;
-
-    @Mock
-    private UserRepository userRepository;
-
-    private RefreshTokenServiceImpl refreshTokenService;
+    private RefreshTokenRepository repository;
+    private RefreshTokenServiceImpl sessions;
 
     @BeforeEach
     void setUp() {
-        refreshTokenService = new RefreshTokenServiceImpl(refreshTokenRepository, userRepository);
-        ReflectionTestUtils.setField(refreshTokenService, "refreshTokenDuration", 3_600_000L);
+        sessions = new RefreshTokenServiceImpl(repository, 5000);
     }
 
     @Test
-    void createRefreshTokenPersistsTokenWithExpiry() {
+    void issuesUniqueCredentialsAndStoresOnlyDigests() {
+        when(repository.save(any(RefreshToken.class))).thenAnswer(invocation -> invocation.getArgument(0));
         User user = new User();
-        RefreshToken created = new RefreshToken();
-        when(refreshTokenRepository.save(any(RefreshToken.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        user.setRole(Role.ADMIN);
+        var first = sessions.createSession(user, "device", "agent");
+        var second = sessions.createSession(user, "device", "agent");
 
-        RefreshToken saved = refreshTokenService.createRefreshToken(user, "token", "device-1", "agent");
-
-        assertFalse(saved.isRevoked());
-        assertTrue(saved.getExpiryDate().isAfter(Instant.now()));
-        verify(refreshTokenRepository).save(saved);
+        assertNotEquals(first.credential(), second.credential());
+        assertNotEquals(first.credential(), first.session().getToken());
+        assertEquals("device", first.session().getDeviceId());
+        assertEquals(Role.ADMIN, first.session().getSessionRole());
+        assertTrue(first.session().getExpiryDate().isAfter(Instant.now()));
     }
 
     @Test
-    void verifyExpirationThrowsForExpiredToken() {
-        RefreshToken token = new RefreshToken();
-        token.setExpiryDate(Instant.now().minusSeconds(60));
-
-        assertThrows(RuntimeException.class, () -> refreshTokenService.verifyExpiration(token));
-    }
-
-    @Test
-    void verifyExpirationThrowsForRevokedToken() {
-        RefreshToken token = new RefreshToken();
-        token.setExpiryDate(Instant.now().plusSeconds(60));
-        token.setRevoked(true);
-
-        assertThrows(RuntimeException.class, () -> refreshTokenService.verifyExpiration(token));
-    }
-
-    @Test
-    void findAllByUserDelegatesToRepository() {
-        User user = new User();
-        List<RefreshToken> tokens = List.of(new RefreshToken());
-        when(refreshTokenRepository.findAllByUser(user)).thenReturn(Optional.of(tokens));
-
-        List<RefreshToken> result = refreshTokenService.findAllByUser(user);
-
-        assertTrue(result.containsAll(tokens));
+    void rejectsMissingCredentialsWithoutQueryingDatabase() {
+        assertThrows(BadCredentialsException.class, () -> sessions.requireActiveSession(null, Role.ADMIN));
+        verifyNoInteractions(repository);
     }
 }

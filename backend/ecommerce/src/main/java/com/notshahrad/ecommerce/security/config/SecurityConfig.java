@@ -41,7 +41,11 @@ public class SecurityConfig {
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
                 )
+                .exceptionHandling(errors -> errors.authenticationEntryPoint(
+                        (request, response, error) -> response.setStatus(401)))
                 .authorizeHttpRequests(auth -> auth
+                        .requestMatchers("/auth/validate").hasRole("ADMIN")
+                        .requestMatchers("/auth/logout-device").authenticated()
                         .requestMatchers(HttpMethod.GET,
                                 "/brand/all",
                                 "/product/card",

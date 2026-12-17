@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { filter, map, startWith } from 'rxjs';
+import { filter, firstValueFrom, map, startWith } from 'rxjs';
 import { AdminSession } from './auth/session';
 import { LanguageService } from './language';
 interface NavItem { label:string; path:string; icon:string }
@@ -18,11 +18,14 @@ interface NavGroup { key:string; label:string; icon:string; items:NavItem[] }
    @if(!collapsed() && openGroup()===group.key){<div class="sidebar-children">@for(item of group.items;track item.path){<a class="sidebar-child" [routerLink]="item.path" routerLinkActive="active" [attr.aria-label]="i18n.t(item.label)" (click)="closeMobile()"><span class="child-indicator" aria-hidden="true"></span>{{i18n.t(item.label)}}</a>}</div>}
   </div>}
   <a class="sidebar-link" routerLink="/store-management" routerLinkActive="active" [attr.title]="i18n.t('Store settings')" [attr.aria-label]="i18n.t('Store settings')" (click)="closeMobile()"><span class="nav-icon" aria-hidden="true">⚙</span>@if(!collapsed()){<span>{{i18n.t('Store settings')}}</span>}</a></nav>
-  <button class="sidebar-signout" type="button" (click)="logout()" [attr.aria-label]="i18n.t('Sign out')" [attr.title]="i18n.t('Sign out')"><span class="nav-icon" aria-hidden="true">↪</span>@if(!collapsed()){<span>{{i18n.t('Sign out')}}</span>}</button>
+  <button class="sidebar-signout" type="button" (click)="logout()" [disabled]="signingOut()" [attr.aria-label]="i18n.t('Sign out')" [attr.title]="i18n.t('Sign out')"><span class="nav-icon" aria-hidden="true">↪</span>@if(!collapsed()){<span>{{i18n.t('Sign out')}}</span>}</button>
+  @if(logoutFailed()){<p role="alert">{{i18n.t('Could not sign out. Try again.')}}</p>}
  </aside>`
 })
 export class AdminRail {
  readonly i18n=inject(LanguageService); private readonly session=inject(AdminSession); private readonly router=inject(Router);
+ readonly signingOut=this.session.signingOut;
+ readonly logoutFailed=signal(false);
  readonly collapsed=signal(false); readonly mobileOpen=signal(false); readonly openGroup=signal('');
  readonly groups:NavGroup[]=[
   {key:'catalog',label:'Catalog',icon:'◇',items:[{label:'Products',path:'/product',icon:''},{label:'Brands',path:'/brand',icon:''},{label:'Product variants',path:'/product-variant',icon:''},{label:'Product prices',path:'/product-price',icon:''},{label:'Categories',path:'/category',icon:''},{label:'Subcategories',path:'/subcategory',icon:''},{label:'Units',path:'/unit',icon:''},{label:'Showcase items',path:'/showcase-item',icon:''}]},
@@ -36,7 +39,15 @@ export class AdminRail {
  toggleGroup(key:string):void {if(this.collapsed()){this.collapsed.set(false);this.openGroup.set(key);return;}this.openGroup.update(current=>current===key?'':key);}
  toggleSidebar():void {this.collapsed.update(value=>!value);}
  closeMobile():void {this.mobileOpen.set(false);}
- logout():void {this.session.clear();this.closeMobile();void this.router.navigateByUrl('/signin');}
+ async logout(): Promise<void> {
+  if (this.signingOut()) return;
+  this.logoutFailed.set(false);
+  try {
+   await firstValueFrom(this.session.signOut());
+   this.closeMobile();
+   await this.router.navigateByUrl('/signin', { replaceUrl: true });
+  } catch {
+   this.logoutFailed.set(true);
+  }
+ }
 }
-
-

@@ -2,8 +2,9 @@ import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/cor
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
 import { ProfileService } from './profile-service';
+import { CustomerSession } from './customer-session';
 import { OrderResponse, UserProfileResponse } from '../api-models';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { StoreIcon } from '../store/store-icon';
 import { deliveryDateLabel } from '@shared/delivery';
 import en from '../locales/en/translation.json';
@@ -14,6 +15,9 @@ import es from '../locales/es/translation.json';
 @Component({ selector: 'app-profile', imports: [ReactiveFormsModule, RouterLink, StoreIcon], changeDetection: ChangeDetectionStrategy.OnPush, templateUrl: './profile.html', styleUrl: './profile.css' })
 export class Profile {
   private readonly api = inject(ProfileService);
+  private readonly session = inject(CustomerSession);
+  private readonly router = inject(Router);
+  readonly signingOut = this.session.signingOut;
   readonly previousNavIndex = this.rememberProfile();
   private rememberProfile(): number {
     try { const previous = sessionStorage.getItem('storefrontNavIndex'); sessionStorage.setItem('storefrontNavIndex', '3'); return previous !== null && /^[0-3]$/.test(previous) ? Number(previous) : 3; }
@@ -29,6 +33,17 @@ export class Profile {
   readonly form = inject(FormBuilder).nonNullable.group({ username: '', email: '', phoneNumber: '', address: '' });
 
   constructor() { void this.load(); }
+
+  async signOut(): Promise<void> {
+    if (this.signingOut()) return;
+    this.message.set('');
+    try {
+      await firstValueFrom(this.session.signOut());
+      await this.router.navigateByUrl('/login', { replaceUrl: true });
+    } catch {
+      this.message.set(this.copy.logoutError);
+    }
+  }
 
   private async load(): Promise<void> {
     this.form.disable();

@@ -16,7 +16,7 @@
       <a routerLink="/" fragment="pet-categories">{{ copy.categories }}</a>
     </nav>
     <div class="pet-header-actions">
-      <a class="pet-icon-button pet-desktop-account" [routerLink]="account" [attr.aria-label]="copy.account">
+      <a class="pet-icon-button pet-desktop-account" [routerLink]="account()" [attr.aria-label]="copy.account">
         <app-store-icon name="account" [size]="21" />
       </a>
       <button type="button" class="pet-icon-button" (click)="openCart(cartDialog)" [attr.aria-label]="words.cart.title">
@@ -179,10 +179,10 @@
               <div class="pet-detail-purchase">
                 @if (variant.price !== null) { <div><span class="pet-detail-price-label">{{ words.product.price }}</span><p class="pet-detail-price">{{ money(variant.salePrice ?? variant.price) }}</p>@if (variant.salePrice !== null && variant.salePrice < variant.price) { <del>{{ money(variant.price) }}</del> }</div> }
                 @if (!canBuy(variant)) { <p class="pet-detail-stock">{{ words.common.outOfStock }}</p> }
-                @else if (signedIn) {
+                @else if (signedIn()) {
                   <div class="pet-quantity"><span>{{ words.cart.quantity }}</span><div class="pet-quantity-control"><button type="button" [attr.aria-label]="words.cart.decreaseQuantity" [disabled]="quantity() <= 1 || adding()" (click)="quantity.set(quantity() - 1)">−</button><output aria-live="polite">{{ number(quantity()) }}</output><button type="button" [attr.aria-label]="words.cart.increaseQuantity" [disabled]="quantity() >= maxQuantity(variant) || adding()" (click)="quantity.set(quantity() + 1)">+</button></div></div>
                   <button class="pet-action pet-detail-action" type="button" [disabled]="adding()" (click)="addToCart()"><app-store-icon name="bag" [size]="19" /> {{ adding() ? words.product.addingToCart : words.product.addToCart }}</button> }
-                @else { <a class="pet-action pet-detail-action" [routerLink]="account"><app-store-icon name="bag" [size]="19" /> {{ copy.signInToAdd }}</a> }
+                @else { <a class="pet-action pet-detail-action" [routerLink]="account()"><app-store-icon name="bag" [size]="19" /> {{ copy.signInToAdd }}</a> }
               </div>
             }
             <p class="pet-feedback" role="status">{{ addMessage() }}</p>
@@ -275,7 +275,7 @@
     <a routerLink="/" [attr.aria-current]="mode === 'home' ? 'page' : null"><app-store-icon name="house" /><span>{{ words.navbar.home }}</span></a>
     <a routerLink="/products" [attr.aria-current]="mode === 'catalog' ? 'page' : null"><app-store-icon name="grid" /><span>{{ words.navbar.products }}</span></a>
     <button type="button" (click)="openCart(cartDialog)"><app-store-icon name="bag" /><span>{{ words.cart.title }}</span>@if (cartCount() > 0) { <span class="pet-cart-count">{{ number(cartCount()) }}</span> }</button>
-    <a [routerLink]="account"><app-store-icon name="account" /><span>{{ copy.account }}</span></a>
+    <a [routerLink]="account()"><app-store-icon name="account" /><span>{{ copy.account }}</span></a>
   </nav>
 
   <dialog #cartDialog class="pet-cart" aria-labelledby="pet-cart-title" (cancel)="$event.preventDefault(); closeCart(cartDialog)">
@@ -301,7 +301,7 @@
       </footer>
     } @else {
       <div class="pet-cart-empty"><span><app-store-icon name="bag" [size]="32" /></span><p>{{ words.cart.empty }}</p>
-        @if (!signedIn) { <a class="pet-action" routerLink="/login" (click)="cartDialog.close()">{{ words.navbar.login }}</a> }
+        @if (!signedIn()) { <a class="pet-action" routerLink="/login" (click)="cartDialog.close()">{{ words.navbar.login }}</a> }
         @else { <a class="pet-action" routerLink="/products" (click)="cartDialog.close()">{{ words.navbar.products }} <app-store-icon [name]="arrow" [size]="17" /></a> }
       </div>
     }
@@ -310,7 +310,7 @@
       <a routerLink="/" (click)="cartDialog.close()"><app-store-icon name="house" /><span>{{ words.navbar.home }}</span></a>
       <a routerLink="/products" (click)="cartDialog.close()"><app-store-icon name="grid" /><span>{{ words.navbar.products }}</span></a>
       <button type="button" aria-current="page" (click)="closeCart(cartDialog)"><app-store-icon name="bag" /><span>{{ words.cart.title }}</span>@if (cartCount() > 0) { <span class="pet-cart-count">{{ number(cartCount()) }}</span> }</button>
-      <a [routerLink]="account" (click)="cartDialog.close()"><app-store-icon name="account" /><span>{{ copy.account }}</span></a>
+      <a [routerLink]="account()" (click)="cartDialog.close()"><app-store-icon name="account" /><span>{{ copy.account }}</span></a>
     </nav>
   </dialog>
 </div>

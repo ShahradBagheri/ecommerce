@@ -1,6 +1,7 @@
 package com.notshahrad.ecommerce.entity;
 
 import jakarta.persistence.*;
+import com.notshahrad.ecommerce.enums.Role;
 import lombok.Data;
 
 import java.time.Instant;
@@ -24,6 +25,9 @@ public class RefreshToken {
     private Instant expiryDate;
 
     private boolean revoked;
+
+    @Enumerated(EnumType.STRING)
+    private Role sessionRole;
 
     @Column(nullable = false)
     private String deviceId;

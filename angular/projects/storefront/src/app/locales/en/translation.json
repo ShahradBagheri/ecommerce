@@ -84,6 +84,7 @@
     "clear": "Clear"
   },
   "accountPage": {
+    "logoutError": "Could not sign out. Try again.",
     "title": "Your account",
     "subtitle": "Your details and orders, all in one place.",
     "details": "Personal details",

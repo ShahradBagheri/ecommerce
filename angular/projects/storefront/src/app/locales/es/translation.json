@@ -84,6 +84,7 @@
     "clear": "Limpiar"
   },
   "accountPage": {
+    "logoutError": "No se pudo cerrar sesión. Inténtalo de nuevo.",
     "title": "Tu cuenta",
     "subtitle": "Tus datos y pedidos en un solo lugar.",
     "details": "Datos personales",

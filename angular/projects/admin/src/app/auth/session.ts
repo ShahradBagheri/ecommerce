@@ -1,16 +1,13 @@
-import { HttpClient, HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
+import { HttpInterceptorFn } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
-import { Observable, catchError, finalize, map, of, shareReplay, switchMap, tap, throwError } from 'rxjs';
+import { Observable, catchError, map, of } from 'rxjs';
 import { API_BASE } from '@shared/api-base';
-
-interface TokenResponse { accessToken: string }
+import { AccessResponse, BrowserSession } from '@shared/browser-session';
 
 @Injectable({ providedIn: 'root' })
-export class AdminSession {
-  private readonly http = inject(HttpClient);
-  private readonly base = inject(API_BASE);
-  private refreshing?: Observable<string>;
+export class AdminSession extends BrowserSession<AccessResponse> {
+  constructor() { super('/auth', 'adminAuthToken'); }
 
   login(username: string, password: string): Observable<void> {
     let deviceId = localStorage.getItem('deviceId');
@@ -22,34 +19,13 @@ export class AdminSession {
       deviceId = [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
       localStorage.setItem('deviceId', deviceId);
     }
-    return this.http.post<TokenResponse>(this.base + '/auth/login',
-      { username, password, deviceId, userAgent: navigator.userAgent }, { withCredentials: true })
-      .pipe(map(response => { this.store(response); }));
+    return this.signIn('/login', { username, password, deviceId, userAgent: navigator.userAgent }).pipe(map(() => undefined));
   }
 
   validate(): Observable<boolean> {
-    if (!localStorage.getItem('authToken')) return of(false);
+    if (!this.token() || this.signingOut()) return of(false);
     return this.http.get(this.base + '/auth/validate', { responseType: 'text' })
       .pipe(map(() => true), catchError(() => of(false)));
-  }
-
-  refresh(): Observable<string> {
-    return this.refreshing ??= this.http.post<TokenResponse>(this.base + '/auth/refresh', {}, { withCredentials: true }).pipe(
-      map(response => this.store(response)),
-      finalize(() => { this.refreshing = undefined; }),
-      shareReplay({ bufferSize: 1, refCount: false }),
-    );
-  }
-
-  clear(): void {
-    localStorage.removeItem('authToken');
-    localStorage.removeItem('deviceId');
-  }
-
-  private store(response: TokenResponse): string {
-    if (!response?.accessToken) throw new Error('Missing access token');
-    localStorage.setItem('authToken', response.accessToken);
-    return response.accessToken;
   }
 }
 
@@ -60,18 +36,11 @@ export const adminGuard: CanActivateFn = () => {
 
 export const adminInterceptor: HttpInterceptorFn = (req, next) => {
   const base = inject(API_BASE);
-  if (!req.url.startsWith(base + '/') || [base + '/auth/login', base + '/auth/refresh'].includes(req.url)) return next(req);
-  const session = inject(AdminSession);
+  const validation = req.url === base + '/auth/validate';
+  if (!req.url.startsWith(base + '/') || (req.url.startsWith(base + '/auth/') && !validation)) return next(req);
+
   const router = inject(Router);
-  const token = localStorage.getItem('authToken');
-  const authorized = (value: string) => req.clone({ withCredentials: true, setHeaders: { Authorization: 'Bearer ' + value } });
-  return next(token ? authorized(token) : req.clone({ withCredentials: true })).pipe(
-    catchError((error: unknown) => {
-      if (!(error instanceof HttpErrorResponse) || ![401, 403].includes(error.status) || !token) return throwError(() => error);
-      return session.refresh().pipe(
-        tap({ error: () => { session.clear(); void router.navigateByUrl('/signin'); } }),
-        switchMap(value => next(authorized(value))),
-      );
-    }),
-  );
+  return inject(AdminSession).send(req, next, () => {
+    if (!validation) void router.navigateByUrl('/signin', { replaceUrl: true });
+  });
 };

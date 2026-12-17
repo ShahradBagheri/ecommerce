@@ -1,110 +1,61 @@
 package com.notshahrad.ecommerce.security.jwt;
 
+import com.notshahrad.ecommerce.entity.RefreshToken;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.SignatureAlgorithm;
 import io.jsonwebtoken.security.Keys;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 
+import java.nio.charset.StandardCharsets;
 import java.security.Key;
+import java.time.Instant;
 import java.util.Date;
-import java.util.HashMap;
-import java.util.Map;
 
 @Service
 public class JwtService {
 
-    @Value("${jwt.secret}")
-    private String secretKey;
+    private static final String TOKEN_TYPE = "token_use";
+    private static final String SESSION_ID = "sid";
+    private final Key signingKey;
+    private final long accessTokenExpiration;
 
-    @Value("${jwt.access.expiration}")
-    private long accessTokenExpiration;
-
-    @Value("${jwt.refresh.expiration}")
-    private long refreshTokenExpiration;
-
-    private Key getSigningKey() {
-        return Keys.hmacShaKeyFor(secretKey.getBytes());
+    public JwtService(@Value("${jwt.secret}") String secret,
+                      @Value("${jwt.access.expiration}") long accessTokenExpiration) {
+        this.signingKey = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
+        this.accessTokenExpiration = accessTokenExpiration;
     }
 
-    public String generateAccessToken(String username, Map<String, Object> claims) {
+    public String generateAccessToken(RefreshToken session) {
+        Instant now = Instant.now();
+        Instant expires = now.plusMillis(accessTokenExpiration);
+        if (session.getExpiryDate().isBefore(expires)) {
+            expires = session.getExpiryDate();
+        }
         return Jwts.builder()
-                .setClaims(claims)
-                .setSubject(username)
-                .setIssuedAt(new Date())
-                .setExpiration(new Date(System.currentTimeMillis() + accessTokenExpiration))
-                .signWith(getSigningKey(), SignatureAlgorithm.HS256)
+                .setSubject(session.getUser().getUsername())
+                .claim(TOKEN_TYPE, "access")
+                .claim(SESSION_ID, session.getId())
+                .setIssuedAt(Date.from(now))
+                .setExpiration(Date.from(expires))
+                .signWith(signingKey, SignatureAlgorithm.HS256)
                 .compact();
     }
 
-    public String generateAccessToken(UserDetails userDetails) {
-
-        String role = userDetails.getAuthorities()
-                .iterator()
-                .next()
-                .getAuthority();
-
-        Map<String, Object> claims = new HashMap<>();
-        claims.put("role", role);
-
-        return Jwts.builder()
-                .setClaims(claims)
-                .setSubject(userDetails.getUsername())
-                .setIssuedAt(new Date())
-                .setExpiration(new Date(System.currentTimeMillis() + accessTokenExpiration))
-                .signWith(getSigningKey(), SignatureAlgorithm.HS256)
-                .compact();
-    }
-
-    public String generateRefreshToken(String username) {
-        return Jwts.builder()
-                .setSubject(username)
-                .setIssuedAt(new Date())
-                .setExpiration(new Date(System.currentTimeMillis() + refreshTokenExpiration))
-                .signWith(getSigningKey(), SignatureAlgorithm.HS256)
-                .compact();
-    }
-
-    public String generateRefreshToken(UserDetails userDetails) {
-
-        String role = userDetails.getAuthorities()
-                .iterator()
-                .next()
-                .getAuthority();
-
-        Map<String, Object> claims = new HashMap<>();
-        claims.put("role", role);
-
-        return Jwts.builder()
-                .setClaims(claims)
-                .setSubject(userDetails.getUsername())
-                .setIssuedAt(new Date())
-                .setExpiration(new Date(System.currentTimeMillis() + refreshTokenExpiration))
-                .signWith(getSigningKey(), SignatureAlgorithm.HS256)
-                .compact();
-    }
-
-    public boolean isTokenExpired(String token) {
-        return extractAllClaims(token).getExpiration().before(new Date());
-    }
-
-    public boolean isTokenValid(String token, String username) {
-        final String extractedUsername = extractUsername(token);
-        return (extractedUsername.equals(username)) && !isTokenExpired(token);
-    }
-
-    private Claims extractAllClaims(String token) {
-        return Jwts.parserBuilder()
-                .setSigningKey(getSigningKey())
+    public AccessToken readAccessToken(String token) {
+        Claims claims = Jwts.parserBuilder()
+                .setSigningKey(signingKey)
+                .require(TOKEN_TYPE, "access")
                 .build()
                 .parseClaimsJws(token)
                 .getBody();
+        Long sessionId = claims.get(SESSION_ID, Long.class);
+        if (sessionId == null || claims.getSubject() == null || claims.getExpiration() == null) {
+            throw new IllegalArgumentException("Invalid access token claims");
+        }
+        return new AccessToken(sessionId, claims.getSubject());
     }
 
-    public String extractUsername(String token) {
-        return extractAllClaims(token).getSubject();
-    }
-
+    public record AccessToken(long sessionId, String username) {}
 }

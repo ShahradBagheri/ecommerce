@@ -14,7 +14,7 @@
           <label><span>{{ copy.email }}</span><input name="email" type="email" formControlName="email" autocomplete="email"></label>
           <label><span>{{ copy.phone }}</span><input name="phoneNumber" type="tel" formControlName="phoneNumber" autocomplete="tel"></label>
           <label class="account-address"><span>{{ copy.address }}</span><textarea name="address" formControlName="address" rows="3" autocomplete="street-address"></textarea></label>
-          <div class="account-actions"><button type="submit" [disabled]="loading() || saving()">{{ saving() ? copy.saving : copy.save }}</button></div>
+          <div class="account-actions"><button type="submit" [disabled]="loading() || saving()">{{ saving() ? copy.saving : copy.save }}</button><button type="button" [disabled]="signingOut()" (click)="signOut()">{{ words.navbar.logout }}</button></div>
         </form>
       </section>
       <section class="account-card account-orders" aria-labelledby="account-orders-title">

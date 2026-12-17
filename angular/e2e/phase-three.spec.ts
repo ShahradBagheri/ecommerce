@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
 test('admin configures and disables sales fees independently', async ({ page }) => {
-  await page.addInitScript(() => { localStorage.setItem('authToken', 'admin-test'); localStorage.setItem('adminLanguage', 'en'); });
+  await page.addInitScript(() => { localStorage.setItem('adminAuthToken', 'admin-test'); localStorage.setItem('adminLanguage', 'en'); });
   await page.route('**/auth/validate', route => route.fulfill({ body: 'OK' }));
   await page.route('**/store-settings/load', route => route.fulfill({ json: {} }));
   await page.route('**/admin/sale-settings/load', route => route.fulfill({ json: { shipping: { enabled: false, amount: 0 }, tax: { enabled: false, percentage: 0 } } }));

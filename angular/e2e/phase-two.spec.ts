@@ -7,7 +7,7 @@ const brands = [
 const card = { productId: 5, productName: 'Related food', productImageUrl: '', basePrice: 10, salePrice: null, hasStock: true };
 
 test('brand assignment and formatted product description in admin', async ({ page }) => {
-  await page.addInitScript(() => { localStorage.setItem('authToken', 'admin-test'); localStorage.setItem('adminLanguage', 'en'); });
+  await page.addInitScript(() => { localStorage.setItem('adminAuthToken', 'admin-test'); localStorage.setItem('adminLanguage', 'en'); });
   await page.route('**/auth/validate', route => route.fulfill({ body: 'OK' }));
   await page.route('**/store-settings/load', route => route.fulfill({ json: {} }));
   await page.route('**/brand/all', route => route.fulfill({ json: brands }));
