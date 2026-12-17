@@ -217,6 +217,12 @@
     "checkout": "Checkout"
   },
   "footer": {
+    "features": "Nos services",
+    "safeShipping": "Livraison sécurisée",
+    "support": "Assistance 24 h/24",
+    "authenticity": "Authenticité garantie",
+    "moneyBack": "Remboursement garanti",
+    "backToTop": "Haut de page",
     "brandLabel": "Boutique Officielle",
     "quickLinks": "Liens Rapides",
     "description": "Découvrez des produits sélectionnés, des offres saisonnières et une expérience d'achat conçue pour rester rapide, claire et fiable dans chaque langue.",

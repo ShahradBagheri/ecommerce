@@ -57,3 +57,49 @@ test('cart quantity and showcase sizing on the storefront', async ({ page }) => 
   await page.getByRole('button', { name: 'Remove Toy' }).click();
   await expect(badge).toHaveCount(0);
 });
+
+for (const language of ['en', 'fa']) {
+  test('cart returns through its opening edge in ' + language, async ({ page }) => {
+    await page.addInitScript(lang => localStorage.setItem('language', lang), language);
+    await page.route('**/store-settings/load', route => route.fulfill({ json: {} }));
+    await page.route('**/category/all', route => route.fulfill({ json: [] }));
+    await page.route('**/subcategory/all', route => route.fulfill({ json: [] }));
+    await page.route('**/brand/all', route => route.fulfill({ json: [] }));
+    await page.route('**/product/card?*', route => route.fulfill({ json: { content: [], totalElements: 0 } }));
+    await page.goto('http://127.0.0.1:4300/products');
+    const trigger = page.locator('.pet-header button');
+    const dialog = page.locator('.pet-cart');
+    await trigger.click();
+    await expect(dialog).toBeVisible();
+    const motion = await dialog.evaluate(async el => {
+      const panel = el.querySelector<HTMLElement>('.pet-cart-panel')!;
+      await Promise.all(panel.getAnimations().map(animation => animation.finished));
+      const start = panel.getBoundingClientRect();
+      el.querySelector<HTMLButtonElement>('.pet-cart-header button')!.click();
+      const animations = panel.getAnimations();
+      for (const animation of animations) {
+        animation.pause();
+        animation.currentTime = Number(animation.effect!.getTiming().duration) * .9;
+      }
+      const end = panel.getBoundingClientRect();
+      for (const animation of animations) animation.finish();
+      return { x: (end.x - start.x) / start.width, y: (end.y - start.y) / start.height };
+    });
+    if (page.viewportSize()!.width >= 900) {
+      expect(motion.x * (language === 'fa' ? 1 : -1)).toBeGreaterThan(.7);
+      expect(motion.y).toBe(0);
+    } else {
+      expect(motion.y).toBeLessThan(-.7);
+      expect(motion.x).toBe(0);
+    }
+    await expect(dialog).toBeHidden();
+    await expect(trigger).toBeFocused();
+    await trigger.click();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await trigger.click();
+    await page.locator('.pet-cart-header button').click();
+    await expect(dialog).toBeHidden();
+  });
+}

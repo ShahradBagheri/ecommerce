@@ -56,6 +56,14 @@ export class Store implements AfterViewInit {
   readonly rtl = this.language === 'fa';
   readonly arrow = this.rtl ? 'left' : 'right';
   readonly mode = (this.route.snapshot.data['mode'] ?? 'home') as 'home' | 'catalog' | 'product';
+  readonly footer = this.words.footer;
+  readonly year = new Date().getFullYear();
+  readonly features: { icon: StoreIconName; label: string }[] = [
+    { icon: 'shield', label: this.footer.safeShipping },
+    { icon: 'headset', label: this.footer.support },
+    { icon: 'medal', label: this.footer.authenticity },
+    { icon: 'returns', label: this.footer.moneyBack },
+  ];
   readonly navIndex = this.mode === 'catalog' ? 1 : 0;
   readonly previousNavIndex = this.readPreviousNavIndex();
   readonly cartPreviousIndex = signal(this.navIndex);
@@ -126,24 +134,20 @@ export class Store implements AfterViewInit {
   readonly cartError = signal(false);
   readonly updatingCart = signal(false);
   readonly cartIssue = signal<{ id: number; message: string } | null>(null);
-  readonly productTones = [...productTones].sort(() => Math.random() - 0.5);
-  private readonly shelfToneOffsets = new Map<string, number>();
+  readonly productTones = productTones;
+  private readonly percentage = new Intl.NumberFormat(this.language, { style: 'percent', maximumFractionDigits: 0 });
 
-  productTone(shelf: string, index: number): string {
-    if (!this.shelfToneOffsets.has(shelf)) {
-      const previous = [...this.shelfToneOffsets.values()].at(-1);
-      const offset = previous === undefined
-        ? Math.floor(Math.random() * this.productTones.length)
-        : (previous + 1 + Math.floor(Math.random() * (this.productTones.length - 1))) % this.productTones.length;
-      this.shelfToneOffsets.set(shelf, offset);
-    }
-    return this.productTones[(index + this.shelfToneOffsets.get(shelf)!) % this.productTones.length];
+  discountLabel(base: number, sale: number): string {
+    if (base <= 0 || sale < 0 || sale >= base) return '';
+    const savings = (base - sale) / base;
+    return savings < .01 || (savings >= .995 && sale > 0) ? '' : this.percentage.format(-savings);
   }
 
   readonly storeName = computed(() => {
     const name = this.settings()?.storeName?.trim();
     return name && name !== 'default' ? name : this.copy.storeName;
   });
+  readonly copyright = computed(() => this.footer.copyright.replace('{{year}}', String(this.year)).replace('{{storeName}}', this.storeName()));
   readonly logo = computed(() => {
     return this.imageUrl(this.settings()?.logoUrl);
   });
@@ -482,7 +486,12 @@ export class Store implements AfterViewInit {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { dialog.close(); return; }
     this.cartNavIndex.set(this.navIndex);
     dialog.classList.add('closing');
-    window.setTimeout(() => { if (dialog.open) dialog.close(); dialog.classList.remove('closing'); }, 360);
+    const animations = dialog.getAnimations({ subtree: true });
+    void Promise.allSettled(animations.map(animation => animation.finished)).then(() => {
+      if (!dialog.classList.contains('closing')) return;
+      dialog.close();
+      dialog.classList.remove('closing');
+    });
   }
 
   updateCartItem(id: number, quantity?: number): void {

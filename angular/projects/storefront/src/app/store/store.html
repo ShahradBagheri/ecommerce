@@ -1,5 +1,5 @@
 <div class="pet-home" [attr.dir]="rtl ? 'rtl' : 'ltr'" [style.--hero-background]="heroColor()" [style.--hero-ink]="heroInk()">
-  <header class="pet-header pet-container">
+  <header #pageTop tabindex="-1" class="pet-header pet-container">
     <a class="pet-brand" routerLink="/">
       <span class="pet-brand-mark">
         @if (logo(); as logoUrl) {
@@ -247,24 +247,29 @@
         <div #productRow class="pet-products" [class.pet-products-scroll]="mode === 'home'" [attr.tabindex]="mode === 'home' ? 0 : null" [attr.aria-label]="mode === 'home' ? section.title : null">
           @for (item of section.products; track item.productId; let index = $index) {
             @let sale = item.salePrice !== null && item.salePrice < item.basePrice ? item.salePrice : null;
-            <a #productLink (focus)="revealProduct(productLink)" [class]="'pet-product pet-tone-' + productTone(section.key, index)" [class.pet-unavailable]="!item.hasStock" [routerLink]="['/product', item.productId]">
-              <span class="pet-product-copy">
-                <strong><bdi>{{ item.productName }}</bdi></strong>
-                @if (item.hasStock) {
-                  <span class="pet-price">
-                    <bdi>{{ money(sale ?? item.basePrice) }}</bdi>
-                    @if (sale !== null) { <del>{{ money(item.basePrice) }}</del> }
-                  </span>
-                }
-              </span>
+            <a #productLink [class]="'pet-product pet-tone-' + productTones[index % productTones.length]" (focus)="revealProduct(productLink)"
+              [class.pet-unavailable]="!item.hasStock" [routerLink]="['/product', item.productId]">
               <span class="pet-product-image">
-                @if (!item.hasStock) { <span class="pet-stock-badge">{{ words.common.outOfStock }}</span> }
                 @if (item.productImageUrl) {
-                  <img [src]="imageUrl(item.productImageUrl)" alt="" loading="lazy">
-                } @else {
-                  <app-store-icon name="package" [size]="38" />
+                  <img #photo [src]="imageUrl(item.productImageUrl)" alt="" loading="lazy" (load)="photo.hidden = false" (error)="photo.hidden = true">
                 }
+                <app-store-icon class="pet-placeholder" name="package" [size]="44" />
+                <span class="pet-card-arrow"><app-store-icon [name]="arrow" [size]="18" /></span>
               </span>
+              <strong class="pet-product-name"><bdi>{{ item.productName }}</bdi></strong>
+              @if (item.hasStock) {
+                <span class="pet-price">
+                  <bdi>{{ money(sale ?? item.basePrice) }}</bdi>
+                  @if (sale !== null) {
+                    <del><bdi>{{ money(item.basePrice) }}</bdi></del>
+                    @if (discountLabel(item.basePrice, sale); as discount) {
+                      <span class="pet-discount"><bdi dir="ltr">{{ discount }}</bdi></span>
+                    }
+                  }
+                </span>
+              } @else {
+                <span class="pet-stock-badge">{{ words.common.outOfStock }}</span>
+              }
             </a>
           }
         </div>
@@ -285,14 +290,60 @@
       }
     }
 
-    <footer class="pet-footer">
-      <span><app-store-icon name="paw" [size]="17" /> {{ storeName() }}</span>
-      <nav class="pet-footer-links" [attr.aria-label]="copy.navigation">
-        <a routerLink="/about">{{ words.navbar.aboutUs }}</a>
-        <a routerLink="/contact">{{ words.navbar.contactUs }}</a>
-      </nav>
-    </footer>
   </main>
+
+  <footer class="pet-container pet-footer">
+    <section class="pet-benefits" aria-labelledby="benefits-title">
+      <h2 id="benefits-title">
+        <app-store-icon name="paw" [size]="34" />
+        {{ footer.features }}
+        <app-store-icon name="paw" [size]="34" />
+      </h2>
+      <ul>
+        @for (feature of features; track feature.icon) {
+          <li><app-store-icon [name]="feature.icon" [size]="42" />{{ feature.label }}</li>
+        }
+      </ul>
+    </section>
+    <div class="pet-footer-body">
+      <div class="pet-footer-brand">
+        <a routerLink="/" class="pet-brand">
+          <span class="pet-brand-mark">
+            @if (logo(); as logoUrl) { <img [src]="logoUrl" alt=""> }
+            @else { <app-store-icon name="paw" [size]="24" /> }
+          </span>
+          <span>{{ storeName() }}</span>
+        </a>
+        <p>{{ copy.heroDescription }}</p>
+      </div>
+      <nav [attr.aria-label]="footer.quickLinks">
+        <h3>{{ footer.quickLinks }}</h3>
+        <a routerLink="/products">{{ words.navbar.products }}</a>
+        <a routerLink="/products" [queryParams]="{ sort: 'popular' }">{{ words.product.topSellers }}</a>
+        <a routerLink="/products" [queryParams]="{ sort: 'new' }">{{ words.product.newProducts }}</a>
+      </nav>
+      <nav [attr.aria-label]="storeName()">
+        <h3>{{ storeName() }}</h3>
+        <a routerLink="/about">{{ words.navbar.aboutUs }}</a>
+        <a [routerLink]="account()">{{ copy.account }}</a>
+        <a routerLink="/privacy-policy">{{ words.cart.privacyPolicy }}</a>
+      </nav>
+      <div class="pet-footer-contact">
+        <h3>{{ words.navbar.contactUs }}</h3>
+        @if (settings()?.storeTelephone || settings()?.storeMobile; as phone) {
+          <a [href]="'tel:' + phone"><bdi dir="ltr">{{ phone }}</bdi></a>
+        }
+        @if (settings()?.storeEmail; as email) {
+          <a [href]="'mailto:' + email"><bdi>{{ email }}</bdi></a>
+        }
+        <a routerLink="/contact">{{ words.navbar.contactUs }} <app-store-icon [name]="arrow" [size]="16" /></a>
+      </div>
+      <div class="pet-footer-base">
+        <small>{{ copyright() }}</small>
+        <button type="button" (click)="pageTop.focus(); pageTop.scrollIntoView()">{{ footer.backToTop }} <app-store-icon name="up" [size]="16" /></button>
+      </div>
+    </div>
+  </footer>
 
   <nav class="pet-bottom-nav" [class.has-current]="mode === 'home' || mode === 'catalog'" [style.--nav-index]="navIndex" [style.--nav-previous]="previousNavIndex" [attr.aria-label]="copy.navigation">
     <a routerLink="/" [attr.aria-current]="mode === 'home' ? 'page' : null"><app-store-icon name="house" /><span>{{ words.navbar.home }}</span></a>

@@ -217,6 +217,12 @@
     "checkout": "Checkout"
   },
   "footer": {
+    "features": "Nuestras ventajas",
+    "safeShipping": "Envío seguro",
+    "support": "Atención las 24 horas",
+    "authenticity": "Garantía de autenticidad",
+    "moneyBack": "Garantía de reembolso",
+    "backToTop": "Volver arriba",
     "brandLabel": "Tienda Oficial",
     "quickLinks": "Enlaces Rápidos",
     "description": "Descubra productos seleccionados, ofertas de temporada y una experiencia de compra pensada para sentirse rápida, clara y confiable en cualquier idioma.",

@@ -217,6 +217,12 @@
     "checkout": "Checkout"
   },
   "footer": {
+    "features": "Our features",
+    "safeShipping": "Secure shipping",
+    "support": "24-hour support",
+    "authenticity": "Authenticity guarantee",
+    "moneyBack": "Money-back guarantee",
+    "backToTop": "Back to top",
     "brandLabel": "Official Store",
     "quickLinks": "Quick Links",
     "description": "Discover curated products, seasonal offers, and a shopping experience designed to feel fast, clear, and reliable in every language.",
