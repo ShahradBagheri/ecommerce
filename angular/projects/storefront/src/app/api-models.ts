@@ -60,12 +60,28 @@ export interface UpdateUserProfileRequest {
   address?: string | null;
 }
 
-export interface OrderResponse {
+export interface SaleTotals {
+  subtotal: number;
+  shippingAmount: number;
+  taxPercentage: number;
+  taxAmount: number;
+  totalPrice: number;
+}
+
+export interface CheckoutQuote { cart: CartResponse; totals: SaleTotals; }
+
+import { OrderDelivery } from '@shared/delivery';
+
+export interface OrderResponse extends OrderDelivery {
   id: number;
   orderNumber: string;
   userId: number;
   orderDate: string;
   status: string;
+  subtotal?: number;
+  shippingAmount?: number;
+  taxPercentage?: number;
+  taxAmount?: number;
   totalPrice: number | string | null;
   items?: unknown[];
 }

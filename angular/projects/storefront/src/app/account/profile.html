@@ -21,7 +21,7 @@
         <div class="account-card-heading"><span class="account-card-icon account-card-icon-peach"><app-store-icon name="bag" [size]="20" /></span><div><h2 id="account-orders-title">{{ copy.orders }}</h2><p>{{ copy.ordersHint }}</p></div></div>
         @if (loading()) { <p class="account-empty" role="status">{{ words.common.loading }}</p> }
         @else if (!orders().length) { <div class="account-empty"><app-store-icon name="package" [size]="28" /><p>{{ copy.empty }}</p><a routerLink="/products">{{ words.navbar.products }} <app-store-icon [name]="language === 'fa' ? 'left' : 'right'" [size]="16" /></a></div> }
-        @else { <div class="account-order-list">@for (order of orders(); track order.id) { <article class="account-order"><div><strong>{{ order.orderNumber }}</strong><p>{{ copy.placed }} {{ date(order.orderDate) }}</p></div><div class="account-order-meta"><span>{{ order.status || 'PENDING' }}</span><strong>{{ price(order.totalPrice) }}</strong></div></article> }</div> }
+        @else { <div class="account-order-list">@for (order of orders(); track order.id) { <article class="account-order"><div><strong>{{ order.orderNumber }}</strong><p>{{ copy.placed }} {{ date(order.orderDate) }}</p>@if(order.deliveryDate && order.deliveryStart && order.deliveryEnd) { <p>{{ words.checkoutPage.deliveryDate }}: {{ deliveryDate(order.deliveryDate) }} · <bdi>{{ order.deliveryStart.slice(0,5) }} – {{ order.deliveryEnd.slice(0,5) }}</bdi> <bdi>{{ order.deliveryTimezone }}</bdi></p> }</div><div class="account-order-meta"><span>{{ order.status || 'PENDING' }}</span><strong>{{ price(order.totalPrice) }}</strong></div></article> }</div> }
       </section>
     </div>
   </div>

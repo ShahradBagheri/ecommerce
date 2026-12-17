@@ -13,6 +13,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -54,6 +55,7 @@ public class AdminOrderItemController {
     }
 
     @PostMapping("/save")
+    @Transactional
     public ResponseEntity<OrderItemResponse> save(@RequestParam Long orderId,
                                                   @RequestParam Long productVariantId,
                                                   @RequestParam Long quantity,
@@ -69,11 +71,14 @@ public class AdminOrderItemController {
         item.setUnitPrice(new BigDecimal(unitPrice));
         item.setTotalPrice(item.getUnitPrice().multiply(BigDecimal.valueOf(quantity)));
 
+        order.getItems().add(item);
         OrderItem saved = orderItemService.save(item);
+        orderService.update(order);
         return ResponseEntity.ok(orderMapper.toOrderItemResponse(saved));
     }
 
     @PutMapping("/update/{id}")
+    @Transactional
     public ResponseEntity<OrderItemResponse> update(@PathVariable Long id,
                                                     @RequestParam Long quantity,
                                                     @RequestParam String unitPrice) {
@@ -84,12 +89,17 @@ public class AdminOrderItemController {
         existing.setTotalPrice(existing.getUnitPrice().multiply(BigDecimal.valueOf(quantity)));
 
         OrderItem updated = orderItemService.update(existing);
+        orderService.update(existing.getOrder());
         return ResponseEntity.ok(orderMapper.toOrderItemResponse(updated));
     }
 
     @DeleteMapping("/{id}")
+    @Transactional
     public ResponseEntity<Void> delete(@PathVariable Long id) {
-        orderItemService.deleteById(id);
+        OrderItem item = orderItemService.findById(id).orElseThrow(() -> new IllegalArgumentException("OrderItem not found"));
+        Order order = item.getOrder();
+        order.getItems().removeIf(line -> id.equals(line.getId()));
+        orderService.update(order);
         return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
     }
 }

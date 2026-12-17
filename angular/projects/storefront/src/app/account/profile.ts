@@ -5,6 +5,7 @@ import { ProfileService } from './profile-service';
 import { OrderResponse, UserProfileResponse } from '../api-models';
 import { RouterLink } from '@angular/router';
 import { StoreIcon } from '../store/store-icon';
+import { deliveryDateLabel } from '@shared/delivery';
 import en from '../locales/en/translation.json';
 import fa from '../locales/fa/translation.json';
 import fr from '../locales/fr/translation.json';
@@ -58,6 +59,8 @@ export class Profile {
   price(total: number | string | null): string {
     return total === null || total === '' || !Number.isFinite(Number(total)) ? '—' : new Intl.NumberFormat(this.language, { maximumFractionDigits: 2 }).format(Number(total)) + ' ' + this.words.product.currencySymbol;
   }
+
+  deliveryDate(value: string): string { return deliveryDateLabel(value, this.language); }
 
   date(value: string): string {
     if (!value) return '—';

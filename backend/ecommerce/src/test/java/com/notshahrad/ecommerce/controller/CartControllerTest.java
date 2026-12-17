@@ -25,8 +25,11 @@ class CartControllerTest {
     final ProductVariantService variants = mock(ProductVariantService.class);
     final com.notshahrad.ecommerce.repository.OrderRepository orders = mock(com.notshahrad.ecommerce.repository.OrderRepository.class);
     final com.notshahrad.ecommerce.repository.ProductStockRepository stocks = mock(com.notshahrad.ecommerce.repository.ProductStockRepository.class);
+    final com.notshahrad.ecommerce.repository.SaleSettingsRepository settingsRepository = mock(com.notshahrad.ecommerce.repository.SaleSettingsRepository.class);
+    final com.notshahrad.ecommerce.service.impl.SaleSettingsService saleSettings = new com.notshahrad.ecommerce.service.impl.SaleSettingsService(settingsRepository);
+    final com.notshahrad.ecommerce.service.impl.DeliveryScheduleService deliverySchedule = mock(com.notshahrad.ecommerce.service.impl.DeliveryScheduleService.class);
     final CartController controller = new CartController(carts, items, users, variants, CartMapper.INSTANCE,
-            orders, stocks);
+            orders, stocks, saleSettings, deliverySchedule);
     final Principal principal = () -> "customer";
     final Cart cart = new Cart();
     final Product product = new Product();
@@ -96,11 +99,28 @@ class CartControllerTest {
         line(7L, variant);
         when(stocks.reserveForCheckout(9L, BigDecimal.valueOf(5))).thenReturn(1);
         when(orders.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
-        controller.checkout(new CartController.CheckoutRequest("Customer", "", "Street", "City", "123", true), principal);
+        SaleSettings settings = new SaleSettings();
+        settings.setShippingEnabled(true);
+        settings.setShippingAmount(new BigDecimal("5.00"));
+        settings.setTaxEnabled(true);
+        settings.setTaxPercentage(new BigDecimal("7.50"));
+        when(settingsRepository.findById(1L)).thenReturn(Optional.of(settings));
+        var quote = controller.checkoutQuote(principal);
+        assertThat(quote.totals().totalPrice()).isEqualByComparingTo("26.49");
+        assertThat(quote.cart().items().get(0).pricePerUnit()).isEqualByComparingTo("19.99");
+        var response = controller.checkout(new CartController.CheckoutRequest("Customer", "", "Street", "City", "123", true, BigDecimal.ONE, BigDecimal.TEN, LocalDate.now().plusDays(1), java.time.LocalTime.of(9, 0), java.time.LocalTime.of(10, 0)), principal).getBody();
+        assertThat(response.totalPrice()).isEqualByComparingTo("26.49");
+        verify(deliverySchedule).applySelection(any(Order.class), eq(BigDecimal.ONE), eq(BigDecimal.TEN),
+                eq(LocalDate.now().plusDays(1)), eq(java.time.LocalTime.of(9, 0)), eq(java.time.LocalTime.of(10, 0)));
         var saved = org.mockito.ArgumentCaptor.forClass(Order.class);
         verify(orders).saveAndFlush(saved.capture());
         assertThat(saved.getValue().getItems()).hasSize(1);
         assertThat(saved.getValue().getItems().get(0).getTotalPrice()).isEqualByComparingTo("19.99");
+        assertThat(saved.getValue().getShippingAmount()).isEqualByComparingTo("5.00");
+        assertThat(saved.getValue().getTaxPercentage()).isEqualByComparingTo("7.50");
+        assertThat(saved.getValue().getTaxAmount()).isEqualByComparingTo("1.50");
+        settings.setTaxEnabled(false);
+        assertThat(com.notshahrad.ecommerce.dto.order.OrderMapper.INSTANCE.toOrderResponse(saved.getValue()).totalPrice()).isEqualByComparingTo("26.49");
         assertThat(cart.getCartItems()).isEmpty();
     }
 
@@ -110,7 +130,7 @@ class CartControllerTest {
         product.getStock().setId(9L);
         line(7L, variant);
         assertThatThrownBy(() -> controller.checkout(
-                new CartController.CheckoutRequest("Customer", "", "Street", "City", "123", true), principal))
+                new CartController.CheckoutRequest("Customer", "", "Street", "City", "123", true, BigDecimal.ONE, BigDecimal.TEN, LocalDate.now().plusDays(1), java.time.LocalTime.of(9, 0), java.time.LocalTime.of(10, 0)), principal))
                 .hasMessageContaining("available stock");
         verify(orders, never()).saveAndFlush(any());
         assertThat(cart.getCartItems()).hasSize(1);

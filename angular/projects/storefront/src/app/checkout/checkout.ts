@@ -4,8 +4,10 @@ import { API_BASE } from '@shared/api-base';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { finalize } from 'rxjs';
-import { CartResponse, OrderResponse, UserProfileResponse } from '../api-models';
+import { finalize, interval } from 'rxjs';
+import { DeliveryMap, DeliveryPoint } from '@shared/delivery-map';
+import { DeliveryAvailability, AvailableSlot, deliveryDateLabel, timeSlotLabel } from '@shared/delivery';
+import { CartResponse, CheckoutQuote, SaleTotals, OrderResponse, UserProfileResponse } from '../api-models';
 import { StoreIcon } from '../store/store-icon';
 import en from '../locales/en/translation.json';
 import es from '../locales/es/translation.json';
@@ -14,7 +16,7 @@ import fr from '../locales/fr/translation.json';
 
 @Component({
   selector: 'app-checkout',
-  imports: [ReactiveFormsModule, RouterLink, StoreIcon],
+  imports: [ReactiveFormsModule, RouterLink, StoreIcon, DeliveryMap],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './checkout.html',
   styleUrl: './checkout.css',
@@ -30,9 +32,44 @@ export class Checkout {
   readonly cart = signal<CartResponse | null>(null);
   readonly loading = signal(true);
   readonly checking = signal(false);
-  readonly subtotal = computed(() => this.cart()?.items.reduce((sum, item) => sum + (item.pricePerUnit ?? 0) * item.quantity, 0) ?? 0);
+  readonly totals = signal<SaleTotals | null>(null);
+  readonly finalTotal = signal<number | null>(null);
   readonly status = signal('');
   readonly completed = signal(false);
+  readonly location = signal<DeliveryPoint | null>(null);
+  readonly locationValid = computed(() => {
+    const point = this.location();
+    return !!point && Number.isFinite(point.latitude) && Math.abs(point.latitude) <= 90 &&
+      Number.isFinite(point.longitude) && Math.abs(point.longitude) <= 180;
+  });
+  readonly availability = signal<DeliveryAvailability | null>(null);
+  readonly availabilityLoading = signal(true);
+  readonly availabilityError = signal(false);
+  readonly now = signal(Date.now());
+  readonly deliveryDate = signal('');
+  readonly slotKey = signal('');
+  readonly dates = computed(() => (this.availability()?.dates ?? []).map(day => ({
+    ...day, slots: day.slots.filter(slot => Date.parse(slot.expiresAt) > this.now()),
+  })).filter(day => day.slots.length));
+  readonly slots = computed(() => this.dates().find(day => day.date === this.deliveryDate())?.slots ?? []);
+  readonly selectedSlot = computed(() => this.slots().find(slot => this.key(slot) === this.slotKey()));
+  readonly dateLabel = (date: string) => deliveryDateLabel(date, this.language);
+  readonly slotLabel = timeSlotLabel;
+  readonly key = (slot: AvailableSlot) => slot.start + '/' + slot.end;
+  chooseDate(date: string): void { this.deliveryDate.set(date); this.slotKey.set(''); }
+  loadAvailability(): void {
+    this.availabilityLoading.set(true); this.availabilityError.set(false);
+    this.http.get<DeliveryAvailability>(this.base + '/delivery/availability').pipe(
+      takeUntilDestroyed(this.destroyRef), finalize(() => this.availabilityLoading.set(false)),
+    ).subscribe({
+      next: availability => {
+        this.now.set(Date.now()); this.availability.set(availability);
+        if (!this.dates().some(day => day.date === this.deliveryDate())) this.chooseDate('');
+        else if (!this.selectedSlot()) this.slotKey.set('');
+      },
+      error: () => { this.availability.set(null); this.availabilityError.set(true); },
+    });
+  }
   readonly fields = [
     { key: 'name', autocomplete: 'name' }, { key: 'email', autocomplete: 'email' },
     { key: 'address', autocomplete: 'street-address' }, { key: 'city', autocomplete: 'address-level2' },
@@ -44,6 +81,8 @@ export class Checkout {
   });
 
   constructor() {
+    this.loadAvailability();
+    interval(15000).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.now.set(Date.now()));
     this.http.get<UserProfileResponse>(this.base + '/profile/me').pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: profile => {
         if (this.form.controls.name.pristine) this.form.controls.name.setValue(profile.username ?? '');
@@ -52,10 +91,10 @@ export class Checkout {
       },
       error: () => this.status.set(this.copy.profileError),
     });
-    this.http.get<CartResponse>(this.base + '/cart/me').pipe(
+    this.http.get<CheckoutQuote>(this.base + '/cart/me/checkout-quote').pipe(
       takeUntilDestroyed(this.destroyRef),
       finalize(() => this.loading.set(false)),
-    ).subscribe({ next: cart => this.cart.set(cart), error: () => this.status.set(this.words.home.cartError) });
+    ).subscribe({ next: quote => { this.cart.set(quote.cart); this.totals.set(quote.totals); }, error: () => this.status.set(this.words.home.cartError) });
   }
 
   number(value: number): string {
@@ -68,15 +107,18 @@ export class Checkout {
   }
 
   submit(): void {
-    if (this.form.invalid || !this.cart()?.items.length || this.checking()) return;
+    this.now.set(Date.now());
+    const point = this.location(), slot = this.selectedSlot();
+    if (this.form.invalid || !this.cart()?.items.length || !this.totals() || this.checking() || this.availabilityLoading() || !point || !this.locationValid() || !slot) return;
     this.checking.set(true);
     this.status.set('');
-    this.http.post<OrderResponse>(this.base + '/cart/me/checkout', this.form.getRawValue()).pipe(
+    this.http.post<OrderResponse>(this.base + '/cart/me/checkout', { ...this.form.getRawValue(), deliveryLatitude: point.latitude, deliveryLongitude: point.longitude,
+      deliveryDate: this.deliveryDate(), deliveryStart: slot.start, deliveryEnd: slot.end }).pipe(
       takeUntilDestroyed(this.destroyRef),
       finalize(() => this.checking.set(false)),
     ).subscribe({
-      next: () => { this.completed.set(true); },
-      error: () => this.status.set(this.copy.checkError),
+      next: order => { this.finalTotal.set(Number(order.totalPrice)); this.completed.set(true); },
+      error: () => { this.status.set(this.copy.checkError); this.loadAvailability(); },
     });
   }
 }

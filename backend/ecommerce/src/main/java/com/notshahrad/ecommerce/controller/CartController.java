@@ -3,6 +3,10 @@ package com.notshahrad.ecommerce.controller;
 import com.notshahrad.ecommerce.dto.cart.AddCartItemRequest;
 import com.notshahrad.ecommerce.dto.cart.CartMapper;
 import com.notshahrad.ecommerce.dto.cart.CartResponse;
+import com.notshahrad.ecommerce.dto.cart.CartItemResponse;
+import com.notshahrad.ecommerce.dto.sale.SaleTotals;
+import com.notshahrad.ecommerce.service.impl.SaleSettingsService;
+import com.notshahrad.ecommerce.service.impl.DeliveryScheduleService;
 import com.notshahrad.ecommerce.entity.Cart;
 import com.notshahrad.ecommerce.entity.CartItem;
 import com.notshahrad.ecommerce.entity.ProductVariant;
@@ -27,6 +31,7 @@ import org.springframework.web.bind.annotation.*;
 import java.math.BigDecimal;
 import java.security.Principal;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -41,12 +46,14 @@ public class CartController {
     private final CartMapper cartMapper;
     private final OrderRepository orders;
     private final ProductStockRepository stocks;
+    private final SaleSettingsService saleSettings;
+    private final DeliveryScheduleService deliverySchedule;
 
     public CartController(CartService cartService,
                           CartItemService cartItemService,
                           UserService userService,
                           ProductVariantService productVariantService,
-                          CartMapper cartMapper, OrderRepository orders, ProductStockRepository stocks) {
+                          CartMapper cartMapper, OrderRepository orders, ProductStockRepository stocks, SaleSettingsService saleSettings, DeliveryScheduleService deliverySchedule) {
         this.cartService = cartService;
         this.cartItemService = cartItemService;
         this.userService = userService;
@@ -54,9 +61,30 @@ public class CartController {
         this.cartMapper = cartMapper;
         this.orders = orders;
         this.stocks = stocks;
+        this.saleSettings = saleSettings;
+        this.deliverySchedule = deliverySchedule;
     }
 
-    public record CheckoutRequest(String name, String email, String address, String city, String zip, Boolean privacyPolicyAccepted) {}
+    public record CheckoutRequest(String name, String email, String address, String city, String zip, Boolean privacyPolicyAccepted, BigDecimal deliveryLatitude, BigDecimal deliveryLongitude,
+                                  LocalDate deliveryDate, LocalTime deliveryStart, LocalTime deliveryEnd) {}
+
+    public record CheckoutQuote(CartResponse cart, SaleTotals totals) {}
+
+    @GetMapping("/me/checkout-quote")
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public CheckoutQuote checkoutQuote(Principal principal) {
+        User user = getAuthenticatedUser(principal);
+        var lines = cartService.findByUser(user).stream().flatMap(cart -> cart.getCartItems().stream())
+                .map(item -> {
+                    CartItemResponse line = cartMapper.toCartItemResponse(item);
+                    return new CartItemResponse(line.id(), line.productVariantId(), line.productName(),
+                            line.variantAmount(), line.unitName(), line.quantity(), activeUnitPrice(item.getProductVariant()));
+                }).toList();
+        BigDecimal subtotal = lines.stream().map(line -> line.pricePerUnit().multiply(BigDecimal.valueOf(line.quantity())))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        return new CheckoutQuote(new CartResponse(user.getId(), user.getUsername(), lines),
+                saleSettings.calculate(subtotal, !lines.isEmpty()));
+    }
 
     @PostMapping("/me/checkout")
     @Transactional(isolation = Isolation.SERIALIZABLE)
@@ -79,6 +107,8 @@ public class CartController {
         order.setDeliveryAddress(request.address().trim());
         order.setDeliveryCity(request.city().trim());
         order.setDeliveryPostalCode(request.zip().trim());
+        deliverySchedule.applySelection(order, request.deliveryLatitude(), request.deliveryLongitude(),
+                request.deliveryDate(), request.deliveryStart(), request.deliveryEnd());
 
         java.util.Map<Long, BigDecimal> quantities = new java.util.TreeMap<>();
         for (CartItem cartItem : cart.getCartItems()) {
@@ -97,6 +127,7 @@ public class CartController {
             item.setTotalPrice(price.multiply(BigDecimal.valueOf(cartItem.getQuantity())));
             order.getItems().add(item);
         }
+        saleSettings.calculate(SaleTotals.subtotal(order), true).applyTo(order);
         quantities.forEach((id, amount) -> {
             if (stocks.reserveForCheckout(id, amount) != 1) {
                 throw new IllegalArgumentException("Requested quantity is greater than available stock");
@@ -270,7 +301,7 @@ public class CartController {
         if (unitPrice == null || unitPrice.signum() < 0) {
             throw new IllegalArgumentException("Variant price must be zero or greater");
         }
-        return unitPrice;
+        return SaleTotals.money(unitPrice);
     }
 
     private void validateAvailableQuantity(Cart cart, CartItem editedItem, ProductVariant variant, long requestedQuantity) {

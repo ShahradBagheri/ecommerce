@@ -1,0 +1,49 @@
+<main class="management reference-page">
+  <header><div><h1>{{ i18n.t('Delivery schedule') }}</h1></div></header>
+  <section class="card reference-card">
+    @if (error()) { <p role="alert">{{ i18n.t(error()) }}</p> }
+    @if (saved()) { <p role="status">{{ i18n.t('Settings saved.') }}</p> }
+    @if (loading()) { <app-table-skeleton [label]="i18n.t('Loading...')" /> }
+    @else if (settings(); as current) {
+      <form class="settings-form" (ngSubmit)="save()">
+        <p>{{ i18n.t('Timezone') }}: <bdi>{{ current.timezone }}</bdi> · {{ i18n.t('Booking window (days)') }}: {{ current.bookingDays }}</p>
+        <h2>{{ i18n.t('Weekly schedule') }}</h2>
+        <div class="delivery-days">
+          @for (day of current.schedule.weekly; track day.weekday) {
+            <section class="day-card">
+              <h3>{{ i18n.t(weekdays[day.weekday]) }}</h3>
+              <ng-container *ngTemplateOutlet="dayEditor; context:{ $implicit:day, key:day.weekday }" />
+            </section>
+          }
+        </div>
+        <h2>{{ i18n.t('Date overrides') }}</h2>
+        <p>{{ i18n.t('Date overrides replace the weekly schedule for that date.') }}</p>
+        <div class="date-add">
+          <label>{{ i18n.t('Date') }}<input type="date" name="newDate" [(ngModel)]="newDate" [disabled]="busy()"></label>
+          <button type="button" class="secondary" (click)="addOverride(current.schedule)" [disabled]="busy() || !newDate">{{ i18n.t('Add date override') }}</button>
+        </div>
+        <div class="delivery-days">
+          @for (day of current.schedule.overrides; track day.date; let index = $index) {
+            <section class="day-card">
+              <header><h3><bdi>{{ day.date }}</bdi></h3><button type="button" class="secondary" [disabled]="busy()" (click)="current.schedule.overrides.splice(index,1)">{{ i18n.t('Remove override') }}</button></header>
+              <ng-container *ngTemplateOutlet="dayEditor; context:{ $implicit:day, key:day.date }" />
+            </section>
+          }
+        </div>
+        @if (!valid(current.schedule)) { <p role="alert">{{ i18n.t('Enabled days need valid, non-overlapping time slots.') }}</p> }
+        <button type="submit" class="primary" [disabled]="busy() || !valid(current.schedule)">{{ i18n.t(busy() ? 'Saving...' : 'Save changes') }}</button>
+      </form>
+    } @else { <button type="button" class="secondary" (click)="load()">{{ i18n.t('Retry') }}</button> }
+  </section>
+</main>
+<ng-template #dayEditor let-day let-key="key">
+  <label class="settings-checkbox"><input type="checkbox" [name]="key + '-enabled'" [(ngModel)]="day.enabled" [disabled]="busy()"> {{ i18n.t('Delivery enabled') }}</label>
+  @for (slot of day.slots; track $index; let index = $index) {
+    <div class="delivery-slot">
+      <label>{{ i18n.t('Start time') }}<input type="time" [name]="key + '-start-' + index" [(ngModel)]="slot.start" [disabled]="busy()" required></label>
+      <label>{{ i18n.t('End time') }}<input type="time" [name]="key + '-end-' + index" [(ngModel)]="slot.end" [disabled]="busy()" required></label>
+      <button type="button" class="secondary" [disabled]="busy()" (click)="day.slots.splice(index,1)" [attr.aria-label]="i18n.t('Remove time slot')">×</button>
+    </div>
+  }
+  <button type="button" class="secondary" [disabled]="busy()" (click)="addSlot(day)">{{ i18n.t('Add time slot') }}</button>
+</ng-template>

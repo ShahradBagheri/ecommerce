@@ -7,6 +7,8 @@ import lombok.Data;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
@@ -30,6 +32,21 @@ public class Order extends BaseEntity {
     private String deliveryAddress;
     private String deliveryCity;
     private String deliveryPostalCode;
+    @Column(precision = 9, scale = 6)
+    private BigDecimal deliveryLatitude;
+    @Column(precision = 9, scale = 6)
+    private BigDecimal deliveryLongitude;
+    private LocalDate deliveryDate;
+    private LocalTime deliveryStart;
+    private LocalTime deliveryEnd;
+    private String deliveryTimezone;
+
+    @Column(precision = 19, scale = 2)
+    private BigDecimal shippingAmount = BigDecimal.ZERO;
+    @Column(precision = 5, scale = 2)
+    private BigDecimal taxPercentage = BigDecimal.ZERO;
+    @Column(precision = 19, scale = 2)
+    private BigDecimal taxAmount = BigDecimal.ZERO;
 
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<OrderItem> items = new ArrayList<>();

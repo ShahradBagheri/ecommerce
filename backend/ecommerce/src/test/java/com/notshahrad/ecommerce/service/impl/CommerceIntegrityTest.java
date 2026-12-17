@@ -1,6 +1,12 @@
 package com.notshahrad.ecommerce.service.impl;
 
 import com.notshahrad.ecommerce.dto.invoice.InvoiceMapper;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.notshahrad.ecommerce.dto.delivery.DeliveryScheduleDto;
+import com.notshahrad.ecommerce.dto.delivery.DeliveryScheduleDto.*;
+import com.notshahrad.ecommerce.repository.DeliveryScheduleRepository;
+import com.notshahrad.ecommerce.dto.order.OrderMapper;
+import com.notshahrad.ecommerce.dto.sale.SaleSettingsDto;
 import com.notshahrad.ecommerce.entity.*;
 import com.notshahrad.ecommerce.exception.DateRangeOverlapException;
 import jakarta.persistence.EntityManager;
@@ -13,7 +19,9 @@ import org.springframework.context.annotation.Import;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
+import java.time.*;
+import java.util.Arrays;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.*;
 
@@ -21,11 +29,66 @@ import static org.assertj.core.api.Assertions.*;
         "spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.H2Dialect",
         "spring.jpa.hibernate.ddl-auto=create-drop"
 })
-@Import({ProductPriceServiceImpl.class, UserServiceImpl.class})
+@Import({ProductPriceServiceImpl.class, UserServiceImpl.class, SaleSettingsService.class, OrderServiceImpl.class})
 class CommerceIntegrityTest {
     @Autowired EntityManager em;
     @Autowired ProductPriceServiceImpl prices;
     @Autowired UserServiceImpl users;
+    @Autowired SaleSettingsService sales;
+    @Autowired OrderServiceImpl orders;
+    @Autowired DeliveryScheduleRepository scheduleRepository;
+
+    @Test
+    void deliveryScheduleAndOrderSelectionSurviveDatabaseReload() {
+        Clock clock = Clock.fixed(Instant.parse("2026-12-19T07:00:00Z"), ZoneId.of("Asia/Tehran"));
+        var service = new DeliveryScheduleService(scheduleRepository, new ObjectMapper().findAndRegisterModules(), clock, 30);
+        var slot = new Slot(LocalTime.of(12, 0), LocalTime.of(14, 0));
+        var schedule = new DeliveryScheduleDto(Arrays.stream(DayOfWeek.values())
+                .map(day -> new WeeklyDay(day, day == DayOfWeek.SATURDAY, day == DayOfWeek.SATURDAY ? List.of(slot) : List.of())).toList(), List.of());
+        service.update(schedule);
+        em.flush();
+        em.clear();
+        assertThat(service.settings().schedule()).isEqualTo(schedule);
+        var order = new Order();
+        LocalDate date = LocalDate.now(clock);
+        service.applySelection(order, new BigDecimal("35.689"), new BigDecimal("51.389"), date, slot.start(), slot.end());
+        Long id = orders.save(order).getId();
+        em.flush();
+        em.clear();
+        service.update(new DeliveryScheduleDto(schedule.weekly(), List.of(new DateOverride(date, false, List.of()))));
+        assertThat(service.availability().dates()).noneMatch(day -> day.date().equals(date));
+        var saved = OrderMapper.INSTANCE.toOrderResponse(orders.findById(id).orElseThrow());
+        assertThat(saved.deliveryLatitude()).isEqualByComparingTo("35.689");
+        assertThat(saved.deliveryLongitude()).isEqualByComparingTo("51.389");
+        assertThat(saved.deliveryDate()).isEqualTo(date);
+        assertThat(saved.deliveryStart()).isEqualTo(slot.start());
+        assertThat(saved.deliveryEnd()).isEqualTo(slot.end());
+        assertThat(saved.deliveryTimezone()).isEqualTo("Asia/Tehran");
+    }
+
+    @Test
+    void saleSettingsAndAppliedOrderFeesSurviveDatabaseReload() {
+        sales.update(new SaleSettingsDto(new SaleSettingsDto.Shipping(true, new BigDecimal("4.00")),
+                new SaleSettingsDto.Tax(true, new BigDecimal("10.00"))));
+        Order order = new Order();
+        OrderItem item = new OrderItem();
+        item.setOrder(order);
+        item.setQuantity(1L);
+        item.setUnitPrice(new BigDecimal("10.05"));
+        item.setTotalPrice(item.getUnitPrice());
+        order.getItems().add(item);
+        Long id = orders.save(order).getId();
+        em.flush();
+        em.clear();
+        assertThat(sales.load().tax().percentage()).isEqualByComparingTo("10.00");
+        sales.update(new SaleSettingsDto(new SaleSettingsDto.Shipping(false, BigDecimal.ZERO),
+                new SaleSettingsDto.Tax(false, BigDecimal.ZERO)));
+        var saved = OrderMapper.INSTANCE.toOrderResponse(orders.findById(id).orElseThrow());
+        assertThat(saved.shippingAmount()).isEqualByComparingTo("4.00");
+        assertThat(saved.taxPercentage()).isEqualByComparingTo("10.00");
+        assertThat(saved.taxAmount()).isEqualByComparingTo("1.01");
+        assertThat(saved.totalPrice()).isEqualByComparingTo("15.06");
+    }
 
     @Test
     void priceChangesUseInclusiveNonOverlappingDates() {

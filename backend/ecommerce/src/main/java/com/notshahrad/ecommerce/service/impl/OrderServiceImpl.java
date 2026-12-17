@@ -2,6 +2,7 @@ package com.notshahrad.ecommerce.service.impl;
 
 import com.notshahrad.ecommerce.base.BaseServiceImpl;
 import com.notshahrad.ecommerce.entity.Order;
+import com.notshahrad.ecommerce.dto.sale.SaleTotals;
 import com.notshahrad.ecommerce.entity.User;
 import com.notshahrad.ecommerce.repository.OrderRepository;
 import com.notshahrad.ecommerce.service.OrderService;
@@ -14,13 +15,19 @@ public class OrderServiceImpl extends BaseServiceImpl<Order, Long> implements Or
 
     private final OrderRepository orderRepository;
 
-    public OrderServiceImpl(OrderRepository orderRepository) {
+    private final SaleSettingsService saleSettings;
+
+    public OrderServiceImpl(OrderRepository orderRepository, SaleSettingsService saleSettings) {
         super(orderRepository);
         this.orderRepository = orderRepository;
+        this.saleSettings = saleSettings;
     }
 
     @Override
     public Order save(Order order) {
+        if (order.getId() == null) {
+            saleSettings.calculate(SaleTotals.subtotal(order), !order.getItems().isEmpty()).applyTo(order);
+        }
         return orderRepository.save(order);
     }
 
@@ -31,6 +38,7 @@ public class OrderServiceImpl extends BaseServiceImpl<Order, Long> implements Or
         }
         orderRepository.findById(order.getId())
                 .orElseThrow(() -> new IllegalArgumentException("Order not found"));
+        SaleTotals.calculate(SaleTotals.subtotal(order), order.getShippingAmount(), order.getTaxPercentage()).applyTo(order);
         return orderRepository.save(order);
     }
 

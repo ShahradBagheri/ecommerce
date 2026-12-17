@@ -1,0 +1,29 @@
+<main class="management reference-page">
+  <header><div><h1>{{ i18n.t('Sales settings') }}</h1></div></header>
+  <section class="card reference-card">
+    @if (error()) { <p role="alert">{{ i18n.t(error()) }}</p> }
+    @if (saved()) { <p role="status">{{ i18n.t('Settings saved.') }}</p> }
+    @if (loading()) {
+      <app-table-skeleton [label]="i18n.t('Loading...')" />
+    } @else if (settings(); as current) {
+      <form class="settings-form" (ngSubmit)="save()">
+        <div class="settings-grid">
+          <div>
+            <h2>{{ i18n.t('Shipping fee') }}</h2>
+            <label class="settings-checkbox"><input type="checkbox" name="shippingEnabled" [(ngModel)]="current.shipping.enabled" [disabled]="busy()"> {{ i18n.t('Enable shipping fee') }}</label>
+            <label>{{ i18n.t('Shipping amount') }}<input type="number" min="0" step="0.01" name="shippingAmount" [(ngModel)]="current.shipping.amount" [disabled]="busy() || !current.shipping.enabled" required></label>
+          </div>
+          <div>
+            <h2>{{ i18n.t('Tax') }}</h2>
+            <label class="settings-checkbox"><input type="checkbox" name="taxEnabled" [(ngModel)]="current.tax.enabled" [disabled]="busy()"> {{ i18n.t('Enable tax') }}</label>
+            <label>{{ i18n.t('Tax percentage') }} (%)<input type="number" min="0" max="100" step="0.01" name="taxPercentage" [(ngModel)]="current.tax.percentage" [disabled]="busy() || !current.tax.enabled" required></label>
+            <p>{{ i18n.t('Tax applies to product subtotal only.') }}</p>
+          </div>
+        </div>
+        <button class="primary" type="submit" [disabled]="busy() || !valid(current)">{{ i18n.t(busy() ? 'Saving...' : 'Save changes') }}</button>
+      </form>
+    } @else {
+      <button class="primary" type="button" (click)="load()">{{ i18n.t('Retry') }}</button>
+    }
+  </section>
+</main>

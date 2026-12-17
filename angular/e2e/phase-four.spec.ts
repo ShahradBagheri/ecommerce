@@ -1,0 +1,97 @@
+import { expect, test } from '@playwright/test';
+
+const dates = {
+  timezone: 'Asia/Tehran',
+  dates: [{ date: '2099-01-03', slots: [{ start: '09:00:00', end: '10:00:00', expiresAt: '2099-01-03T05:30:00Z' }] }],
+};
+const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZsAAAAASUVORK5CYII=', 'base64');
+
+test('admin configures a recurring day and a closed-date override', async ({ page }) => {
+  await page.addInitScript(() => { localStorage.setItem('authToken', 'admin-test'); localStorage.setItem('adminLanguage', 'en'); });
+  await page.route('**/auth/validate', route => route.fulfill({ body: 'OK' }));
+  await page.route('**/store-settings/load', route => route.fulfill({ json: {} }));
+  const weekly = ['MONDAY','TUESDAY','WEDNESDAY','THURSDAY','FRIDAY','SATURDAY','SUNDAY'].map(weekday => ({ weekday, enabled: false, slots: [] }));
+  await page.route('**/admin/delivery-schedule/load', route => route.fulfill({ json: { timezone: 'Asia/Tehran', bookingDays: 30, schedule: { weekly, overrides: [] } } }));
+  await page.route('**/admin/delivery-schedule/update', route => route.fulfill({ json: { timezone: 'Asia/Tehran', bookingDays: 30, schedule: route.request().postDataJSON() } }));
+  await page.goto('http://127.0.0.1:4301/delivery-schedule');
+  const saturday = page.locator('.day-card').filter({ has: page.getByRole('heading', { name: 'Saturday', exact: true }) });
+  await saturday.getByLabel('Delivery enabled').check();
+  await expect(page.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+  await saturday.getByRole('button', { name: 'Add time slot' }).click();
+  await saturday.getByRole('button', { name: 'Add time slot' }).click();
+  await saturday.getByLabel('Start time').nth(1).fill('09:30');
+  await expect(page.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+  await saturday.getByLabel('Start time').nth(1).fill('10:00');
+  await page.locator('input[name=newDate]').fill('2099-01-03');
+  await page.getByRole('button', { name: 'Add date override' }).click();
+  const sent = page.waitForRequest(request => request.url().endsWith('/admin/delivery-schedule/update'));
+  await page.getByRole('button', { name: 'Save changes' }).click();
+  const schedule = (await sent).postDataJSON();
+  expect(schedule.weekly.find((day: { weekday: string }) => day.weekday === 'SATURDAY')).toEqual({ weekday: 'SATURDAY', enabled: true, slots: [{ start: '09:00', end: '10:00' }, { start: '10:00', end: '11:00' }] });
+  expect(schedule.overrides).toEqual([{ date: '2099-01-03', enabled: false, slots: [] }]);
+  await expect(page.getByRole('status')).toContainText('Settings saved.');
+});
+
+test('checkout requires a movable map marker and available delivery slot', async ({ page }) => {
+  await page.addInitScript(() => { localStorage.setItem('authToken', 'customer-test'); localStorage.setItem('language', 'en'); });
+  await page.route('https://tile.openstreetmap.org/**', route => route.fulfill({ contentType: 'image/png', body: pixel }));
+  await page.route('**/profile/me', route => route.fulfill({ json: { username: 'Customer', email: 'customer@example.com', address: 'Street' } }));
+  await page.route('**/delivery/availability', route => route.fulfill({ json: dates }));
+  await page.route('**/cart/me/checkout-quote', route => route.fulfill({ json: {
+    cart: { userId: 1, items: [{ id: 1, productName: 'Pet food', quantity: 2, pricePerUnit: 5 }] },
+    totals: { subtotal: 10, shippingAmount: 0, taxPercentage: 0, taxAmount: 0, totalPrice: 10 },
+  } }));
+  await page.route('**/cart/me/checkout', route => route.fulfill({ json: { id: 1, orderNumber: 'ORD-1', totalPrice: 10 } }));
+  await page.goto('http://127.0.0.1:4300/checkout');
+  await page.locator('input[name=city]').fill('Tehran');
+  await page.locator('input[name=zip]').fill('12345');
+  await page.locator('input[type=checkbox]').check();
+  const submit = page.locator('button[type=submit]');
+  await expect(submit).toBeDisabled();
+  const map = page.locator('.map');
+  await map.click({ position: { x: 140, y: 120 } });
+  await expect(page.locator('.map-marker')).toBeVisible();
+  const original = await page.locator('.map-coordinates').textContent();
+  await map.click({ position: { x: 190, y: 150 } });
+  await expect(page.locator('.map-coordinates')).not.toHaveText(original ?? '');
+  const repositioned = await page.locator('.map-coordinates').textContent();
+  const marker = await page.locator('.map-marker').boundingBox();
+  if (!marker) throw new Error('Missing marker');
+  await page.mouse.move(marker.x + marker.width / 2, marker.y + marker.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(marker.x + marker.width / 2 + 25, marker.y + marker.height / 2 + 20, { steps: 4 });
+  await page.mouse.up();
+  await expect(page.locator('.map-coordinates')).not.toHaveText(repositioned ?? '');
+  await expect(submit).toBeDisabled();
+  await page.getByLabel('Delivery date').selectOption('2099-01-03');
+  await page.getByLabel('Delivery time').selectOption('09:00:00/10:00:00');
+  await expect(submit).toBeEnabled();
+  const sent = page.waitForRequest(request => request.url().endsWith('/cart/me/checkout'));
+  await submit.click();
+  const body = (await sent).postDataJSON();
+  expect(body.deliveryLatitude).toBeGreaterThan(35);
+  expect(body.deliveryLongitude).toBeGreaterThan(51);
+  expect(body.deliveryDate).toBe('2099-01-03');
+  expect(body.deliveryStart).toBe('09:00:00');
+  await expect(page.getByRole('heading', { name: 'Order placed successfully' })).toBeVisible();
+});
+
+test('staff can view the saved delivery location and schedule', async ({ page }) => {
+  await page.addInitScript(() => { localStorage.setItem('authToken', 'admin-test'); localStorage.setItem('adminLanguage', 'en'); });
+  await page.route('**/auth/validate', route => route.fulfill({ body: 'OK' }));
+  await page.route('**/store-settings/load', route => route.fulfill({ json: {} }));
+  await page.route('**/product-variant/all', route => route.fulfill({ json: [] }));
+  await page.route('https://tile.openstreetmap.org/**', route => route.fulfill({ contentType: 'image/png', body: pixel }));
+  await page.route('**/admin/order/all', route => route.fulfill({ json: [{
+    id: 1, orderNumber:'ORD-1', userId:1, orderDate:'2026-12-17T10:00:00', status:'CONFIRMED', totalPrice:10, items:[],
+    deliveryAddress:'Main Street', deliveryCity:'Tehran', deliveryDate:'2099-01-03', deliveryStart:'09:00:00', deliveryEnd:'10:00:00',
+    deliveryTimezone:'Asia/Tehran', deliveryLatitude:35.689, deliveryLongitude:51.389,
+  }] }));
+  await page.goto('http://127.0.0.1:4301/order');
+  await page.getByRole('button', { name:'Edit', exact:true }).click();
+  await expect(page.getByRole('heading', { name:'Delivery details' })).toBeVisible();
+  await expect(page.getByText('Main Street', { exact:false })).toBeVisible();
+  await expect(page.getByText('2099-01-03', { exact:false })).toBeVisible();
+  await expect(page.locator('.map-coordinates')).toHaveText('35.689000, 51.389000');
+  await expect(page.locator('.map-marker')).toBeVisible();
+});

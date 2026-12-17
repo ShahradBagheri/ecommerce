@@ -13,6 +13,8 @@ export const routes: Routes = [
     { path: 'product-stock', title: 'Product stock | Admin Dashboard', loadComponent: () => import('./stock').then(m => m.StockPanel) },
     { path: 'stock-movement', title: 'Stock movements | Admin Dashboard', loadComponent: () => import('./stock-movements').then(m => m.StockMovements) },
     { path: 'showcase-item', title: 'Showcase items | Admin Dashboard', loadComponent: () => import('./showcase').then(m => m.Showcase) },
+    { path: 'delivery-schedule', title: 'Delivery schedule | Admin Dashboard', loadComponent: () => import('./delivery-schedule').then(m => m.DeliverySchedulePanel) },
+    { path: 'sale-settings', title: 'Sales settings | Admin Dashboard', loadComponent: () => import('./sale-settings').then(m => m.SaleSettings) },
     { path: 'order', title: 'Orders | Admin Dashboard', loadComponent: () => import('./orders').then(m => m.Orders) },
     { path: 'invoice', title: 'Invoices | Admin Dashboard', loadComponent: () => import('./invoices').then(m => m.Invoices) },
     { path: 'category', data: { kind: 'category' }, loadComponent: () => import('./reference-data/reference-data').then(m => m.ReferenceData) },

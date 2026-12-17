@@ -1,6 +1,7 @@
 package com.notshahrad.ecommerce.dto.order;
 
 import com.notshahrad.ecommerce.entity.Order;
+import com.notshahrad.ecommerce.dto.sale.SaleTotals;
 import com.notshahrad.ecommerce.entity.OrderItem;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
@@ -8,13 +9,22 @@ import org.mapstruct.factory.Mappers;
 
 import java.math.BigDecimal;
 
-@Mapper(componentModel = "spring")
+@Mapper(componentModel = "spring", imports = SaleTotals.class)
 public interface OrderMapper {
 
     OrderMapper INSTANCE = Mappers.getMapper(OrderMapper.class);
 
     @Mapping(target = "user.id", source = "userId")
     @Mapping(target = "orderDate", expression = "java(java.time.LocalDateTime.now())")
+    @Mapping(target = "shippingAmount", ignore = true)
+    @Mapping(target = "taxPercentage", ignore = true)
+    @Mapping(target = "taxAmount", ignore = true)
+    @Mapping(target = "deliveryLatitude", ignore = true)
+    @Mapping(target = "deliveryLongitude", ignore = true)
+    @Mapping(target = "deliveryDate", ignore = true)
+    @Mapping(target = "deliveryStart", ignore = true)
+    @Mapping(target = "deliveryEnd", ignore = true)
+    @Mapping(target = "deliveryTimezone", ignore = true)
     @Mapping(target = "items", ignore = true)
     Order toOrder(OrderRequest orderRequest);
 
@@ -34,6 +44,10 @@ public interface OrderMapper {
     @Mapping(target = "userId", source = "user.id")
     @Mapping(target = "orderDate", source = "orderDate")
     @Mapping(target = "status", source = "status")
+    @Mapping(target = "subtotal", expression = "java(SaleTotals.subtotal(order))")
+    @Mapping(target = "shippingAmount", expression = "java(SaleTotals.money(order.getShippingAmount()))")
+    @Mapping(target = "taxPercentage", expression = "java(SaleTotals.money(order.getTaxPercentage()))")
+    @Mapping(target = "taxAmount", expression = "java(SaleTotals.money(order.getTaxAmount()))")
     @Mapping(target = "totalPrice", expression = "java(totalPrice(order))")
     @Mapping(target = "items", source = "items")
     OrderResponse toOrderResponse(Order order);
@@ -43,9 +57,7 @@ public interface OrderMapper {
             return BigDecimal.ZERO;
         }
 
-        return order.getItems().stream()
-                .map(OrderItem::getTotalPrice)
-                .filter(total -> total != null)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        return SaleTotals.subtotal(order).add(SaleTotals.money(order.getShippingAmount()))
+                .add(SaleTotals.money(order.getTaxAmount()));
     }
 }

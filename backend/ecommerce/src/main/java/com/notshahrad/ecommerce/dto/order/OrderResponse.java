@@ -4,6 +4,8 @@ import com.notshahrad.ecommerce.enums.OrderStatus;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
 
 public record OrderResponse(
@@ -12,7 +14,22 @@ public record OrderResponse(
         Long userId,
         LocalDateTime orderDate,
         OrderStatus status,
+        BigDecimal subtotal,
+        BigDecimal shippingAmount,
+        BigDecimal taxPercentage,
+        BigDecimal taxAmount,
         BigDecimal totalPrice,
+        String deliveryName,
+        String deliveryEmail,
+        String deliveryAddress,
+        String deliveryCity,
+        String deliveryPostalCode,
+        BigDecimal deliveryLatitude,
+        BigDecimal deliveryLongitude,
+        LocalDate deliveryDate,
+        LocalTime deliveryStart,
+        LocalTime deliveryEnd,
+        String deliveryTimezone,
         List<OrderItemResponse> items
 ) {
 }

@@ -59,6 +59,9 @@ class OrderControllerTest {
                 LocalDateTime.now(),
                 OrderStatus.PENDING,
                 BigDecimal.TEN,
+                BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
+                BigDecimal.TEN,
+                null, null, null, null, null, null, null, null, null, null, null,
                 List.of()
         ));
 

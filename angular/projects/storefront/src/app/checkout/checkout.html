@@ -9,6 +9,7 @@
       <span class="checkout-success-icon" aria-hidden="true">✓</span>
       <h1 id="success-title">{{ copy.successTitle }}</h1>
       <p>{{ copy.simulated }}</p>
+      @if (finalTotal() !== null) { <p>{{ copy.total }}: <strong><bdi>{{ money(finalTotal()!) }}</bdi></strong></p> }
       <a routerLink="/products">{{ words.navbar.products }} <app-store-icon [name]="language === 'fa' ? 'left' : 'right'" [size]="17" /></a>
     </section>
   } @else {
@@ -28,7 +29,12 @@
               </li>
             }
           </ul>
-          <div class="checkout-subtotal"><strong>{{ words.cart.subtotal }}</strong><strong><bdi>{{ money(subtotal()) }}</bdi></strong></div>
+          @if (totals(); as amounts) {
+            <div class="checkout-subtotal"><span>{{ words.cart.subtotal }}</span><bdi>{{ money(amounts.subtotal) }}</bdi></div>
+            <div class="checkout-subtotal"><span>{{ copy.shipping }}</span><bdi>{{ money(amounts.shippingAmount) }}</bdi></div>
+            <div class="checkout-subtotal"><span>{{ copy.tax }} ({{ number(amounts.taxPercentage) }}%)</span><bdi>{{ money(amounts.taxAmount) }}</bdi></div>
+            <div class="checkout-subtotal"><strong>{{ copy.total }}</strong><strong><bdi>{{ money(amounts.totalPrice) }}</bdi></strong></div>
+          }
         } @else {
           <p>{{ words.cart.empty }}</p>
           <a routerLink="/products">{{ words.navbar.products }}</a>
@@ -44,11 +50,37 @@
             <input [name]="field.key" [type]="field.key === 'email' ? 'email' : 'text'" [attr.autocomplete]="field.autocomplete" [formControlName]="field.key" />
           </label>
         }
+        <div class="full delivery-location">
+          <h3>{{ copy.location }}</h3>
+          <p>{{ copy.locationHint }}</p>
+          <app-delivery-map [point]="location()" (pointChange)="location.set($event)" [label]="copy.location" [selectCenterLabel]="copy.selectCenter" [locateLabel]="copy.currentLocation" [mapErrorLabel]="copy.mapError" [locationErrorLabel]="copy.locationError" />
+        </div>
+        <div class="full delivery-schedule">
+          <h3>{{ copy.schedule }}</h3>
+          @if (availabilityLoading()) { <p role="status">{{ words.common.loading }}</p> }
+          @else if (availabilityError()) { <p role="alert">{{ copy.scheduleError }} <button type="button" class="delivery-retry" (click)="loadAvailability()">{{ copy.retry }}</button></p> }
+          @else if (!dates().length) { <p role="status">{{ copy.noDeliveryDates }}</p> }
+          @else {
+            <p class="delivery-zone"><bdi>{{ availability()?.timezone }}</bdi></p>
+            <label>{{ copy.deliveryDate }}
+              <select #dateSelect [value]="deliveryDate()" (change)="chooseDate(dateSelect.value)" required>
+                <option value="">{{ copy.chooseDate }}</option>
+                @for (day of dates(); track day.date) { <option [value]="day.date">{{ dateLabel(day.date) }}</option> }
+              </select>
+            </label>
+            <label>{{ copy.deliverySlot }}
+              <select #slotSelect [value]="slotKey()" (change)="slotKey.set(slotSelect.value)" [disabled]="!deliveryDate()" required>
+                <option value="">{{ copy.chooseSlot }}</option>
+                @for (slot of slots(); track key(slot)) { <option [value]="key(slot)">{{ slotLabel(slot) }}</option> }
+              </select>
+            </label>
+          }
+        </div>
         <label class="full privacy-acceptance">
           <input type="checkbox" formControlName="privacyPolicyAccepted" required />
           <span>{{ words.cart.acceptPrivacy }} <a routerLink="/privacy-policy" target="_blank" rel="noopener noreferrer">{{ words.cart.privacyPolicy }}</a></span>
         </label>
-        <button class="full" type="submit" [disabled]="form.invalid || loading() || checking() || !cart()?.items?.length">
+        <button class="full" type="submit" [disabled]="form.invalid || loading() || checking() || !cart()?.items?.length || !totals() || !locationValid() || !selectedSlot() || availabilityLoading()">
           {{ checking() ? copy.checking : copy.simulate }}
         </button>
       </form>
