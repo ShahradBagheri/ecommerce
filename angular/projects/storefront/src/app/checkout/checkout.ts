@@ -40,6 +40,7 @@ export class Checkout {
   ] as const;
   readonly form = inject(FormBuilder).nonNullable.group({
     name: ['', Validators.required], email: ['', Validators.email], address: ['', Validators.required], city: ['', Validators.required], zip: ['', Validators.required],
+    privacyPolicyAccepted: [false, Validators.requiredTrue],
   });
 
   constructor() {

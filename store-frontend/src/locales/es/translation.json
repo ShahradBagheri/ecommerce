@@ -113,6 +113,9 @@
     "backHome": "Volver al inicio"
   },
   "cart": {
+    "acceptPrivacy": "Acepto la",
+    "privacyPolicy": "Política de privacidad",
+    "privacyPlaceholder": "Página provisional: la tienda aún no ha publicado su política de privacidad.",
     "title": "Carrito",
     "close": "Cerrar carrito",
     "empty": "Tu carrito estÃ¡ vacÃ­o.",

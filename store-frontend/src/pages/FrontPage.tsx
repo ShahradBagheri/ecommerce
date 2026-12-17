@@ -7,6 +7,7 @@ import { useCart } from '../contexts/CartContext'
 import { useStoreSettings } from '../hooks/useStoreSettings'
 import { useTheme } from '../hooks/useTheme'
 import apiService from '../services/apiService'
+import MiniShowcase from '../components/MiniShowcase'
 import type { CategoryResponse, ProductCardResponse, ShowcaseItemResponse } from '../types/api'
 import './FrontPage.css'
 
@@ -79,6 +80,18 @@ export default function FrontPage() {
   const storeName = configuredName && configuredName !== 'default' ? configuredName : t('home.storeName')
   const logo = (theme === 'dark' ? settings?.darkLogoUrl : undefined) || settings?.logoUrl
   const number = new Intl.NumberFormat(language, { maximumFractionDigits: 2 })
+  const showcaseSlots: ShowcaseItemResponse[][] = []
+  let pendingMiniSlot: ShowcaseItemResponse[] | undefined
+  for (const item of showcase) {
+    if (item.mini && pendingMiniSlot) {
+      pendingMiniSlot.push(item)
+      pendingMiniSlot = undefined
+    } else {
+      const slot = [item]
+      showcaseSlots.push(slot)
+      if (item.mini) pendingMiniSlot = slot
+    }
+  }
   const shortcuts = categories.length
     ? categories.slice(0, 4).map((category, index) => {
       const pet = petLinks.find(link => link.name.test(category.name.trim()))
@@ -211,12 +224,17 @@ export default function FrontPage() {
           <section className="pet-section" aria-labelledby="pet-showcase-title">
             <div className="pet-section-head"><h2 id="pet-showcase-title">{t('home.showcase')}</h2></div>
             <div className="pet-showcase">
-              {showcase.map(item => (
-                <Link className="pet-showcase-card" key={item.id} to={showcaseLink(item)}>
-                  <img src={apiService.getImageUrl(item.imageUrl)} alt="" loading="lazy" />
-                  <span>{item.product?.name || item.subcategory?.name || item.category?.name || t('navbar.products')} <DirectionArrow size={17} /></span>
-                </Link>
-              ))}
+              {showcaseSlots.map(slot => {
+                const cards = slot.map(item => (
+                  <Link className="pet-showcase-card" key={item.id} to={showcaseLink(item)}>
+                    <img src={apiService.getImageUrl(item.imageUrl)} alt="" loading="lazy" />
+                    <span>{item.product?.name || item.subcategory?.name || item.category?.name || t('navbar.products')} <DirectionArrow size={17} /></span>
+                  </Link>
+                ))
+                return slot[0].mini
+                  ? <MiniShowcase key={slot[0].id}>{cards}</MiniShowcase>
+                  : <div className="pet-showcase-slot" key={slot[0].id}>{cards}</div>
+              })}
             </div>
           </section>
         )}
@@ -233,7 +251,7 @@ export default function FrontPage() {
       <nav className="pet-bottom-nav" aria-label={t('home.navigation')}>
         <Link to="/" aria-current="page"><House size={20} /><span>{t('navbar.home')}</span></Link>
         <Link to="/products"><Grid2X2 size={20} /><span>{t('navbar.products')}</span></Link>
-        <button type="button" onClick={openDrawer}><ShoppingBag size={20} /><span>{t('cart.title')}</span></button>
+        <button type="button" onClick={openDrawer}><ShoppingBag size={20} /><span>{t('cart.title')}</span>{itemCount > 0 && <span className="pet-cart-count">{number.format(itemCount)}</span>}</button>
         <Link to={accountLink}><UserRound size={20} /><span>{t('home.account')}</span></Link>
       </nav>
     </div>

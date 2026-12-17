@@ -113,6 +113,9 @@
     "backHome": "Back to home"
   },
   "cart": {
+    "acceptPrivacy": "I accept the",
+    "privacyPolicy": "Privacy policy",
+    "privacyPlaceholder": "Placeholder — the store has not published its privacy policy yet.",
     "title": "Shopping cart",
     "close": "Close cart",
     "empty": "Your cart is empty.",

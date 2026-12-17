@@ -44,7 +44,11 @@
             <input [name]="field.key" [type]="field.key === 'email' ? 'email' : 'text'" [attr.autocomplete]="field.autocomplete" [formControlName]="field.key" />
           </label>
         }
-        <button class="full" type="submit" [disabled]="loading() || checking() || !cart()?.items?.length">
+        <label class="full privacy-acceptance">
+          <input type="checkbox" formControlName="privacyPolicyAccepted" required />
+          <span>{{ words.cart.acceptPrivacy }} <a routerLink="/privacy-policy" target="_blank" rel="noopener noreferrer">{{ words.cart.privacyPolicy }}</a></span>
+        </label>
+        <button class="full" type="submit" [disabled]="form.invalid || loading() || checking() || !cart()?.items?.length">
           {{ checking() ? copy.checking : copy.simulate }}
         </button>
       </form>

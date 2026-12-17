@@ -66,13 +66,17 @@
     @if (mode === 'home' && showcases().length) {
       <section class="pet-section" [attr.aria-label]="copy.showcase">
         <div class="pet-showcase-banners">
-          @for (item of showcases(); track item.id) {
+          @for (slot of showcaseSlots(); track slot[0].id) {
+            <div class="pet-showcase-slot" [class.mini]="slot[0].mini">
+            @for (item of slot; track item.id) {
             <a class="pet-showcase-banner" [attr.aria-label]="item.product?.name || item.subcategory?.name || item.category?.name || words.navbar.products"
                [routerLink]="item.product ? ['/product', item.product.id] : ['/products']"
                [queryParams]="item.product ? null : item.subcategory ? { subcategory: item.subcategory.id } : { category: item.category?.id }">
               <span class="pet-product-open" aria-hidden="true"><app-store-icon [name]="arrow" [size]="18" /></span>
               <img [src]="imageUrl(item.imageUrl)" alt="" loading="lazy">
             </a>
+            }
+            </div>
           }
         </div>
       </section>
@@ -258,7 +262,7 @@
   <nav class="pet-bottom-nav" [class.has-current]="mode === 'home' || mode === 'catalog'" [style.--nav-index]="navIndex" [style.--nav-previous]="previousNavIndex" [attr.aria-label]="copy.navigation">
     <a routerLink="/" [attr.aria-current]="mode === 'home' ? 'page' : null"><app-store-icon name="house" /><span>{{ words.navbar.home }}</span></a>
     <a routerLink="/products" [attr.aria-current]="mode === 'catalog' ? 'page' : null"><app-store-icon name="grid" /><span>{{ words.navbar.products }}</span></a>
-    <button type="button" (click)="openCart(cartDialog)"><app-store-icon name="bag" /><span>{{ words.cart.title }}</span></button>
+    <button type="button" (click)="openCart(cartDialog)"><app-store-icon name="bag" /><span>{{ words.cart.title }}</span>@if (cartCount() > 0) { <span class="pet-cart-count">{{ number(cartCount()) }}</span> }</button>
     <a [routerLink]="account"><app-store-icon name="account" /><span>{{ copy.account }}</span></a>
   </nav>
 
@@ -293,7 +297,7 @@
     <nav class="pet-bottom-nav pet-cart-nav has-current" [style.--nav-index]="cartNavIndex()" [style.--nav-previous]="cartPreviousIndex()" [attr.aria-label]="copy.navigation">
       <a routerLink="/" (click)="cartDialog.close()"><app-store-icon name="house" /><span>{{ words.navbar.home }}</span></a>
       <a routerLink="/products" (click)="cartDialog.close()"><app-store-icon name="grid" /><span>{{ words.navbar.products }}</span></a>
-      <button type="button" aria-current="page" (click)="closeCart(cartDialog)"><app-store-icon name="bag" /><span>{{ words.cart.title }}</span></button>
+      <button type="button" aria-current="page" (click)="closeCart(cartDialog)"><app-store-icon name="bag" /><span>{{ words.cart.title }}</span>@if (cartCount() > 0) { <span class="pet-cart-count">{{ number(cartCount()) }}</span> }</button>
       <a [routerLink]="account" (click)="cartDialog.close()"><app-store-icon name="account" /><span>{{ copy.account }}</span></a>
     </nav>
   </dialog>

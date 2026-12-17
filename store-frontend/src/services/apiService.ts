@@ -303,8 +303,11 @@ class ApiService {
     });
   }
 
-  async checkCheckoutStock(): Promise<CartResponse> {
-    return this.request<CartResponse>('/cart/me/check-stock', { method: 'POST' });
+  async checkCheckoutStock(privacyPolicyAccepted: boolean): Promise<CartResponse> {
+    return this.request<CartResponse>('/cart/me/check-stock', {
+      method: 'POST',
+      body: JSON.stringify({ privacyPolicyAccepted }),
+    });
   }
 
   async getCart(username?: string): Promise<CartResponse> {

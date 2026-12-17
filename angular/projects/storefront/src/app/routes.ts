@@ -10,6 +10,7 @@ export const routes: Routes = [
   { path: 'signup', canActivate: [guestGuard], data: { signup: true }, loadComponent: accountForm },
   { path: 'profile', canActivate: [customerGuard], loadComponent: () => import('./account/profile').then(m => m.Profile) },
   { path: 'checkout', title: 'Checkout', canActivate: [customerGuard], loadComponent: () => import('./checkout/checkout').then(m => m.Checkout) },
+  { path: 'privacy-policy', title: 'Privacy policy', loadComponent: () => import('./checkout/privacy-policy').then(m => m.PrivacyPolicy) },
   { path: 'about', data: { page: 'about' }, loadComponent: () => import('./store/store-info').then(m => m.StoreInfo) },
   { path: 'contact', data: { page: 'contact' }, loadComponent: () => import('./store/store-info').then(m => m.StoreInfo) },
   { path: '', pathMatch: 'full', title: 'بلوبری | Blueberry', loadComponent: store },

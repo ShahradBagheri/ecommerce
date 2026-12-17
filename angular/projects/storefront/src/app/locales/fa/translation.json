@@ -173,6 +173,9 @@
     "checkError": "ثبت سفارش ممکن نشد. اطلاعات و سبد خرید را بررسی کنید."
   },
   "cart": {
+    "acceptPrivacy": "می‌پذیرم:",
+    "privacyPolicy": "سیاست حفظ حریم خصوصی",
+    "privacyPlaceholder": "صفحه موقت — فروشگاه هنوز سیاست حفظ حریم خصوصی خود را منتشر نکرده است.",
     "decreaseQuantity": "کاهش تعداد",
     "increaseQuantity": "افزایش تعداد",
     "remove": "حذف",

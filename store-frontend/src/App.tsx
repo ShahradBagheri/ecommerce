@@ -16,7 +16,7 @@ import CheckoutPage from './pages/CheckoutPage'
 import ProfilePage from './pages/ProfilePage'
 
 function App(): ReactElement {
-  const { i18n } = useTranslation()
+  const { i18n, t } = useTranslation()
 
   useEffect(() => {
     const htmlElement = document.documentElement
@@ -39,6 +39,7 @@ function App(): ReactElement {
           <Route path="/products" element={<SearchProductsPage />} />
           <Route path="/search" element={<SearchProductsPage />} />
           <Route path="/checkout" element={<CheckoutPage />} />
+          <Route path="/privacy-policy" element={<section className="max-w-3xl mx-auto p-6 text-gray-900 dark:text-white"><h1 className="text-3xl font-bold mb-4">{t('cart.privacyPolicy')}</h1><p>{t('cart.privacyPlaceholder')}</p></section>} />
           <Route path="/profile" element={<ProfilePage />} />
         </Route>
 

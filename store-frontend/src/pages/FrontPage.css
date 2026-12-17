@@ -263,10 +263,14 @@
 .pet-product-image { display: grid; place-items: center; overflow: hidden; background: #fff; }
 .pet-product-image img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
 
-.pet-showcase { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; }
-.pet-showcase-card { overflow: hidden; border: 1px solid var(--pet-line); border-radius: 20px; background: var(--pet-surface); }
-.pet-showcase-card img { width: 100%; aspect-ratio: 2 / 1; object-fit: cover; }
-.pet-showcase-card span { display: flex; justify-content: space-between; gap: 10px; padding: 12px; font-weight: 700; }
+.pet-showcase { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.pet-showcase-slot { display: grid; grid-template-columns: minmax(0, 1fr); aspect-ratio: 2 / 1; gap: 12px; min-width: 0; }
+.pet-showcase-slot.mini { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pet-showcase-card { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-width: 0; min-height: 0; overflow: hidden; border: 1px solid var(--pet-line); border-radius: 20px; background: var(--pet-surface); }
+.pet-showcase-card img { width: 100%; height: 100%; min-height: 0; object-fit: cover; }
+.pet-showcase-card span { display: flex; justify-content: space-between; gap: 6px; padding: 8px; font-size: .85rem; font-weight: 700; overflow-wrap: anywhere; }
+@media (min-width: 640px) { .pet-showcase { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 900px) { .pet-showcase { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
 .pet-footer {
   display: flex;
@@ -298,6 +302,7 @@
   box-shadow: 0 7px 22px #19262e38;
 }
 .pet-bottom-nav :is(a, button) {
+  position: relative;
   display: grid;
   place-content: center;
   justify-items: center;

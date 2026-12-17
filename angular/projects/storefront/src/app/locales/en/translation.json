@@ -171,6 +171,9 @@
     "checkError": "Your order could not be placed. Check your details and cart and try again."
   },
   "cart": {
+    "acceptPrivacy": "I accept the",
+    "privacyPolicy": "Privacy policy",
+    "privacyPlaceholder": "Placeholder — the store has not published its privacy policy yet.",
     "decreaseQuantity": "Decrease quantity",
     "increaseQuantity": "Increase quantity",
     "remove": "Remove",

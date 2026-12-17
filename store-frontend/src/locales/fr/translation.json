@@ -113,6 +113,9 @@
     "backHome": "Retour à l'accueil"
   },
   "cart": {
+    "acceptPrivacy": "J’accepte la",
+    "privacyPolicy": "Politique de confidentialité",
+    "privacyPlaceholder": "Page provisoire : la boutique n’a pas encore publié sa politique de confidentialité.",
     "title": "Panier",
     "close": "Fermer le panier",
     "empty": "Votre panier est vide.",

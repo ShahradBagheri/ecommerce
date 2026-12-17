@@ -171,6 +171,9 @@
     "checkError": "Impossible de passer la commande. Vérifiez vos informations et votre panier."
   },
   "cart": {
+    "acceptPrivacy": "J’accepte la",
+    "privacyPolicy": "Politique de confidentialité",
+    "privacyPlaceholder": "Page provisoire : la boutique n’a pas encore publié sa politique de confidentialité.",
     "decreaseQuantity": "Diminuer la quantité",
     "increaseQuantity": "Augmenter la quantité",
     "remove": "Supprimer",

@@ -11,6 +11,9 @@ h2 { margin: 0 0 18px; font-size: 1.15rem; font-weight: 800; }
 form { display: grid; gap: 15px; }
 label { min-width: 0; color: #344a55; font-size: .85rem; font-weight: 700; }
 input { display: block; width: 100%; margin-block-start: 6px; border: 1px solid #dfe8ec; border-radius: 12px; background: #fbfcfd; padding: 11px 13px; font-weight: 400; }
+.privacy-acceptance { display: flex; align-items: center; gap: 8px; }
+.privacy-acceptance input { width: auto; margin: 0; accent-color: #245c76; }
+.privacy-acceptance a { color: #245c76; text-decoration: underline; }
 :is(input, a, button):focus-visible { outline: 2px solid #3884ad; outline-offset: 3px; }
 button { min-height: 48px; border-radius: 13px; background: #245c76; color: #fff; font-weight: 700; }
 button:disabled { opacity: .55; cursor: not-allowed; }

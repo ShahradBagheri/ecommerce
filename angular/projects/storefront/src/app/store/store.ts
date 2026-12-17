@@ -86,6 +86,21 @@ export class Store implements AfterViewInit {
   readonly newest = signal<ProductCardResponse[]>([]);
   readonly subcategoryShelves = signal<ProductShelf[]>([]);
   readonly showcases = signal<ShowcaseItemResponse[]>([]);
+  readonly showcaseSlots = computed(() => {
+    const slots: ShowcaseItemResponse[][] = [];
+    let pendingMiniSlot: ShowcaseItemResponse[] | undefined;
+    for (const item of this.showcases()) {
+      if (item.mini && pendingMiniSlot) {
+        pendingMiniSlot.push(item);
+        pendingMiniSlot = undefined;
+      } else {
+        const slot = [item];
+        slots.push(slot);
+        if (item.mini) pendingMiniSlot = slot;
+      }
+    }
+    return slots;
+  });
   readonly heroColor = signal('#d1ecfb');
   readonly heroInk = signal('#172a35');
   readonly heroImageRatio = signal(1.5);
@@ -157,6 +172,7 @@ export class Store implements AfterViewInit {
   readonly cartSubtotal = computed(() => this.cart()?.items.reduce((total, item) => total + (item.pricePerUnit ?? 0) * item.quantity, 0) ?? 0);
 
   constructor() {
+    this.loadCart();
     this.read<StoreSettings>('/store-settings/load').subscribe(settings => this.settings.set(settings));
     if (this.mode === 'home') {
       this.read<CategoryResponse[]>('/category/all').subscribe(items =>
@@ -379,6 +395,10 @@ export class Store implements AfterViewInit {
     this.cartNavIndex.set(2);
     dialog.classList.remove('closing');
     dialog.showModal();
+    this.loadCart();
+  }
+
+  private loadCart(): void {
     if (!this.signedIn || this.cartLoading()) return;
     this.cartLoading.set(true);
     this.cartError.set(false);

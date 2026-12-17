@@ -308,11 +308,13 @@
 
 .pet-showcase-banners { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 @media (min-width: 900px) { .pet-showcase-banners { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; } }
+.pet-showcase-slot { display: grid; grid-template-columns: minmax(0, 1fr); aspect-ratio: 2 / 1; gap: 12px; min-width: 0; }
+.pet-showcase-slot.mini { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .pet-showcase-banner {
   position: relative;
   display: block;
   min-width: 0;
-  aspect-ratio: 2 / 1;
+  min-height: 0;
   overflow: hidden;
   border-radius: 21px;
   color: #fff !important;
@@ -365,7 +367,7 @@
   transition: background-color .2s ease, color .2s ease, transform .2s ease;
 }
 .pet-bottom-nav :is(a, button):active { transform: scale(.9); }
-.pet-bottom-nav :is(a, button) span { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.pet-bottom-nav :is(a, button) span:not(.pet-cart-count) { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 .pet-bottom-nav.has-current::before {
   content: '';
   position: absolute;

@@ -56,11 +56,12 @@ public class CartController {
         this.stocks = stocks;
     }
 
-    public record CheckoutRequest(String name, String email, String address, String city, String zip) {}
+    public record CheckoutRequest(String name, String email, String address, String city, String zip, Boolean privacyPolicyAccepted) {}
 
     @PostMapping("/me/checkout")
     @Transactional(isolation = Isolation.SERIALIZABLE)
     public ResponseEntity<OrderResponse> checkout(@RequestBody CheckoutRequest request, Principal principal) {
+        requirePrivacyAcceptance(request.privacyPolicyAccepted());
         User user = getAuthenticatedUser(principal);
         Cart cart = cartService.findByUser(user)
                 .filter(current -> !current.getCartItems().isEmpty())
@@ -155,7 +156,8 @@ public class CartController {
 
     @PostMapping("/me/check-stock")
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public ResponseEntity<CartResponse> checkCheckoutStock(Principal principal) {
+    public ResponseEntity<CartResponse> checkCheckoutStock(@RequestBody(required = false) PrivacyAcceptance request, Principal principal) {
+        requirePrivacyAcceptance(request == null ? null : request.privacyPolicyAccepted());
         Cart cart = cartService.findByUser(getAuthenticatedUser(principal))
                 .filter(current -> !current.getCartItems().isEmpty())
                 .orElseThrow(() -> new IllegalArgumentException("Cart is empty"));
@@ -226,6 +228,14 @@ public class CartController {
         clearCartItems(cart);
 
         return ResponseEntity.ok(cartMapper.toCartResponse(cart));
+    }
+
+    public record PrivacyAcceptance(Boolean privacyPolicyAccepted) {}
+
+    private void requirePrivacyAcceptance(Boolean accepted) {
+        if (!Boolean.TRUE.equals(accepted)) {
+            throw new IllegalArgumentException("Privacy policy acceptance is required");
+        }
     }
 
     private User getAuthenticatedUser(Principal principal) {

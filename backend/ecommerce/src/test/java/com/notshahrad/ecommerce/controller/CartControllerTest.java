@@ -68,12 +68,25 @@ class CartControllerTest {
     void checkoutRechecksInventoryAfterAnAdminAdjustment() {
         when(carts.findByUser(cart.getUser())).thenReturn(Optional.of(cart));
         line(7L, variant);
-        assertThat(controller.checkCheckoutStock(principal).getStatusCode().is2xxSuccessful()).isTrue();
+        assertThat(controller.checkCheckoutStock(new CartController.PrivacyAcceptance(true), principal).getStatusCode().is2xxSuccessful()).isTrue();
         product.getStock().setQuantity(BigDecimal.ONE.negate());
-        assertThatThrownBy(() -> controller.checkCheckoutStock(principal)).hasMessageContaining("available stock");
+        assertThatThrownBy(() -> controller.checkCheckoutStock(new CartController.PrivacyAcceptance(true), principal)).hasMessageContaining("available stock");
         product.setProductStockType(ProductStockType.VARIANT);
         variant.setStock(product.getStock());
-        assertThatThrownBy(() -> controller.checkCheckoutStock(principal)).hasMessageContaining("available stock");
+        assertThatThrownBy(() -> controller.checkCheckoutStock(new CartController.PrivacyAcceptance(true), principal)).hasMessageContaining("available stock");
+    }
+
+    @Test
+    void checkoutRejectsMissingOrUncheckedPrivacyAcceptance() throws Exception {
+        var mapper = new ObjectMapper();
+        for (String json : List.of("{}", "{\"privacyPolicyAccepted\":false}", "{\"privacyPolicyAccepted\":null}")) {
+            var request = mapper.readValue(json, CartController.CheckoutRequest.class);
+            assertThatThrownBy(() -> controller.checkout(request, principal)).hasMessageContaining("Privacy policy acceptance");
+            var acceptance = mapper.readValue(json, CartController.PrivacyAcceptance.class);
+            assertThatThrownBy(() -> controller.checkCheckoutStock(acceptance, principal)).hasMessageContaining("Privacy policy acceptance");
+        }
+        assertThatThrownBy(() -> controller.checkCheckoutStock(null, principal)).hasMessageContaining("Privacy policy acceptance");
+        verifyNoInteractions(orders, stocks);
     }
 
     @Test
@@ -83,7 +96,7 @@ class CartControllerTest {
         line(7L, variant);
         when(stocks.reserveForCheckout(9L, BigDecimal.valueOf(5))).thenReturn(1);
         when(orders.saveAndFlush(any())).thenAnswer(invocation -> invocation.getArgument(0));
-        controller.checkout(new CartController.CheckoutRequest("Customer", "", "Street", "City", "123"), principal);
+        controller.checkout(new CartController.CheckoutRequest("Customer", "", "Street", "City", "123", true), principal);
         var saved = org.mockito.ArgumentCaptor.forClass(Order.class);
         verify(orders).saveAndFlush(saved.capture());
         assertThat(saved.getValue().getItems()).hasSize(1);
@@ -97,7 +110,7 @@ class CartControllerTest {
         product.getStock().setId(9L);
         line(7L, variant);
         assertThatThrownBy(() -> controller.checkout(
-                new CartController.CheckoutRequest("Customer", "", "Street", "City", "123"), principal))
+                new CartController.CheckoutRequest("Customer", "", "Street", "City", "123", true), principal))
                 .hasMessageContaining("available stock");
         verify(orders, never()).saveAndFlush(any());
         assertThat(cart.getCartItems()).hasSize(1);

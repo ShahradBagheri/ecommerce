@@ -79,7 +79,9 @@ it('shows the signed-in cart and checks stock only with a valid checkout form', 
   http.expectOne(base + '/cart/me').flush(cart);
   expect(checkout.form.controls.address.value).toBe('Main Street');
   harness.detectChanges();
-  expect(harness.routeNativeElement?.querySelectorAll('input')).toHaveLength(5);
+  expect(harness.routeNativeElement?.querySelectorAll('input')).toHaveLength(6);
+  expect(harness.routeNativeElement?.querySelector<HTMLInputElement>('input[type=checkbox]')?.checked).toBe(false);
+  expect(harness.routeNativeElement?.querySelector('a[href="/privacy-policy"]')).not.toBeNull();
   expect(harness.routeNativeElement?.textContent).toContain('Pet food');
   expect(harness.routeNativeElement?.textContent).toContain('$10');
   checkout.form.controls.email.setValue('bad');
@@ -87,9 +89,13 @@ it('shows the signed-in cart and checks stock only with a valid checkout form', 
   http.expectNone(base + '/cart/me/checkout');
   checkout.form.patchValue({ email: 'customer@example.com', city: 'City', zip: '12345' });
   checkout.submit();
+  http.expectNone(base + '/cart/me/checkout');
+  checkout.form.controls.privacyPolicyAccepted.setValue(true);
+  checkout.submit();
   const request = http.expectOne(base + '/cart/me/checkout');
   expect(request.request.method).toBe('POST');
   expect(request.request.body.address).toBe('Main Street');
+  expect(request.request.body.privacyPolicyAccepted).toBe(true);
   request.flush({ id: 1, orderNumber: 'ORD-1' });
   harness.detectChanges();
   expect(harness.routeNativeElement?.textContent).toContain('Order placed successfully');

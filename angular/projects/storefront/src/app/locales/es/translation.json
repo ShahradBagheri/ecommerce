@@ -171,6 +171,9 @@
     "checkError": "No se pudo realizar el pedido. Revisa tus datos y tu carrito."
   },
   "cart": {
+    "acceptPrivacy": "Acepto la",
+    "privacyPolicy": "Política de privacidad",
+    "privacyPlaceholder": "Página provisional: la tienda aún no ha publicado su política de privacidad.",
     "decreaseQuantity": "Reducir cantidad",
     "increaseQuantity": "Aumentar cantidad",
     "remove": "Eliminar",
