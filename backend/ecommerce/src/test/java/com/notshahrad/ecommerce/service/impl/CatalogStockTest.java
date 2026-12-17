@@ -4,6 +4,10 @@ import com.notshahrad.ecommerce.entity.*;
 import com.notshahrad.ecommerce.enums.ProductStockType;
 import com.notshahrad.ecommerce.repository.ProductRepository;
 import com.notshahrad.ecommerce.dto.product.ProductMapper;
+import com.notshahrad.ecommerce.dto.product.ProductCardFilter;
+import com.notshahrad.ecommerce.dto.product.ProductCard;
+import com.notshahrad.ecommerce.enums.ProductSortType;
+import com.notshahrad.ecommerce.enums.OrderStatus;
 import com.notshahrad.ecommerce.service.ProductVariantService;
 import com.notshahrad.ecommerce.service.SubcategoryService;
 import com.notshahrad.ecommerce.service.UnitService;
@@ -19,6 +23,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Optional;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -86,6 +91,83 @@ class CatalogStockTest {
         assertThat(em.find(Product.class, product.getId()).getProductStockType()).isEqualTo(ProductStockType.VARIANT);
         assertThat(stocks.findByProductVariant(small.getId()).getQuantity()).isEqualByComparingTo("7.50");
         assertThat(stocks.findByProductVariant(large.getId()).getQuantity()).isZero();
+    }
+
+    @Test
+    void assignsChangesAndRemovesBrandWhileSanitizingDescription() {
+        Category category = new Category(); em.persist(category);
+        Subcategory subcategory = new Subcategory(); subcategory.setCategory(category); em.persist(subcategory);
+        Unit unit = new Unit(); em.persist(unit);
+        Brand first = brand("first", 2);
+        Brand second = brand("second", 1);
+        when(units.findById(unit.getId())).thenReturn(Optional.of(unit));
+        when(subcategories.findById(subcategory.getId())).thenReturn(Optional.of(subcategory));
+
+        Product product = new Product(); product.setName("Food"); product.setBaseUnit(unit);
+        product.setSubcategory(subcategory); product.setProductStockType(ProductStockType.VARIANT);
+        product.setBrand(first); product.setDescriptionFormatted(true);
+        product.setDescription("<b>Food</b><img src=x onerror=alert(1)>");
+        Product saved = productService.save(product);
+        assertThat(saved.getDescription()).isEqualTo("<b>Food</b>");
+        assertThat(saved.getBrand().getId()).isEqualTo(first.getId());
+
+        Product update = new Product(); update.setId(saved.getId()); update.setName("Food");
+        update.setBaseUnit(unit); update.setSubcategory(subcategory); update.setProductStockType(ProductStockType.VARIANT);
+        update.setDescription("Legacy description");
+        assertThat(productService.update(update).getBrand().getId()).isEqualTo(first.getId());
+        update.setBrand(second);
+        assertThat(productService.update(update).getBrand().getId()).isEqualTo(second.getId());
+        Brand none = new Brand(); none.setId(0L); update.setBrand(none);
+        assertThat(productService.update(update).getBrand()).isNull();
+    }
+
+    @Test
+    void ranksSoldProductsBeforePaginationAndFiltersMultipleBrands() {
+        Category category = new Category(); em.persist(category);
+        Subcategory subcategory = new Subcategory(); subcategory.setCategory(category); em.persist(subcategory);
+        Brand first = brand("first", 2);
+        Brand second = brand("second", 1);
+        Product a = product(subcategory, first, "A");
+        Product b = product(subcategory, second, "B");
+        Product c = product(subcategory, null, "C");
+        ProductVariant av = variant(a, 1, 1, 4);
+        ProductVariant bv = variant(b, 1, 1, 4);
+        ProductVariant cv = variant(c, 1, 1, 4);
+        sale(av, 2, OrderStatus.CONFIRMED);
+        sale(av, 50, OrderStatus.CANCELLED);
+        sale(bv, 7, OrderStatus.DELIVERED);
+        sale(cv, 100, OrderStatus.CANCELLED);
+        em.flush(); em.clear();
+
+        var best = new ProductCardFilter(null, subcategory.getId(), category.getId(), ProductSortType.TOP_SELLERS,
+                List.of(first.getId(), second.getId()), null, true);
+        var page = products.findProductCard(best, PageRequest.of(0, 1));
+        assertThat(page.getTotalElements()).isEqualTo(2);
+        assertThat(page.getContent()).extracting(ProductCard::productId).containsExactly(b.getId());
+        assertThat(products.findProductCard(best, PageRequest.of(1, 1)).getContent())
+                .extracting(ProductCard::productId).containsExactly(a.getId());
+        var related = new ProductCardFilter(null, subcategory.getId(), null, null, null, a.getId(), false);
+        assertThat(products.findProductCard(related, PageRequest.of(0, 10)).getContent())
+                .extracting(ProductCard::productId).containsExactly(b.getId(), c.getId());
+        var allBest = new ProductCardFilter(null, null, null, ProductSortType.TOP_SELLERS, null, null, true);
+        assertThat(products.findProductCard(allBest, PageRequest.of(0, 10)).getContent())
+                .extracting(ProductCard::productId).containsExactly(b.getId(), a.getId());
+    }
+
+    private Brand brand(String name, long priority) {
+        Brand brand = new Brand(); brand.setName(name); brand.setNormalizedName(name);
+        brand.setImageUrl("/uploads/logo.png"); brand.setPriority(priority); em.persist(brand); return brand;
+    }
+
+    private Product product(Subcategory subcategory, Brand brand, String name) {
+        Product product = new Product(); product.setName(name); product.setSubcategory(subcategory);
+        product.setBrand(brand); product.setProductStockType(ProductStockType.VARIANT); em.persist(product); return product;
+    }
+
+    private void sale(ProductVariant variant, long quantity, OrderStatus status) {
+        Order order = new Order(); order.setStatus(status);
+        OrderItem item = new OrderItem(); item.setOrder(order); item.setProductVariant(variant); item.setQuantity(quantity);
+        order.getItems().add(item); em.persist(order);
     }
 
     @Test

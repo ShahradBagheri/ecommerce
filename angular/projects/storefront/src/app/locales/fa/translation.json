@@ -54,6 +54,7 @@
     "categories": "دسته‌بندی‌ها"
   },
   "product": {
+    "relatedProducts": "محصولات مرتبط",
     "title": "محصولات",
     "addToCart": "افزودن به سبد",
     "addingToCart": "در حال افزودن...",
@@ -73,6 +74,7 @@
     "relatedProduct": "محصول {{number}}"
   },
   "search": {
+    "brands": "برندها",
     "placeholder": "جستجوی محصولات...",
     "search": "جستجو",
     "productName": "نام محصول",

@@ -9,5 +9,7 @@ public record ProductResponse(Long id,
                               Long baseUnitId,
                               Long subCategoryId,
                               ProductStockType productStockType,
-                              Long priority) {
+                              Long priority,
+                              Long brandId,
+                              String descriptionHtml) {
 }

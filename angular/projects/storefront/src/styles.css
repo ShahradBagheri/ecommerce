@@ -11,3 +11,12 @@ input, button { font: inherit; }
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0s; }
 }
+
+.rich-description { overflow-wrap: anywhere; }
+.rich-description :is(p, div, ul, ol) { margin-block: .5em; }
+.rich-description ul { list-style: disc; padding-inline-start: 1.5em; }
+.rich-description ol { list-style: decimal; padding-inline-start: 1.5em; }
+.rich-description :is(h1,h2,h3,h4,h5,h6) { font-weight: 700; margin-block: .6em .3em; }
+.rich-description h1 { font-size: 1.6em; }
+.rich-description h2 { font-size: 1.4em; }
+.rich-description h3 { font-size: 1.2em; }

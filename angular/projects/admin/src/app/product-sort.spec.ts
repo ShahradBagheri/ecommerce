@@ -9,7 +9,7 @@ import { Products } from './products';
 it('sorts filtered products on the server and toggles direction', async () => {
   TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), { provide: API_BASE, useValue: 'http://api.test' }] });
   const fixture = TestBed.createComponent(Products); const http = TestBed.inject(HttpTestingController);
-  for (const path of ['category', 'subcategory', 'unit']) http.expectOne(`http://api.test/${path}/all`).flush([]);
+  for (const path of ['category', 'subcategory', 'unit', 'brand']) http.expectOne(`http://api.test/${path}/all`).flush([]);
   http.expectOne(request => request.url === 'http://api.test/product/search').flush({ content: [], totalElements: 0, totalPages: 0 });
   await fixture.whenStable();
   vi.useFakeTimers();

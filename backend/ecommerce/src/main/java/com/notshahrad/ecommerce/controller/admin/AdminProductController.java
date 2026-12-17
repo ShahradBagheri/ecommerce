@@ -49,7 +49,9 @@ public class AdminProductController {
             @RequestParam Long subCategoryId,
             @RequestParam ProductStockType productStockType,
             @RequestParam(required = false) MultipartFile image,
-            @RequestParam Long priority) throws IOException {
+            @RequestParam Long priority,
+            @RequestParam(required = false) Long brandId,
+            @RequestParam(defaultValue = "false") boolean descriptionFormatted) throws IOException {
 
         String imageUrl = null;
         if (image != null && !image.isEmpty()) {
@@ -58,6 +60,7 @@ public class AdminProductController {
 
         SaveProductRequest request = new SaveProductRequest(name, description, imageUrl, baseUnitId, subCategoryId, productStockType, priority);
         Product product = productMapper.saveProductRequestToProduct(request);
+        configureProduct(product, brandId, descriptionFormatted);
         Product saved = productService.save(product);
         ProductResponse productResponse = productMapper.productToProductResponse(saved);
         return ResponseEntity.ok().body(productResponse);
@@ -72,7 +75,9 @@ public class AdminProductController {
             @RequestParam Long subCategoryId,
             @RequestParam ProductStockType productStockType,
             @RequestParam(required = false) MultipartFile image,
-            @RequestParam Long priority) throws IOException {
+            @RequestParam Long priority,
+            @RequestParam(required = false) Long brandId,
+            @RequestParam(defaultValue = "false") boolean descriptionFormatted) throws IOException {
 
         String imageUrl = null;
         if (image != null && !image.isEmpty()) {
@@ -81,9 +86,19 @@ public class AdminProductController {
 
         UpdateProductRequest request = new UpdateProductRequest(id, name, description, imageUrl, baseUnitId, subCategoryId, productStockType,priority);
         Product product = productMapper.updateProductRequestToProduct(request);
+        configureProduct(product, brandId, descriptionFormatted);
         Product updated = productService.update(product);
         ProductResponse productResponse = productMapper.productToProductResponse(updated);
         return ResponseEntity.ok().body(productResponse);
+    }
+
+    private void configureProduct(Product product, Long brandId, boolean formatted) {
+        product.setDescriptionFormatted(formatted);
+        if (brandId != null) {
+            var brand = new com.notshahrad.ecommerce.entity.Brand();
+            brand.setId(brandId);
+            product.setBrand(brand);
+        }
     }
 
     @DeleteMapping("/{id}")

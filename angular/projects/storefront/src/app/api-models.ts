@@ -71,7 +71,11 @@ export interface OrderResponse {
 }
 
 // Product Types
+export interface BrandResponse { id: number; name: string; imageUrl: string; priority: number; }
+
 export interface ProductResponse {
+  brandId?: number | null;
+  descriptionHtml?: string;
   id: number;
   name: string;
   description?: string;
@@ -130,6 +134,7 @@ export enum ProductSortType {
 }
 
 export interface ProductCardFilter {
+  brandIds?: number[];
   name?: string;
   subcategoryId?: number;
   categoryId?: number;
@@ -137,6 +142,8 @@ export interface ProductCardFilter {
 }
 
 export interface ProductDetailsResponse {
+  brand?: BrandResponse | null;
+  descriptionHtml?: string;
   id: number;
   name: string;
   description: string;

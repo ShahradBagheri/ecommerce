@@ -43,6 +43,7 @@ public class SecurityConfig {
                 )
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.GET,
+                                "/brand/all",
                                 "/product/card",
                                 "/product/card/**",
                                 "/product/all",

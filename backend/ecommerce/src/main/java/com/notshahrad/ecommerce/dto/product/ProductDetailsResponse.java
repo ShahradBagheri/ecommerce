@@ -13,5 +13,7 @@ public record ProductDetailsResponse(Long id,
                                      Long subCategoryId,
                                      ProductStockType stockType,
                                      BigDecimal stock,
-                                     List<ProductVariantDetailsResponse> productVariantDetails) {
+                                     List<ProductVariantDetailsResponse> productVariantDetails,
+                                     com.notshahrad.ecommerce.dto.brand.BrandResponse brand,
+                                     String descriptionHtml) {
 }

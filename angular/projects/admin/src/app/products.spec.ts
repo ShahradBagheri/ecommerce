@@ -10,13 +10,13 @@ it('loads product options and submits a multipart product with the selected imag
   TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([]), { provide: API_BASE, useValue: 'http://api.test' }] });
   const fixture = TestBed.createComponent(Products);
   const http = TestBed.inject(HttpTestingController);
-  for (const path of ['category', 'subcategory', 'unit']) http.expectOne(`http://api.test/${path}/all`).flush([]);
+  for (const path of ['category', 'subcategory', 'unit', 'brand']) http.expectOne(`http://api.test/${path}/all`).flush([]);
   const search = http.expectOne(request => request.url === 'http://api.test/product/search');
   expect(search.request.params.get('size')).toBe('20');
   search.flush({ content: [], totalElements: 0, totalPages: 0 });
   await fixture.whenStable();
   const component = fixture.componentInstance;
-  component.form = { name:'  Tea ', description:' Green ', baseUnitId:2, subCategoryId:3, productStockType:'SHARED', priority:4 };
+  component.form = { name:'  Tea ', description:'<b>Green</b>', brandId:7, baseUnitId:2, subCategoryId:3, productStockType:'SHARED', priority:4 };
   component.file = new File(['image'], 'tea.png', { type:'image/png' });
   const saving = component.save();
   const request = http.expectOne('http://api.test/admin/product/save');
@@ -24,6 +24,9 @@ it('loads product options and submits a multipart product with the selected imag
   const body = request.request.body as FormData;
   expect(body.get('name')).toBe('Tea');
   expect(body.get('baseUnitId')).toBe('2');
+  expect(body.get('brandId')).toBe('7');
+  expect(body.get('descriptionFormatted')).toBe('true');
+  expect(body.get('description')).toBe('<b>Green</b>');
   expect((body.get('image') as File).name).toBe('tea.png');
   request.flush({ id: 1 });
   await Promise.resolve();

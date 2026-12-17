@@ -53,6 +53,7 @@
     "aboutUs": "About Us"
   },
   "product": {
+    "relatedProducts": "Related products",
     "title": "Products",
     "addToCart": "Add to Cart",
     "addingToCart": "Adding...",
@@ -72,6 +73,7 @@
     "relatedProduct": "Product {{number}}"
   },
   "search": {
+    "brands": "Brands",
     "placeholder": "Search products...",
     "search": "Search",
     "productName": "Product name",

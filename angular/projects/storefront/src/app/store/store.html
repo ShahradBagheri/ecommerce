@@ -128,8 +128,16 @@
         <div class="pet-filter-field"><span>{{ words.search.category }}</span><app-store-select [label]="words.search.category" [options]="categoryOptions()" [value]="draftCategory()" (valueChange)="draftCategory.set($event); draftSubcategory.set('')" /></div>
         <div class="pet-filter-field"><span>{{ words.search.subcategory }}</span><app-store-select [label]="words.search.subcategory" [options]="subcategoryOptions()" [value]="draftSubcategory()" (valueChange)="draftSubcategory.set($event)" /></div>
         <div class="pet-filter-field"><span>{{ copy.sort }}</span><app-store-select [label]="copy.sort" [options]="sortOptions" [value]="draftSort()" (valueChange)="draftSort.set($event)" /></div>
+        @if (brands().length) {
+          <fieldset class="pet-filter-field pet-brand-filter"><legend>{{ words.search.brands }}</legend>
+            @for (brand of brands(); track brand.id) {
+              <label><input type="checkbox" [checked]="draftBrands().includes(brand.id)" (change)="toggleBrand(brand.id, $any($event.target).checked)" /> {{ brand.name }}</label>
+            }
+            <button type="button" class="pet-filter-clear" (click)="draftBrands.set([])">{{ words.search.clear }}</button>
+          </fieldset>
+        }
           <button type="button" class="pet-action" (click)="applyFilters(filterDialog)">{{ copy.apply }}</button>
-          <button type="button" class="pet-filter-clear" (click)="draftCategory.set(''); draftSubcategory.set(''); draftSort.set('')">{{ words.search.clear }}</button>
+          <button type="button" class="pet-filter-clear" (click)="draftCategory.set(''); draftSubcategory.set(''); draftSort.set(''); draftBrands.set([])">{{ words.search.clear }}</button>
         </div>
       </dialog>
       @if (catalogLoading()) {
@@ -145,9 +153,51 @@
       }
     }
 
+    @if (mode === 'product') {
+      @if (product(); as item) {
+        <article class="pet-detail">
+          @let selected = selectedVariant();
+          @let outOfStock = selected !== undefined && maxQuantity(selected) === 0;
+          <div class="pet-detail-visual" [class.pet-unavailable]="outOfStock">
+            @if (outOfStock) { <span class="pet-stock-badge">{{ words.common.outOfStock }}</span> }
+            <a class="pet-detail-back" routerLink="/products"><app-store-icon [name]="rtl ? 'right' : 'left'" [size]="17" /> {{ words.navbar.products }}</a>
+            @if (item.imageUrl) { <img class="pet-detail-image" [src]="imageUrl(item.imageUrl)" alt=""> }
+            @else { <app-store-icon name="package" [size]="70" /> }
+          </div>
+          <div class="pet-detail-info">
+            <span class="pet-detail-eyebrow"><app-store-icon name="paw" [size]="16" /> {{ storeName() }}</span>
+            <h1><bdi>{{ item.name }}</bdi></h1>
+            @if (item.brand; as brand) {
+              <div class="pet-detail-brand"><img [src]="imageUrl(brand.imageUrl)" alt="" /><span>{{ brand.name }}</span></div>
+            }
+            @if (item.descriptionHtml) { <div class="pet-detail-description rich-description" [innerHTML]="item.descriptionHtml | richDescription"></div> }
+            @else if (item.description) { <p class="pet-detail-description">{{ item.description }}</p> }
+            @if (item.productVariantDetails.length) {
+              <div class="pet-detail-option"><span>{{ copy.variant }}</span><app-store-select [label]="copy.variant" [options]="variantOptions()" [value]="selectedVariantId() === null ? '' : '' + selectedVariantId()" (valueChange)="selectVariant($event)" /></div>
+            }
+            @if (selectedVariant(); as variant) {
+              <div class="pet-detail-purchase">
+                @if (variant.price !== null) { <div><span class="pet-detail-price-label">{{ words.product.price }}</span><p class="pet-detail-price">{{ money(variant.salePrice ?? variant.price) }}</p>@if (variant.salePrice !== null && variant.salePrice < variant.price) { <del>{{ money(variant.price) }}</del> }</div> }
+                @if (!canBuy(variant)) { <p class="pet-detail-stock">{{ words.common.outOfStock }}</p> }
+                @else if (signedIn) {
+                  <div class="pet-quantity"><span>{{ words.cart.quantity }}</span><div class="pet-quantity-control"><button type="button" [attr.aria-label]="words.cart.decreaseQuantity" [disabled]="quantity() <= 1 || adding()" (click)="quantity.set(quantity() - 1)">−</button><output aria-live="polite">{{ number(quantity()) }}</output><button type="button" [attr.aria-label]="words.cart.increaseQuantity" [disabled]="quantity() >= maxQuantity(variant) || adding()" (click)="quantity.set(quantity() + 1)">+</button></div></div>
+                  <button class="pet-action pet-detail-action" type="button" [disabled]="adding()" (click)="addToCart()"><app-store-icon name="bag" [size]="19" /> {{ adding() ? words.product.addingToCart : words.product.addToCart }}</button> }
+                @else { <a class="pet-action pet-detail-action" [routerLink]="account"><app-store-icon name="bag" [size]="19" /> {{ copy.signInToAdd }}</a> }
+              </div>
+            }
+            <p class="pet-feedback" role="status">{{ addMessage() }}</p>
+          </div>
+        </article>
+      } @else if (productLoading()) {
+        <p class="pet-feedback" role="status">{{ words.common.loading }}</p>
+      } @else {
+        <p class="pet-feedback" role="status">{{ words.product.loadFailed }}</p>
+      }
+    }
+
     @for (section of productSections(); track section.key) {
       <section class="pet-section" [attr.aria-label]="section.title">
-        @if (section.filter) {
+        @if (section.filter || section.key === 'related') {
           <div class="pet-section-head">
             <h2>{{ section.title }}</h2>
             <div class="pet-section-actions">
@@ -209,44 +259,6 @@
             <a routerLink="/products" queryParamsHandling="merge" [queryParams]="{ page: page.number + 2 }">{{ copy.nextPage }}</a>
           }
         </nav>
-      }
-    }
-
-    @if (mode === 'product') {
-      @if (product(); as item) {
-        <article class="pet-detail">
-          @let selected = selectedVariant();
-          @let outOfStock = selected !== undefined && maxQuantity(selected) === 0;
-          <div class="pet-detail-visual" [class.pet-unavailable]="outOfStock">
-            @if (outOfStock) { <span class="pet-stock-badge">{{ words.common.outOfStock }}</span> }
-            <a class="pet-detail-back" routerLink="/products"><app-store-icon [name]="rtl ? 'right' : 'left'" [size]="17" /> {{ words.navbar.products }}</a>
-            @if (item.imageUrl) { <img class="pet-detail-image" [src]="imageUrl(item.imageUrl)" alt=""> }
-            @else { <app-store-icon name="package" [size]="70" /> }
-          </div>
-          <div class="pet-detail-info">
-            <span class="pet-detail-eyebrow"><app-store-icon name="paw" [size]="16" /> {{ storeName() }}</span>
-            <h1><bdi>{{ item.name }}</bdi></h1>
-            @if (item.description) { <p class="pet-detail-description">{{ item.description }}</p> }
-            @if (item.productVariantDetails.length) {
-              <div class="pet-detail-option"><span>{{ copy.variant }}</span><app-store-select [label]="copy.variant" [options]="variantOptions()" [value]="selectedVariantId() === null ? '' : '' + selectedVariantId()" (valueChange)="selectVariant($event)" /></div>
-            }
-            @if (selectedVariant(); as variant) {
-              <div class="pet-detail-purchase">
-                @if (variant.price !== null) { <div><span class="pet-detail-price-label">{{ words.product.price }}</span><p class="pet-detail-price">{{ money(variant.salePrice ?? variant.price) }}</p>@if (variant.salePrice !== null && variant.salePrice < variant.price) { <del>{{ money(variant.price) }}</del> }</div> }
-                @if (!canBuy(variant)) { <p class="pet-detail-stock">{{ words.common.outOfStock }}</p> }
-                @else if (signedIn) {
-                  <div class="pet-quantity"><span>{{ words.cart.quantity }}</span><div class="pet-quantity-control"><button type="button" [attr.aria-label]="words.cart.decreaseQuantity" [disabled]="quantity() <= 1 || adding()" (click)="quantity.set(quantity() - 1)">−</button><output aria-live="polite">{{ number(quantity()) }}</output><button type="button" [attr.aria-label]="words.cart.increaseQuantity" [disabled]="quantity() >= maxQuantity(variant) || adding()" (click)="quantity.set(quantity() + 1)">+</button></div></div>
-                  <button class="pet-action pet-detail-action" type="button" [disabled]="adding()" (click)="addToCart()"><app-store-icon name="bag" [size]="19" /> {{ adding() ? words.product.addingToCart : words.product.addToCart }}</button> }
-                @else { <a class="pet-action pet-detail-action" [routerLink]="account"><app-store-icon name="bag" [size]="19" /> {{ copy.signInToAdd }}</a> }
-              </div>
-            }
-            <p class="pet-feedback" role="status">{{ addMessage() }}</p>
-          </div>
-        </article>
-      } @else if (productLoading()) {
-        <p class="pet-feedback" role="status">{{ words.common.loading }}</p>
-      } @else {
-        <p class="pet-feedback" role="status">{{ words.product.loadFailed }}</p>
       }
     }
 

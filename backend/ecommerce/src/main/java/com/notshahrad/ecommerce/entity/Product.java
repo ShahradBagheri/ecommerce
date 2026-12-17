@@ -18,6 +18,11 @@ public class Product extends BaseEntity {
     @Column(columnDefinition = "TEXT")
     private String description;
 
+    private Boolean descriptionFormatted;
+
+    @ManyToOne
+    private Brand brand;
+
     private String imageUrl;
 
     @Column(nullable = false)

@@ -1,6 +1,8 @@
 import { Injectable, signal } from '@angular/core';
 
 const fa: Record<string, string> = {
+  'Brands':'برندها', 'Brand':'برند', 'Manage product brands':'مدیریت برندهای محصولات', 'Edit brand':'ویرایش برند', 'Add brand':'افزودن برند', 'Delete this brand?':'این برند حذف شود؟', 'Brand name already exists':'نام برند تکراری است', 'Remove the brand from its products before deleting it':'پیش از حذف برند، آن را از محصولات جدا کنید', 'Could not load brands.':'دریافت برندها ناموفق بود.', 'Could not save brand.':'ذخیره برند ناموفق بود.', 'Could not delete brand.':'حذف برند ناموفق بود.',
+  'Bold':'ضخیم', 'Italic':'مورب', 'Underline':'زیرخط', 'Bullet list':'فهرست نشانه‌دار', 'Numbered list':'فهرست شماره‌دار', 'Heading':'عنوان', 'Subheading':'عنوان فرعی', 'Paragraph':'پاراگراف', 'Align left':'چپ‌چین', 'Align right':'راست‌چین', 'Align center':'وسط‌چین', 'Justify':'تراز دوطرفه', 'Undo':'بازگشت', 'Redo':'انجام دوباره', 'Remove formatting':'حذف قالب‌بندی', 'Text color':'رنگ متن',
   'About us description':'متن درباره ما',
   'Filters':'فیلترها', 'Clear filters':'پاک کردن فیلترها', 'No matching records.':'موردی با این فیلترها یافت نشد.',
   'Catalog':'کاتالوگ', 'Inventory':'انبار', 'Sales':'فروش', 'Open navigation':'باز کردن فهرست', 'Close navigation':'بستن فهرست', 'Expand sidebar':'باز کردن نوار کناری', 'Collapse sidebar':'جمع کردن نوار کناری',

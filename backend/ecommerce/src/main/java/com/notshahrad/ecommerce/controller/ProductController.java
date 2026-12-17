@@ -76,9 +76,17 @@ public class ProductController {
 
     @GetMapping("/card/topSellers")
     public ResponseEntity<Page<ProductCard>> findTopSellers(Pageable pageable) {
-        ProductCardFilter productCardFilter = new ProductCardFilter(null, null, null, ProductSortType.TOP_SELLERS);
+        ProductCardFilter productCardFilter = new ProductCardFilter(null, null, null, ProductSortType.TOP_SELLERS, null, null, true);
         Page<ProductCard> products = productService.findCardByFilter(productCardFilter,pageable);
         return ResponseEntity.ok().body(products);
+    }
+
+    @GetMapping("/card/related/{id}")
+    public ResponseEntity<Page<ProductCard>> related(@PathVariable Long id, Pageable pageable) {
+        Product product = productService.findById(id).orElseThrow();
+        if (product.getSubcategory() == null) return ResponseEntity.ok(Page.empty(pageable));
+        return ResponseEntity.ok(productService.findCardByFilter(
+                new ProductCardFilter(null, product.getSubcategory().getId(), null, null, null, id, false), pageable));
     }
 
     @GetMapping("/details/{id}")

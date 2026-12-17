@@ -6,6 +6,7 @@ export const routes: Routes = [
   { path: 'auth/login', redirectTo: 'signin', pathMatch: 'full' },
   { path: '', component: AdminLayout, canActivateChild: [adminGuard], children: [
     { path: 'store-management', title: 'Store settings | Admin Dashboard', loadComponent: () => import('./store-settings').then(m => m.StoreSettings) },
+    { path: 'brand', title: 'Brands | Admin Dashboard', loadComponent: () => import('./brands').then(m => m.Brands) },
     { path: 'product', title: 'Products | Admin Dashboard', loadComponent: () => import('./products').then(m => m.Products) },
     { path: 'product-variant', title: 'Product variants | Admin Dashboard', loadComponent: () => import('./variants').then(m => m.Variants) },
     { path: 'product-price', title: 'Product prices | Admin Dashboard', loadComponent: () => import('./prices').then(m => m.Prices) },

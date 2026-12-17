@@ -1,2 +1,6 @@
 # Local dependencies left behind if Windows keeps retired admin binaries open.
 /admin-frontend/node_modules/
+
+# Local caches or locked native binaries left behind by the retired storefront.
+/store-frontend/node_modules/
+/store-frontend/.vite/

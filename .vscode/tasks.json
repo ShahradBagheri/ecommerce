@@ -19,9 +19,9 @@
       "command": "npm",
       "args": [
         "--prefix",
-        "store-frontend",
+        "angular",
         "run",
-        "dev"
+        "dev:storefront"
       ],
       "isBackground": true
     },

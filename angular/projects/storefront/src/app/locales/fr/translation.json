@@ -53,6 +53,7 @@
     "aboutUs": "À Propos de Nous"
   },
   "product": {
+    "relatedProducts": "Produits associés",
     "title": "Produits",
     "addToCart": "Ajouter au panier",
     "addingToCart": "Ajout...",
@@ -72,6 +73,7 @@
     "relatedProduct": "Produit {{number}}"
   },
   "search": {
+    "brands": "Marques",
     "placeholder": "Rechercher des produits...",
     "search": "Rechercher",
     "productName": "Nom du produit",

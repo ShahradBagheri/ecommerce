@@ -1,6 +1,7 @@
 package com.notshahrad.ecommerce.dto.product;
 
 import com.notshahrad.ecommerce.entity.Product;
+import com.notshahrad.ecommerce.util.ProductDescription;
 import com.notshahrad.ecommerce.entity.ProductPrice;
 import com.notshahrad.ecommerce.entity.ProductStock;
 import com.notshahrad.ecommerce.entity.ProductVariant;
@@ -12,7 +13,7 @@ import org.mapstruct.factory.Mappers;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
-@Mapper(componentModel = "spring")
+@Mapper(componentModel = "spring", imports = ProductDescription.class)
 public interface ProductMapper {
 
     ProductMapper INSTANCE = Mappers.getMapper(ProductMapper.class);
@@ -20,6 +21,9 @@ public interface ProductMapper {
     @Mapping(target = "baseUnitId", source = "baseUnit.id")
     @Mapping(target = "subCategoryId", source = "subcategory.id")
     @Mapping(target = "priority", source = "priority")
+    @Mapping(target = "brandId", source = "brand.id")
+    @Mapping(target = "description", expression = "java(ProductDescription.text(product.getDescription(), product.getDescriptionFormatted()))")
+    @Mapping(target = "descriptionHtml", expression = "java(ProductDescription.html(product.getDescription(), product.getDescriptionFormatted()))")
     ProductResponse productToProductResponse(Product product);
 
     @Mapping(target = "baseUnit.id", source = "baseUnitId")
@@ -39,6 +43,8 @@ public interface ProductMapper {
     @Mapping(target = "stockType", source = "productStockType")
     @Mapping(target = "stock", expression = "java(stockQuantity(product.getStock()))")
     @Mapping(target = "productVariantDetails", source = "variants")
+    @Mapping(target = "description", expression = "java(ProductDescription.text(product.getDescription(), product.getDescriptionFormatted()))")
+    @Mapping(target = "descriptionHtml", expression = "java(ProductDescription.html(product.getDescription(), product.getDescriptionFormatted()))")
     ProductDetailsResponse productToProductDetailResponse(Product product);
 
     default ProductVariantDetailsResponse productVariantToProductVariantDetailsResponse(ProductVariant variant) {

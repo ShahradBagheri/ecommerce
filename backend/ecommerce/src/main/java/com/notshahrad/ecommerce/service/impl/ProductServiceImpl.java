@@ -6,13 +6,16 @@ import com.notshahrad.ecommerce.dto.product.ProductCardFilter;
 import com.notshahrad.ecommerce.dto.product.ProductMapper;
 import com.notshahrad.ecommerce.dto.product.ProductSearchCriteria;
 import com.notshahrad.ecommerce.entity.Category;
+import com.notshahrad.ecommerce.entity.Brand;
 import com.notshahrad.ecommerce.entity.Product;
 import com.notshahrad.ecommerce.entity.Subcategory;
 import com.notshahrad.ecommerce.entity.Unit;
 import com.notshahrad.ecommerce.enums.ProductStockType;
 import com.notshahrad.ecommerce.repository.ProductRepository;
+import com.notshahrad.ecommerce.repository.BrandRepository;
 import com.notshahrad.ecommerce.service.*;
 import com.notshahrad.ecommerce.util.FileStorageService;
+import com.notshahrad.ecommerce.util.ProductDescription;
 import jakarta.persistence.criteria.Join;
 import jakarta.persistence.criteria.JoinType;
 import jakarta.persistence.criteria.Predicate;
@@ -31,6 +34,7 @@ import java.util.List;
 public class ProductServiceImpl extends BaseServiceImpl<Product,Long> implements ProductService {
 
     private final ProductRepository productRepository;
+    private final BrandRepository brands;
     private final SubcategoryService subcategoryService;
     private final UnitService unitService;
     private final FileStorageService fileStorageService;
@@ -44,9 +48,11 @@ public class ProductServiceImpl extends BaseServiceImpl<Product,Long> implements
                                  ProductMapper productMapper,
                                  FileStorageService fileStorageService,
                                  ProductStockService productStockService,
-                                 ProductVariantService productVariantService) {
+                                 ProductVariantService productVariantService,
+                                 BrandRepository brands) {
         super(productRepository);
         this.productRepository = productRepository;
+        this.brands = brands;
         this.subcategoryService = subcategoryService;
         this.unitService = unitService;
         this.fileStorageService = fileStorageService;
@@ -64,6 +70,8 @@ public class ProductServiceImpl extends BaseServiceImpl<Product,Long> implements
 
         product.setSubcategory(subCategory);
         product.setBaseUnit(baseUnit);
+        product.setBrand(resolveBrand(product.getBrand()));
+        sanitizeDescription(product);
         repository.save(product);
 
         if(product.getProductStockType().equals(ProductStockType.SHARED)) {
@@ -87,6 +95,9 @@ public class ProductServiceImpl extends BaseServiceImpl<Product,Long> implements
         var baseUnit = unitService.findById(product.getBaseUnit().getId())
                 .orElseThrow(() -> new IllegalArgumentException("Unit not found"));
 
+        Brand brand = product.getBrand() == null ? existingProduct.getBrand() : resolveBrand(product.getBrand());
+        sanitizeDescription(product);
+
         if(!product.getProductStockType().equals(existingProduct.getProductStockType())){
             if(product.getProductStockType().equals(ProductStockType.SHARED))
                 productStockService.changeStockToShared(product.getId());
@@ -102,12 +113,29 @@ public class ProductServiceImpl extends BaseServiceImpl<Product,Long> implements
 
         existingProduct.setName(product.getName());
         existingProduct.setDescription(product.getDescription());
+        existingProduct.setDescriptionFormatted(product.getDescriptionFormatted());
+        existingProduct.setBrand(brand);
         existingProduct.setSubcategory(subCategory);
         existingProduct.setBaseUnit(baseUnit);
         existingProduct.setPriority(product.getPriority());
 
         repository.save(existingProduct);
         return existingProduct;
+    }
+
+    private Brand resolveBrand(Brand brand) {
+        if (brand == null || Long.valueOf(0).equals(brand.getId())) return null;
+        return brands.findById(brand.getId()).orElseThrow(() -> new IllegalArgumentException("Brand not found"));
+    }
+
+    private void sanitizeDescription(Product product) {
+        if (Boolean.TRUE.equals(product.getDescriptionFormatted())) {
+            String html = ProductDescription.html(product.getDescription(), true);
+            if (html == null || ProductDescription.text(html, true).isBlank()) {
+                throw new IllegalArgumentException("Product description is required");
+            }
+            product.setDescription(html);
+        }
     }
 
     @Override

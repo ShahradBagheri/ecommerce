@@ -672,3 +672,9 @@
   max-inline-size: calc(100% - 32px);
   font-size: .8rem;
 }
+
+.pet-brand-filter { display: grid; gap: 8px; max-height: 180px; overflow-y: auto; }
+.pet-brand-filter label { display: flex; align-items: center; gap: 8px; }
+.pet-brand-filter input { accent-color: #245c76; }
+.pet-detail-brand { display: flex; align-items: center; gap: 8px; margin-block: 8px; }
+.pet-detail-brand img { width: 42px; height: 42px; object-fit: contain; border-radius: 6px; }

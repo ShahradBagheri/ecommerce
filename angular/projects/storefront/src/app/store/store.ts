@@ -5,7 +5,7 @@ import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
 import { catchError, defaultIfEmpty, EMPTY, finalize, forkJoin, map, of, switchMap } from 'rxjs';
 import { API_BASE } from '@shared/api-base';
 import {
-  CartResponse, CategoryResponse, Page, ProductCardResponse, ProductDetailsResponse, ProductSortType,
+  BrandResponse, CartResponse, CategoryResponse, Page, ProductCardResponse, ProductDetailsResponse, ProductSortType,
   ProductStockType, ProductVariantDetailsResponse, ShowcaseItemResponse, StoreSettings, SubcategoryResponse,
 } from '../api-models';
 import en from '../locales/en/translation.json';
@@ -14,6 +14,7 @@ import fa from '../locales/fa/translation.json';
 import fr from '../locales/fr/translation.json';
 import { StoreIcon, StoreIconName } from './store-icon';
 import { StoreSelect } from './store-select';
+import { RichDescriptionPipe } from './rich-description-pipe';
 
 const tones = ['lilac', 'peach', 'mint', 'blue'] as const;
 const productTones = ['lilac', 'peach', 'mint', 'blue', 'cream'];
@@ -33,7 +34,7 @@ interface ProductShelf {
 
 @Component({
   selector: 'app-store',
-  imports: [RouterLink, StoreIcon, StoreSelect],
+  imports: [RouterLink, StoreIcon, StoreSelect, RichDescriptionPipe],
   templateUrl: './store.html',
   styleUrl: './store.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -70,6 +71,10 @@ export class Store implements AfterViewInit {
   readonly settings = signal<StoreSettings | null>(null);
   readonly categories = signal<CategoryResponse[]>([]);
   readonly subcategories = signal<SubcategoryResponse[]>([]);
+  readonly brands = signal<BrandResponse[]>([]);
+  readonly selectedBrands = signal<number[]>([]);
+  readonly draftBrands = signal<number[]>([]);
+  readonly related = signal<ProductCardResponse[]>([]);
   readonly selectedCategory = signal('');
   readonly selectedSubcategory = signal('');
   readonly selectedSort = signal('');
@@ -158,6 +163,9 @@ export class Store implements AfterViewInit {
   readonly selectedVariant = computed(() =>
     this.product()?.productVariantDetails.find(variant => variant.id === this.selectedVariantId()));
   readonly productSections = computed<ProductShelf[]>(() => {
+    if (this.mode === 'product') {
+      return this.related().length ? [{ key: 'related', title: this.words.product.relatedProducts, products: this.related() }] : [];
+    }
     if (this.mode === 'catalog') {
       const products = this.catalog()?.content;
       return products?.length ? [{ key: 'catalog', title: this.words.navbar.products, products }] : [];
@@ -194,6 +202,7 @@ export class Store implements AfterViewInit {
         takeUntilDestroyed(this.destroyRef),
       ).subscribe(shelves => this.subcategoryShelves.set(shelves));
     } else if (this.mode === 'catalog') {
+      this.read<BrandResponse[]>('/brand/all').subscribe(items => this.brands.set(items));
       this.read<CategoryResponse[]>('/category/all').subscribe(items => this.categories.set(items));
       this.read<SubcategoryResponse[]>('/subcategory/all').subscribe(items => this.subcategories.set(items));
       this.route.queryParamMap.pipe(
@@ -232,6 +241,9 @@ export class Store implements AfterViewInit {
     this.selectedCategory.set(query.get('category') ?? '');
     this.selectedSubcategory.set(query.get('subcategory') ?? '');
     this.selectedSort.set(query.get('sort') ?? '');
+    const brands = query.getAll('brand').flatMap(value => value.split(',')).map(Number)
+      .filter(id => Number.isSafeInteger(id) && id > 0);
+    this.selectedBrands.set(brands);
     this.catalogLoading.set(true);
     this.catalogError.set(false);
     this.catalog.set(null);
@@ -242,6 +254,7 @@ export class Store implements AfterViewInit {
     const subcategory = Number(query.get('subcategory'));
     if (Number.isSafeInteger(category) && category > 0) params = params.set('categoryId', category);
     if (Number.isSafeInteger(subcategory) && subcategory > 0) params = params.set('subcategoryId', subcategory);
+    if (brands.length) params = params.set('brandIds', brands.join(','));
     const sort = query.get('sort');
     if (sort === 'new') params = params.set('productSortType', ProductSortType.NEW);
     if (sort === 'popular') params = params.set('productSortType', ProductSortType.TOP_SELLERS);
@@ -253,12 +266,17 @@ export class Store implements AfterViewInit {
 
   private loadProduct(productId: string | null) {
     this.product.set(null);
+    this.related.set([]);
     this.selectedVariantId.set(null);
     this.quantity.set(1);
     this.addMessage.set('');
     if (!productId || !/^[1-9][0-9]*$/.test(productId)) return EMPTY;
     this.productLoading.set(true);
     return this.http.get<ProductDetailsResponse>(this.base + '/product/details/' + productId).pipe(
+      switchMap(product => this.http.get<Page<ProductCardResponse>>(this.base + '/product/card/related/' + productId, { params: { size: 8 } }).pipe(
+        map(page => { this.related.set(page.content.filter(item => item.productId !== product.id)); return product; }),
+        catchError(() => of(product)),
+      )),
       catchError(() => EMPTY),
       finalize(() => this.productLoading.set(false)),
     );
@@ -275,6 +293,7 @@ export class Store implements AfterViewInit {
     this.draftCategory.set(this.selectedCategory());
     this.draftSubcategory.set(this.selectedSubcategory());
     this.draftSort.set(this.selectedSort());
+    this.draftBrands.set([...this.selectedBrands()]);
     dialog.showModal();
   }
 
@@ -294,10 +313,14 @@ export class Store implements AfterViewInit {
   applyFilters(dialog: HTMLDialogElement): void {
     void this.router.navigate(['/products'], {
       queryParams: { category: this.draftCategory() || null, subcategory: this.draftSubcategory() || null,
-        sort: this.draftSort() || null, page: null },
+        sort: this.draftSort() || null, brand: this.draftBrands().length ? this.draftBrands() : null, page: null },
       queryParamsHandling: 'merge',
     });
     this.closeFilters(dialog);
+  }
+
+  toggleBrand(id: number, checked: boolean): void {
+    this.draftBrands.update(items => checked ? [...items, id] : items.filter(item => item !== id));
   }
 
   scrollProducts(row: HTMLElement, direction: number): void {
