@@ -60,7 +60,7 @@ test('storefront signup uses Persian RTL and shows validation in the selected la
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   const form = page.locator('form');
   await form.locator('button[type=submit]').click();
-  await expect(form.getByRole('alert')).toBeVisible();
+  await expect(form.getByRole('alert')).toContainText('شماره تلفن الزامی است');
   await page.getByRole('link', { name: 'اینجا وارد شوید' }).click();
   await expect(page.locator('input[formControlName=identifier]')).toBeVisible();
 });
@@ -139,7 +139,10 @@ test('an admin signs in and refreshes the session, manages a unit and signs out'
   await page.getByLabel('Password', { exact: false }).first().fill('sample');
   await page.getByRole('button', { name: /^Sign in/ }).click();
   await expect(page.getByRole('heading', { name: 'Welcome back.' })).toBeVisible();
-  await page.goto('http://127.0.0.1:4301/unit');
+  const openNavigation = page.getByRole('button', { name: 'Open navigation' });
+  if (await openNavigation.isVisible()) await openNavigation.click();
+  await page.getByRole('button', { name: 'Catalog' }).click();
+  await page.getByRole('link', { name: 'Units', exact: true }).click();
   await page.getByRole('button', { name: 'Add new' }).click();
   await page.getByLabel('Unit Name').fill('Meter');
   await page.getByLabel('Short Name').fill('m');

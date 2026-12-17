@@ -19,7 +19,10 @@ for (const app of ['admin', 'storefront']) {
   await mkdir(output, { recursive: true });
   let html = template;
   for (const [name, key] of Object.entries(config)) {
-    const escaped = (process.env[key] ?? local[key] ?? '').replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+    const adminOverride = app === 'admin' && key === 'VITE_API_BASE_URL'
+      ? process.env.VITE_ADMIN_API_BASE_URL
+      : undefined;
+    const escaped = (adminOverride ?? process.env[key] ?? local[key] ?? '').replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
     html = html.replace(`name="${name}" content=""`, () => `name="${name}" content="${escaped}"`);
   }
   await writeFile(new URL('index.html', output), html);
