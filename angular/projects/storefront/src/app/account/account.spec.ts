@@ -84,9 +84,9 @@ it('shows the signed-in cart and checks stock only with a valid checkout form', 
   expect(harness.routeNativeElement?.querySelector<HTMLInputElement>('input[type=checkbox]')?.checked).toBe(false);
   expect(harness.routeNativeElement?.querySelector('a[href="/privacy-policy"]')).not.toBeNull();
   expect(harness.routeNativeElement?.textContent).toContain('Pet food');
-  expect(harness.routeNativeElement?.textContent).toContain('$10');
-  expect(harness.routeNativeElement?.textContent).toContain('$15.75');
-  expect(harness.routeNativeElement?.textContent).toContain('$0.75');
+  expect(harness.routeNativeElement?.textContent).toContain('10 IRR');
+  expect(harness.routeNativeElement?.textContent).toContain('15.75 IRR');
+  expect(harness.routeNativeElement?.textContent).toContain('0.75 IRR');
   checkout.form.controls.email.setValue('bad');
   checkout.submit();
   http.expectNone(base + '/cart/me/checkout');

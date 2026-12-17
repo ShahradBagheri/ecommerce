@@ -32,7 +32,7 @@ test('checkout displays authoritative sale totals', async ({ page }) => {
     totals: { subtotal: 10, shippingAmount: 5.25, taxPercentage: 7.5, taxAmount: 0.75, totalPrice: 16 },
   } }));
   await page.goto('http://127.0.0.1:4300/checkout');
-  await expect(page.locator('.checkout-summary')).toContainText('$16');
-  await expect(page.locator('.checkout-summary')).toContainText('$5.25');
-  await expect(page.locator('.checkout-summary')).toContainText('$0.75');
+  await expect(page.locator('.checkout-summary')).toContainText('16 IRR');
+  await expect(page.locator('.checkout-summary')).toContainText('5.25 IRR');
+  await expect(page.locator('.checkout-summary')).toContainText('0.75 IRR');
 });

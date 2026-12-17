@@ -1,3 +1,4 @@
+import { rialFormatter } from '../money';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { AfterViewInit, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, signal, ViewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -87,8 +88,6 @@ export class Store implements AfterViewInit {
     const category = Number(this.draftCategory());
     return this.subcategories().filter(item => !category || item.categoryId === category);
   });
-  readonly categoryLabel = computed(() => this.categories().find(item => String(item.id) === this.draftCategory())?.name ?? this.words.search.allCategories);
-  readonly subcategoryLabel = computed(() => this.subcategories().find(item => String(item.id) === this.draftSubcategory())?.name ?? this.words.search.allSubcategories);
   readonly best = signal<ProductCardResponse[]>([]);
   readonly newest = signal<ProductCardResponse[]>([]);
   readonly subcategoryShelves = signal<ProductShelf[]>([]);
@@ -125,8 +124,8 @@ export class Store implements AfterViewInit {
   readonly cart = signal<CartResponse | null>(null);
   readonly cartLoading = signal(false);
   readonly cartError = signal(false);
-  readonly removingItem = signal<number | null>(null);
-  readonly removeError = signal(false);
+  readonly updatingCart = signal(false);
+  readonly cartIssue = signal<{ id: number; message: string } | null>(null);
   readonly productTones = [...productTones].sort(() => Math.random() - 0.5);
   private readonly shelfToneOffsets = new Map<string, number>();
 
@@ -161,6 +160,33 @@ export class Store implements AfterViewInit {
   readonly categoryOptions = computed(() => [{ value: '', label: this.words.search.allCategories }, ...this.categories().map(item => ({ value: String(item.id), label: item.name }))]);
   readonly subcategoryOptions = computed(() => [{ value: '', label: this.words.search.allSubcategories }, ...this.visibleSubcategories().map(item => ({ value: String(item.id), label: item.name }))]);
   readonly sortOptions = [{ value: '', label: this.copy.defaultSort }, { value: 'new', label: this.words.product.newProducts }, { value: 'popular', label: this.words.product.topSellers }];
+  readonly hasDraftFilters = computed(() => !!(this.draftCategory() || this.draftSubcategory() || this.draftSort() || this.draftBrands().length));
+  readonly activeFilters = computed(() => {
+    const chips: { key: string; label: string; remove: Record<string, number[] | null> }[] = [];
+    const category = this.selectedCategory();
+    const subcategory = this.selectedSubcategory();
+    const sort = this.sortOptions.find(option => option.value === this.selectedSort());
+    const brands = this.selectedBrands();
+    if (this.searchText()) chips.push({ key: 'q', label: this.searchText(), remove: { q: null } });
+    if (category) chips.push({
+      key: 'category', label: this.categories().find(item => String(item.id) === category)?.name ?? this.words.search.category,
+      remove: { category: null },
+    });
+    if (subcategory) chips.push({
+      key: 'subcategory', label: this.subcategories().find(item => String(item.id) === subcategory)?.name ?? this.words.search.subcategory,
+      remove: { subcategory: null },
+    });
+    for (const id of brands) {
+      const remaining = brands.filter(brand => brand !== id);
+      chips.push({
+        key: 'brand-' + id, label: this.brands().find(item => item.id === id)?.name ?? this.words.search.brands + ' ' + this.number(id),
+        remove: { brand: remaining.length ? remaining : null },
+      });
+    }
+    if (sort?.value) chips.push({ key: 'sort', label: sort.label, remove: { sort: null } });
+    return chips;
+  });
+
   readonly variantOptions = computed(() => (this.product()?.productVariantDetails ?? []).map(item => ({ value: String(item.id), label: item.name })));
   readonly selectedVariant = computed(() =>
     this.product()?.productVariantDetails.find(variant => variant.id === this.selectedVariantId()));
@@ -178,6 +204,7 @@ export class Store implements AfterViewInit {
       ...this.subcategoryShelves(),
     ].filter(section => section.products.length > 0);
   });
+  readonly cartBusy = computed(() => this.updatingCart() || this.adding());
   readonly cartCount = computed(() => this.cart()?.items.reduce((count, item) => count + item.quantity, 0) ?? 0);
   readonly cartSubtotal = computed(() => this.cart()?.items.reduce((total, item) => total + (item.pricePerUnit ?? 0) * item.quantity, 0) ?? 0);
 
@@ -217,8 +244,10 @@ export class Store implements AfterViewInit {
         takeUntilDestroyed(this.destroyRef),
       ).subscribe(product => {
         this.product.set(product);
+        const requestedId = Number(this.route.snapshot.queryParamMap.get('variant'));
+        const requested = product.productVariantDetails.find(variant => variant.id === requestedId);
         const firstAvailable = product.productVariantDetails.find(variant => this.canBuy(variant));
-        this.selectedVariantId.set(firstAvailable?.id ?? product.productVariantDetails[0]?.id ?? null);
+        this.selectedVariantId.set(requested?.id ?? firstAvailable?.id ?? product.productVariantDetails[0]?.id ?? null);
       });
     }
   }
@@ -245,7 +274,7 @@ export class Store implements AfterViewInit {
     this.selectedSort.set(query.get('sort') ?? '');
     const brands = query.getAll('brand').flatMap(value => value.split(',')).map(Number)
       .filter(id => Number.isSafeInteger(id) && id > 0);
-    this.selectedBrands.set(brands);
+    this.selectedBrands.set([...new Set(brands)]);
     this.catalogLoading.set(true);
     this.catalogError.set(false);
     this.catalog.set(null);
@@ -321,8 +350,19 @@ export class Store implements AfterViewInit {
     this.closeFilters(dialog);
   }
 
+  resetDraftFilters(): void {
+    this.draftCategory.set('');
+    this.draftSubcategory.set('');
+    this.draftSort.set('');
+    this.draftBrands.set([]);
+  }
+
   toggleBrand(id: number, checked: boolean): void {
     this.draftBrands.update(items => checked ? [...items, id] : items.filter(item => item !== id));
+  }
+
+  revealProduct(link: HTMLAnchorElement): void {
+    if (link.matches(':focus-visible')) link.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
 
   scrollProducts(row: HTMLElement, direction: number): void {
@@ -382,10 +422,12 @@ export class Store implements AfterViewInit {
     return this.numbers.format(value);
   }
 
-  money(value: number): string {
-    const amount = this.number(value);
-    const currency = this.words.product.currencySymbol;
-    return this.rtl ? amount + ' ' + currency : currency + amount;
+  readonly money = rialFormatter(this.language);
+
+  showRelated(): void {
+    const section = document.getElementById('related-products');
+    section?.focus({ preventScroll: true });
+    section?.scrollIntoView({ block: 'start' });
   }
 
   selectVariant(id: string): void {
@@ -424,7 +466,8 @@ export class Store implements AfterViewInit {
   }
 
   private loadCart(): void {
-    if (!this.signedIn() || this.cartLoading()) return;
+    if (!this.signedIn() || this.cartLoading() || this.cartBusy()) return;
+    this.cartIssue.set(null);
     this.cartLoading.set(true);
     this.cartError.set(false);
     this.http.get<CartResponse>(this.base + '/cart/me').pipe(
@@ -442,17 +485,30 @@ export class Store implements AfterViewInit {
     window.setTimeout(() => { if (dialog.open) dialog.close(); dialog.classList.remove('closing'); }, 360);
   }
 
-  removeCartItem(id: number): void {
-    if (this.removingItem() !== null) return;
-    this.removingItem.set(id);
-    this.removeError.set(false);
-    this.http.delete<CartResponse>(this.base + '/cart/item/' + id).pipe(
+  updateCartItem(id: number, quantity?: number): void {
+    if (this.cartBusy() || (quantity !== undefined && quantity < 1)) return;
+    this.updatingCart.set(true);
+    this.cartIssue.set(null);
+    const url = this.base + '/cart/item/' + id;
+    const request = quantity === undefined
+      ? this.http.delete<CartResponse>(url)
+      : this.http.put<CartResponse>(url, null, { params: { quantity } });
+    request.pipe(
       takeUntilDestroyed(this.destroyRef),
-      finalize(() => this.removingItem.set(null)),
-    ).subscribe({ next: cart => this.cart.set(cart), error: () => this.removeError.set(true) });
+      finalize(() => this.updatingCart.set(false)),
+    ).subscribe({
+      next: cart => this.cart.set(cart),
+      error: error => {
+        const words = this.words.cart;
+        const stockLimit = error.error?.message === 'Requested quantity is greater than available stock';
+        const message = quantity === undefined ? words.removeError : stockLimit ? words.stockLimit : words.updateError;
+        this.cartIssue.set({ id, message });
+      },
+    });
   }
 
   addToCart(): void {
+    if (this.updatingCart() || this.cartLoading()) return;
     const variant = this.selectedVariant();
     if (!this.signedIn() || !variant || !this.canBuy(variant) || this.adding() || this.quantity() < 1 || this.quantity() > this.maxQuantity(variant)) return;
     this.adding.set(true);

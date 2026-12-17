@@ -15,7 +15,7 @@
   } @else {
   <h1>{{ words.cart.checkout }}</h1>
   <div class="checkout-layout">
-    <section class="checkout-panel checkout-summary" aria-labelledby="summary-title">
+    <section id="checkout-summary" tabindex="-1" class="checkout-panel checkout-summary" aria-labelledby="summary-title">
       <h2 id="summary-title">{{ copy.summary }}</h2>
       @if (loading()) {
         <p role="status">{{ words.common.loading }}</p>
@@ -44,32 +44,33 @@
     <section class="checkout-panel" aria-labelledby="delivery-title">
       <h2 id="delivery-title">{{ copy.delivery }}</h2>
       <form [formGroup]="form" (ngSubmit)="submit()" ngNativeValidate>
+        <small class="full required-note">* {{ copy.required }}</small>
         @for (field of fields; track field.key) {
           <label [class.full]="field.key === 'address'">
-            <span>{{ copy[field.key] }}</span>
-            <input [name]="field.key" [type]="field.key === 'email' ? 'email' : 'text'" [attr.autocomplete]="field.autocomplete" [formControlName]="field.key" />
+            <span>{{ copy[field.key] }} @if (field.key !== 'email') { <span aria-hidden="true">*</span> }</span>
+            <input [id]="'checkout-' + field.key" [required]="field.key !== 'email'" [name]="field.key" [type]="field.key === 'email' ? 'email' : 'text'" [attr.autocomplete]="field.autocomplete" [formControlName]="field.key" />
           </label>
         }
         <div class="full delivery-location">
-          <h3>{{ copy.location }}</h3>
+          <h3 id="checkout-location" tabindex="-1">{{ copy.location }} <span aria-hidden="true">*</span></h3>
           <p>{{ copy.locationHint }}</p>
           <app-delivery-map [point]="location()" (pointChange)="location.set($event)" [label]="copy.location" [selectCenterLabel]="copy.selectCenter" [locateLabel]="copy.currentLocation" [mapErrorLabel]="copy.mapError" [locationErrorLabel]="copy.locationError" />
         </div>
         <div class="full delivery-schedule">
-          <h3>{{ copy.schedule }}</h3>
+          <h3 id="checkout-schedule" tabindex="-1">{{ copy.schedule }}</h3>
           @if (availabilityLoading()) { <p role="status">{{ words.common.loading }}</p> }
           @else if (availabilityError()) { <p role="alert">{{ copy.scheduleError }} <button type="button" class="delivery-retry" (click)="loadAvailability()">{{ copy.retry }}</button></p> }
           @else if (!dates().length) { <p role="status">{{ copy.noDeliveryDates }}</p> }
           @else {
             <p class="delivery-zone"><bdi>{{ availability()?.timezone }}</bdi></p>
-            <label>{{ copy.deliveryDate }}
-              <select #dateSelect [value]="deliveryDate()" (change)="chooseDate(dateSelect.value)" required>
+            <label>{{ copy.deliveryDate }} <span aria-hidden="true">*</span>
+              <select id="checkout-date" #dateSelect [value]="deliveryDate()" (change)="chooseDate(dateSelect.value)" required>
                 <option value="">{{ copy.chooseDate }}</option>
                 @for (day of dates(); track day.date) { <option [value]="day.date">{{ dateLabel(day.date) }}</option> }
               </select>
             </label>
-            <label>{{ copy.deliverySlot }}
-              <select #slotSelect [value]="slotKey()" (change)="slotKey.set(slotSelect.value)" [disabled]="!deliveryDate()" required>
+            <label>{{ copy.deliverySlot }} <span aria-hidden="true">*</span>
+              <select id="checkout-time" #slotSelect [value]="slotKey()" (change)="slotKey.set(slotSelect.value)" [disabled]="!deliveryDate()" required>
                 <option value="">{{ copy.chooseSlot }}</option>
                 @for (slot of slots(); track key(slot)) { <option [value]="key(slot)">{{ slotLabel(slot) }}</option> }
               </select>
@@ -77,10 +78,18 @@
           }
         </div>
         <label class="full privacy-acceptance">
-          <input type="checkbox" formControlName="privacyPolicyAccepted" required />
-          <span>{{ words.cart.acceptPrivacy }} <a routerLink="/privacy-policy" target="_blank" rel="noopener noreferrer">{{ words.cart.privacyPolicy }}</a></span>
+          <input id="checkout-privacy" type="checkbox" formControlName="privacyPolicyAccepted" required />
+          <span>{{ words.cart.acceptPrivacy }} <a routerLink="/privacy-policy" target="_blank" rel="noopener noreferrer">{{ words.cart.privacyPolicy }}</a> <span aria-hidden="true">*</span></span>
         </label>
-        <button class="full" type="submit" [disabled]="form.invalid || loading() || checking() || !cart()?.items?.length || !totals() || !locationValid() || !selectedSlot() || availabilityLoading()">
+        @let step = nextStep;
+        <div class="full checkout-hint" id="checkout-hint" aria-live="polite">
+          @if (step) {
+            <button type="button" (click)="focusStep(step.target)">{{ step.label }}</button>
+          } @else if (loading() || availabilityLoading()) {
+            {{ words.common.loading }}
+          }
+        </div>
+        <button class="full" type="submit" aria-describedby="checkout-hint" [disabled]="!!step || loading() || checking() || availabilityLoading()">
           {{ checking() ? copy.checking : copy.simulate }}
         </button>
       </form>

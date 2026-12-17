@@ -94,7 +94,7 @@ test('a customer signs in, refreshes the session, saves contact details and sign
   await page.getByLabel('Password', { exact: true }).fill('sample');
   await page.locator('button[type=submit]').click();
   await expect(page.getByText('ORDER-1')).toBeVisible();
-  await expect(page.getByText('19.9 $', { exact: true })).toBeVisible();
+  await expect(page.getByText('19.9 IRR', { exact: true })).toBeVisible();
   await page.getByLabel('Address').fill('Updated address');
   await page.getByRole('button', { name: 'Save changes', exact: true }).click();
   await expect(page.getByRole('status')).toContainText('updated successfully');

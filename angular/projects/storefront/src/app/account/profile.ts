@@ -1,3 +1,4 @@
+import { rialFormatter } from '../money';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { firstValueFrom } from 'rxjs';
@@ -31,6 +32,8 @@ export class Profile {
   readonly message = signal('');
   readonly orders = signal<OrderResponse[]>([]);
   readonly form = inject(FormBuilder).nonNullable.group({ username: '', email: '', phoneNumber: '', address: '' });
+
+  private readonly money = rialFormatter(this.language);
 
   constructor() { void this.load(); }
 
@@ -72,7 +75,7 @@ export class Profile {
   }
 
   price(total: number | string | null): string {
-    return total === null || total === '' || !Number.isFinite(Number(total)) ? '—' : new Intl.NumberFormat(this.language, { maximumFractionDigits: 2 }).format(Number(total)) + ' ' + this.words.product.currencySymbol;
+    return total === null || total === '' || !Number.isFinite(Number(total)) ? '—' : this.money(Number(total));
   }
 
   deliveryDate(value: string): string { return deliveryDateLabel(value, this.language); }

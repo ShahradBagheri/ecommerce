@@ -133,13 +133,24 @@
             @for (brand of brands(); track brand.id) {
               <label><input type="checkbox" [checked]="draftBrands().includes(brand.id)" (change)="toggleBrand(brand.id, $any($event.target).checked)" /> {{ brand.name }}</label>
             }
-            <button type="button" class="pet-filter-clear" (click)="draftBrands.set([])">{{ words.search.clear }}</button>
+            <button type="button" class="pet-filter-clear" [disabled]="!draftBrands().length" (click)="draftBrands.set([])">{{ words.search.clearBrands }}</button>
           </fieldset>
         }
           <button type="button" class="pet-action" (click)="applyFilters(filterDialog)">{{ copy.apply }}</button>
-          <button type="button" class="pet-filter-clear" (click)="draftCategory.set(''); draftSubcategory.set(''); draftSort.set(''); draftBrands.set([])">{{ words.search.clear }}</button>
+          <button type="button" class="pet-filter-clear" [disabled]="!hasDraftFilters()" (click)="resetDraftFilters()">{{ words.search.resetFilters }}</button>
         </div>
       </dialog>
+      <div class="pet-results">
+        @if (catalog(); as results) {
+          <strong role="status">{{ words.search.results }} · {{ number(results.totalElements) }}</strong>
+        }
+        @for (chip of activeFilters(); track chip.key) {
+          <a class="pet-chip" routerLink="/products" queryParamsHandling="merge" [queryParams]="{ ...chip.remove, page: null }"
+            [attr.aria-label]="words.search.removeFilter + ' ' + chip.label">
+            <bdi>{{ chip.label }}</bdi><app-store-icon name="close" [size]="15" />
+          </a>
+        }
+      </div>
       @if (catalogLoading()) {
         <div class="pet-loading-products" role="status" [attr.aria-label]="words.common.loading">
           @for (placeholder of [1, 2, 3, 4]; track placeholder) {
@@ -149,7 +160,12 @@
       } @else if (catalogError()) {
         <p class="pet-feedback" role="status">{{ copy.catalogError }}</p>
       } @else if (!catalog()?.content?.length) {
-        <p class="pet-feedback">{{ words.product.noProducts }}</p>
+        <div class="pet-empty-results">
+          <p>{{ words.product.noProducts }}</p>
+          @if (activeFilters().length) {
+            <a class="pet-action" routerLink="/products">{{ words.search.showAll }}</a>
+          }
+        </div>
       }
     }
 
@@ -181,8 +197,17 @@
                 @if (!canBuy(variant)) { <p class="pet-detail-stock">{{ words.common.outOfStock }}</p> }
                 @else if (signedIn()) {
                   <div class="pet-quantity"><span>{{ words.cart.quantity }}</span><div class="pet-quantity-control"><button type="button" [attr.aria-label]="words.cart.decreaseQuantity" [disabled]="quantity() <= 1 || adding()" (click)="quantity.set(quantity() - 1)">−</button><output aria-live="polite">{{ number(quantity()) }}</output><button type="button" [attr.aria-label]="words.cart.increaseQuantity" [disabled]="quantity() >= maxQuantity(variant) || adding()" (click)="quantity.set(quantity() + 1)">+</button></div></div>
-                  <button class="pet-action pet-detail-action" type="button" [disabled]="adding()" (click)="addToCart()"><app-store-icon name="bag" [size]="19" /> {{ adding() ? words.product.addingToCart : words.product.addToCart }}</button> }
-                @else { <a class="pet-action pet-detail-action" [routerLink]="account()"><app-store-icon name="bag" [size]="19" /> {{ copy.signInToAdd }}</a> }
+                  <button class="pet-action pet-detail-action" type="button" [disabled]="adding() || cartLoading() || updatingCart()" (click)="addToCart()"><app-store-icon name="bag" [size]="19" /> {{ adding() ? words.product.addingToCart : words.product.addToCart }}</button> }
+                @else { <a class="pet-action pet-detail-action" routerLink="/login" [queryParams]="{ product: item.id, variant: variant.id }"><app-store-icon name="bag" [size]="19" /> {{ copy.signInToAdd }}</a> }
+              </div>
+            } @else {
+              <div class="pet-detail-purchase">
+                <p class="pet-detail-stock" role="status">{{ words.product.unavailable }}</p>
+                @if (related().length) {
+                  <button type="button" class="pet-action pet-detail-action" (click)="showRelated()">{{ words.product.relatedProducts }}</button>
+                } @else {
+                  <a class="pet-action pet-detail-action" routerLink="/products">{{ words.navbar.products }}</a>
+                }
               </div>
             }
             <p class="pet-feedback" role="status">{{ addMessage() }}</p>
@@ -196,11 +221,16 @@
     }
 
     @for (section of productSections(); track section.key) {
-      <section class="pet-section" [attr.aria-label]="section.title">
+      <section class="pet-section" [attr.id]="section.key === 'related' ? 'related-products' : null" [attr.tabindex]="section.key === 'related' ? -1 : null" [attr.aria-label]="section.title">
         @if (section.filter || section.key === 'related') {
           <div class="pet-section-head">
             <h2>{{ section.title }}</h2>
             <div class="pet-section-actions">
+              @if (section.filter) {
+                <a class="pet-more" routerLink="/products" [queryParams]="section.filter" [attr.aria-label]="copy.viewAll + ' ' + section.title">
+                  {{ copy.viewAll }} <app-store-icon [name]="arrow" [size]="16" />
+                </a>
+              }
               @if (section.products.length > 2) {
                 <div class="pet-scroll-controls">
                   <button type="button" (click)="scrollProducts(productRow, -1)" [attr.aria-label]="copy.previousPage + ' ' + section.title">
@@ -217,12 +247,12 @@
         <div #productRow class="pet-products" [class.pet-products-scroll]="mode === 'home'" [attr.tabindex]="mode === 'home' ? 0 : null" [attr.aria-label]="mode === 'home' ? section.title : null">
           @for (item of section.products; track item.productId; let index = $index) {
             @let sale = item.salePrice !== null && item.salePrice < item.basePrice ? item.salePrice : null;
-            <a [class]="'pet-product pet-tone-' + productTone(section.key, index)" [class.pet-unavailable]="!item.hasStock" [routerLink]="['/product', item.productId]">
+            <a #productLink (focus)="revealProduct(productLink)" [class]="'pet-product pet-tone-' + productTone(section.key, index)" [class.pet-unavailable]="!item.hasStock" [routerLink]="['/product', item.productId]">
               <span class="pet-product-copy">
                 <strong><bdi>{{ item.productName }}</bdi></strong>
                 @if (item.hasStock) {
                   <span class="pet-price">
-                    {{ money(sale ?? item.basePrice) }}
+                    <bdi>{{ money(sale ?? item.basePrice) }}</bdi>
                     @if (sale !== null) { <del>{{ money(item.basePrice) }}</del> }
                   </span>
                 }
@@ -238,13 +268,6 @@
             </a>
           }
         </div>
-        @if (section.filter) {
-          <div class="pet-section-footer">
-            <a class="pet-more" routerLink="/products" [queryParams]="section.filter">
-              {{ copy.viewAll }} <app-store-icon [name]="arrow" [size]="16" />
-            </a>
-          </div>
-        }
       </section>
     }
 
@@ -289,13 +312,28 @@
     @else if (cart()?.items?.length) {
       <ul class="pet-cart-items">
         @for (item of cart()?.items; track item.id) {
-          <li><span class="pet-cart-item-icon"><app-store-icon name="package" [size]="24" /></span><div class="pet-cart-item-copy"><strong><bdi>{{ item.productName }}</bdi></strong><span>{{ number(item.variantAmount) }} {{ item.unitName }} · × {{ number(item.quantity) }}</span></div><div class="pet-cart-item-end"><strong class="pet-cart-item-price">{{ money((item.pricePerUnit ?? 0) * item.quantity) }}</strong><button type="button" class="pet-cart-remove" [disabled]="removingItem() !== null" (click)="removeCartItem(item.id)" [attr.aria-label]="words.cart.remove + ' ' + item.productName">{{ words.cart.remove }}</button></div></li>
+          <li>
+            <div class="pet-cart-item-copy">
+              <strong><bdi>{{ item.productName }}</bdi></strong>
+              <span>{{ number(item.variantAmount) }} {{ item.unitName }}</span>
+            </div>
+            <strong class="pet-cart-item-price"><bdi>{{ money((item.pricePerUnit ?? 0) * item.quantity) }}</bdi></strong>
+            <div class="pet-quantity-control">
+              <button type="button" [attr.aria-label]="words.cart.decreaseQuantity + ' ' + item.productName"
+                [disabled]="item.quantity <= 1 || cartBusy()" (click)="updateCartItem(item.id, item.quantity - 1)">−</button>
+              <output aria-live="polite">{{ number(item.quantity) }}</output>
+              <button type="button" [attr.aria-label]="words.cart.increaseQuantity + ' ' + item.productName"
+                [disabled]="cartBusy()" (click)="updateCartItem(item.id, item.quantity + 1)">+</button>
+            </div>
+            <button type="button" class="pet-cart-remove" [disabled]="cartBusy()" (click)="updateCartItem(item.id)"
+              [attr.aria-label]="words.cart.remove + ' ' + item.productName">{{ words.cart.remove }}</button>
+            @if (cartIssue()?.id === item.id) { <p class="pet-cart-remove-error" role="alert">{{ cartIssue()?.message }}</p> }
+          </li>
         }
       </ul>
-      @if (removeError()) { <p class="pet-cart-remove-error" role="alert">{{ words.cart.removeError }}</p> }
       <footer class="pet-cart-summary">
         <div><span>{{ copy.subtotal }}</span><strong>{{ money(cartSubtotal()) }}</strong></div>
-        <a class="pet-action pet-cart-checkout" routerLink="/checkout" (click)="cartDialog.close()">
+        <a class="pet-action pet-cart-checkout" [routerLink]="cartBusy() ? null : '/checkout'" [attr.aria-disabled]="cartBusy()" (click)="!cartBusy() && cartDialog.close()">
           {{ copy.checkout }} <app-store-icon [name]="arrow" [size]="18" />
         </a>
       </footer>

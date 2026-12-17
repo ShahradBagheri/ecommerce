@@ -43,7 +43,7 @@ test('multiple brand filtering and safe related-product detail', async ({ page }
   await page.route('**/category/all', route => route.fulfill({ json: [] }));
   await page.route('**/subcategory/all', route => route.fulfill({ json: [] }));
   await page.route('**/brand/all', route => route.fulfill({ json: brands }));
-  await page.route('**/product/card?*', route => route.fulfill({ json: { content: [card], totalPages: 1, number: 0 } }));
+  await page.route('**/product/card?*', route => route.fulfill({ json: { content: [card], totalElements: 1, totalPages: 1, number: 0 } }));
   await page.route('**/product/details/5', route => route.fulfill({ json: {
     id: 5, name: 'Related food', brand: brands[0], description: 'Food', descriptionHtml: '<h2 style="color:#ff0000">Food</h2><ul><li>Healthy</li></ul><img src=x onerror="alert(1)">', stock: 5, productVariantDetails: [],
   } }));
@@ -56,10 +56,54 @@ test('multiple brand filtering and safe related-product detail', async ({ page }
   await page.getByRole('button', { name: 'Apply filters', exact: true }).click();
   await filtered;
   await page.getByRole('link', { name: /Related food/ }).click();
+  await expect(page.getByText('Currently unavailable')).toBeVisible();
+  await page.getByRole('button', { name: 'Related products', exact: true }).click();
+  await expect(page.locator('#related-products')).toBeFocused();
   await expect(page.locator('.pet-detail-brand')).toContainText('Acme');
   await expect(page.locator('.rich-description h2')).toHaveCSS('color', 'rgb(255, 0, 0)');
   await expect(page.locator('.rich-description li')).toHaveText('Healthy');
   await expect(page.locator('.rich-description img')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Related products' })).toBeVisible();
   await expect(page.getByRole('link', { name: /Other food/ })).toBeVisible();
+});
+
+test('sign-in restores the chosen product variant', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('language', 'en'));
+  await page.route('**/store-settings/load', route => route.fulfill({ json: {} }));
+  await page.route('**/product/details/5', route => route.fulfill({ json: {
+    id: 5, name: 'Food', stockType: 'VARIANT', productVariantDetails: [
+      { id: 11, name: 'Small', stock: 5, price: 10, salePrice: null },
+      { id: 12, name: 'Large', stock: 5, price: 20, salePrice: null },
+    ],
+  } }));
+  await page.route('**/product/card/related/5?*', route => route.fulfill({ json: { content: [] } }));
+  await page.route('**/auth/store/login', route => route.fulfill({ json: { accessToken: 'test-customer-token' } }));
+  await page.route('**/cart/me', route => route.fulfill({ json: { items: [] } }));
+  await page.goto('http://127.0.0.1:4300/product/5');
+  await page.locator('.pet-detail-option summary').click();
+  await page.getByRole('button', { name: 'Large' }).click();
+  await page.locator('a.pet-detail-action').click();
+  await page.locator('input[formControlName=identifier]').fill('customer');
+  await page.locator('input[formControlName=password]').fill('example');
+  await page.locator('button[type=submit]').click();
+  await expect(page.locator('.pet-detail-option summary')).toHaveText('Large');
+  await expect(page.locator('.pet-detail-price')).toHaveText('20 IRR');
+  await expect(page.locator('button.pet-detail-action')).toBeEnabled();
+});
+
+test('the same catalog price stays in rials across storefront languages', async ({ page }) => {
+  await page.route('**/store-settings/load', route => route.fulfill({ json: {} }));
+  await page.route('**/category/all', route => route.fulfill({ json: [] }));
+  await page.route('**/subcategory/all', route => route.fulfill({ json: [] }));
+  await page.route('**/brand/all', route => route.fulfill({ json: [] }));
+  await page.route('**/product/card?*', route => route.fulfill({ json: {
+    content: [{ ...card, basePrice: 110000 }], totalPages: 1, totalElements: 1, number: 0,
+  } }));
+  await page.goto('http://127.0.0.1:4300/products');
+  for (const language of ['fa', 'en', 'fr', 'es']) {
+    await page.evaluate(lang => localStorage.setItem('language', lang), language);
+    await page.reload();
+    const amount = new Intl.NumberFormat(language).format(110000);
+    await expect(page.locator('.pet-price')).toHaveText(amount + (language === 'fa' ? ' ریال' : ' IRR'));
+  }
 });

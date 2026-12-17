@@ -48,6 +48,10 @@ test('checkout requires a movable map marker and available delivery slot', async
   await page.locator('input[type=checkbox]').check();
   const submit = page.locator('button[type=submit]');
   await expect(submit).toBeDisabled();
+  const hint = page.locator('#checkout-hint button');
+  await expect(hint).toHaveText('Mark your delivery location');
+  await hint.click();
+  await expect(page.locator('#checkout-location')).toBeFocused();
   const map = page.locator('.map');
   await map.click({ position: { x: 140, y: 120 } });
   await expect(page.locator('.map-marker')).toBeVisible();
@@ -64,6 +68,9 @@ test('checkout requires a movable map marker and available delivery slot', async
   await expect(page.locator('.map-coordinates')).not.toHaveText(repositioned ?? '');
   await expect(submit).toBeDisabled();
   await page.getByLabel('Delivery date').selectOption('2099-01-03');
+  await expect(hint).toHaveText('Choose a time');
+  await hint.click();
+  await expect(page.locator('#checkout-time')).toBeFocused();
   await page.getByLabel('Delivery time').selectOption('09:00:00/10:00:00');
   await expect(submit).toBeEnabled();
   const sent = page.waitForRequest(request => request.url().endsWith('/cart/me/checkout'));

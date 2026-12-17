@@ -41,3 +41,7 @@ button:disabled { opacity: .55; cursor: not-allowed; }
 .checkout-success h1, .checkout-success p { margin: 0; }
 .checkout-success p { color: #526371; line-height: 1.8; }
 .checkout-success a { display: inline-flex; align-items: center; gap: 8px; padding: 13px 22px; border-radius: 14px; background: #245c76; color: #fff; font-weight: 700; }
+
+.required-note { color: #526371; }
+.checkout-hint:empty { display: none; }
+.checkout-hint button { width: 100%; padding: 10px 14px; background: #eaf5fa; color: #19475e; text-decoration: underline; text-underline-offset: 3px; }

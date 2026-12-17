@@ -91,7 +91,7 @@
 
         <p class="mt-6 text-sm text-slate-600 dark:text-slate-300">
           {{ words.auth.alreadyHaveAccount }} 
-          <a routerLink="/login" class="font-semibold text-emerald-700 transition hover:text-emerald-500 dark:text-emerald-300 dark:hover:text-emerald-200">
+          <a routerLink="/login" queryParamsHandling="preserve" class="font-semibold text-emerald-700 transition hover:text-emerald-500 dark:text-emerald-300 dark:hover:text-emerald-200">
             {{ words.auth.signInHere }}
           </a>
         </p>
@@ -110,12 +110,12 @@
         <h1 id="login-title">{{ words.auth.welcomeBack }}</h1>
         <p class="login-subtitle">{{ words.auth.continueToAccount }}</p>
         <form [formGroup]="form" (ngSubmit)="submit()" ngNativeValidate class="login-form">
-          <label><span>{{ words.auth.identifier }}</span><input type="text" formControlName="identifier" autocomplete="username" [placeholder]="words.auth.identifierPlaceholder" /></label>
+          <label><span>{{ words.auth.identifier }}</span><input type="text" [dir]="identifierDirection" formControlName="identifier" autocomplete="username" [placeholder]="words.auth.identifierPlaceholder" /></label>
           <label><span>{{ words.auth.password }}</span><input type="password" formControlName="password" autocomplete="current-password" [placeholder]="words.auth.passwordPlaceholder" /></label>
           @if (error()) { <div role="alert" class="login-error">{{ error() }}</div> }
           <button type="submit" [disabled]="busy()">{{ busy() ? words.auth.signingIn : words.auth.signIn }} <app-store-icon [name]="language === 'fa' ? 'left' : 'right'" [size]="18" /></button>
         </form>
-        <p class="login-signup">{{ words.auth.newHere }} <a routerLink="/signup">{{ words.auth.createYourAccount }}</a></p>
+        <p class="login-signup">{{ words.auth.newHere }} <a routerLink="/signup" queryParamsHandling="preserve">{{ words.auth.createYourAccount }}</a></p>
       </div>
     </section>
   </div>

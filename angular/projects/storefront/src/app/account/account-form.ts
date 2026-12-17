@@ -17,12 +17,17 @@ import es from '../locales/es/translation.json';
 export class AccountForm {
   private readonly session = inject(CustomerSession);
   private readonly router = inject(Router);
-  readonly signup = inject(ActivatedRoute).snapshot.data['signup'] === true;
+  private readonly route = inject(ActivatedRoute).snapshot;
+  readonly signup = this.route.data['signup'] === true;
   readonly form = inject(FormBuilder).nonNullable.group({ identifier: '', password: '', confirmPassword: '', phoneNumber: '', email: '', address: '' });
   readonly error = signal('');
   readonly busy = signal(false);
   readonly language = document.documentElement.lang;
   readonly words = ({ en, fa, fr, es })[this.language as 'en' | 'fa' | 'fr' | 'es'] ?? fa;
+  get identifierDirection(): string {
+    return /^[+\d۰-۹٠-٩]/.test(this.form.controls.identifier.value.trim()) ? 'ltr' : 'auto';
+  }
+
   async submit(): Promise<void> {
     if (this.busy()) return;
     const { identifier, password, phoneNumber, email, address, confirmPassword } = this.form.getRawValue();
@@ -40,7 +45,13 @@ export class AccountForm {
       await firstValueFrom(this.signup
         ? this.session.signup({ phoneNumber: phoneNumber.trim(), password, email: email.trim() || undefined, address: address.trim() || undefined, userAgent })
         : this.session.login({ identifier: identifier.trim(), password, userAgent }));
-      await this.router.navigateByUrl('/profile', { replaceUrl: true });
+      const product = this.route.queryParamMap.get('product');
+      const variant = this.route.queryParamMap.get('variant');
+      if (product && /^[1-9]\d*$/.test(product)) {
+        await this.router.navigate(['/product', product], { queryParams: { variant }, replaceUrl: true });
+      } else {
+        await this.router.navigateByUrl('/profile', { replaceUrl: true });
+      }
     } catch (error) {
       this.error.set(error instanceof HttpErrorResponse && typeof error.error?.message === 'string'
         ? error.error.message : this.signup ? 'Signup failed' : 'Login failed');

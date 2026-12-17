@@ -1,3 +1,4 @@
+import { rialFormatter } from '../money';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { API_BASE } from '@shared/api-base';
@@ -80,6 +81,29 @@ export class Checkout {
     privacyPolicyAccepted: [false, Validators.requiredTrue],
   });
 
+  get nextStep(): { target: string; label: string } | null {
+    if (this.loading() || this.availabilityLoading() || this.checking()) return null;
+    if (!this.cart()?.items.length || !this.totals()) return { target: 'summary', label: this.cart() ? this.words.cart.empty : this.words.home.cartError };
+    const field = this.fields.find(({ key }) => this.form.controls[key].invalid);
+    if (field) return {
+      target: field.key,
+      label: field.key === 'email' ? this.copy.invalidEmail : this.copy.complete + ' · ' + this.copy[field.key],
+    };
+    if (!this.locationValid()) return { target: 'location', label: this.copy.markLocation };
+    if (this.availabilityError()) return { target: 'schedule', label: this.copy.scheduleError };
+    if (!this.dates().length) return { target: 'schedule', label: this.copy.noDeliveryDates };
+    if (!this.slots().length) return { target: 'date', label: this.copy.chooseDate };
+    if (!this.selectedSlot()) return { target: 'time', label: this.copy.chooseSlot };
+    if (!this.form.controls.privacyPolicyAccepted.valid) return { target: 'privacy', label: this.copy.acceptPolicy };
+    return null;
+  }
+
+  focusStep(target: string): void {
+    const field = document.getElementById('checkout-' + target);
+    field?.focus({ preventScroll: true });
+    field?.scrollIntoView({ block: 'center' });
+  }
+
   constructor() {
     this.loadAvailability();
     interval(15000).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.now.set(Date.now()));
@@ -101,10 +125,7 @@ export class Checkout {
     return this.numbers.format(value);
   }
 
-  money(value: number): string {
-    const currency = this.words.product.currencySymbol;
-    return this.language === 'fa' ? this.number(value) + ' ' + currency : currency + this.number(value);
-  }
+  readonly money = rialFormatter(this.language);
 
   submit(): void {
     this.now.set(Date.now());
