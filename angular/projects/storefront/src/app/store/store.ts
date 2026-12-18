@@ -102,6 +102,7 @@ export class Store implements AfterViewInit {
   readonly newest = signal<ProductCardResponse[]>([]);
   readonly subcategoryShelves = signal<ProductShelf[]>([]);
   readonly showcases = signal<ShowcaseItemResponse[]>([]);
+  readonly showcasesLoading = signal(true);
   readonly showcaseSlots = computed(() => {
     const slots: ShowcaseItemResponse[][] = [];
     let pendingMiniSlot: ShowcaseItemResponse[] | undefined;
@@ -231,8 +232,9 @@ export class Store implements AfterViewInit {
         finalize(() => this.bestLoading.set(false)),
       ).subscribe(page => this.best.set(page.content));
       this.read<Page<ProductCardResponse>>('/product/card/new', { size: 10 }).subscribe(page => this.newest.set(page.content));
-      this.read<ShowcaseItemResponse[]>('/showcase-item/all').subscribe(items =>
-        this.showcases.set([...items].sort((a, b) => a.priority - b.priority)));
+      this.read<ShowcaseItemResponse[]>('/showcase-item/all').pipe(
+        finalize(() => this.showcasesLoading.set(false)),
+      ).subscribe(items => this.showcases.set([...items].sort((a, b) => a.priority - b.priority)));
       this.read<SubcategoryResponse[]>('/subcategory/all').pipe(
         switchMap(items => items.length ? forkJoin(items.slice(0, 3).map(item =>
           this.read<Page<ProductCardResponse>>('/product/card', { subcategoryId: item.id, size: 10 }).pipe(

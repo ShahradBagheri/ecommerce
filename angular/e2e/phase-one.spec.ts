@@ -35,6 +35,7 @@ test('cart quantity and showcase sizing on the storefront', async ({ page }) => 
   await expect(badge).toHaveText('5');
   const slots = page.locator('.pet-showcase-slot');
   await expect(slots).toHaveCount(4);
+  await expect(page.locator('#pet-essentials')).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Royal Canin' })).toHaveAttribute('href', '/products?brand=31');
   await expect(page.getByRole('link', { name: 'Cat Food' })).toHaveAttribute('href', '/products?subcategory=10');
   await expect(page.getByRole('link', { name: 'Dogs · Pet food' })).toHaveAttribute('href', '/products?category=2&food=true');

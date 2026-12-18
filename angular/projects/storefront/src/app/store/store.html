@@ -63,29 +63,27 @@
         </div>
       </section>
 
-    @if (mode === 'home' && showcases().length) {
-      <section class="pet-section" [attr.aria-label]="copy.showcase">
-        <div class="pet-showcase-banners">
-          @for (slot of showcaseSlots(); track slot[0].id) {
-            <div class="pet-showcase-slot" [class.mini]="slot[0].mini">
-            @for (item of slot; track item.id) {
-            <a class="pet-showcase-banner" [attr.aria-label]="showcaseLabel(item)"
-               [routerLink]="item.productId ? ['/product', item.productId] : ['/products']"
-               [queryParams]="item.productId ? null : { brand: item.brandId, category: item.categoryId, subcategory: item.subcategoryId, food: item.foodOnly || null }">
-              <span class="pet-product-open" aria-hidden="true"><app-store-icon [name]="arrow" [size]="18" /></span>
-              <img [src]="imageUrl(item.imageUrl)" alt="" loading="lazy">
-              @if (item.mini && !item.productId && !item.brandId) {
-                <bdi class="showcase-caption">{{ showcaseLabel(item) }}</bdi>
+      @if (showcases().length) {
+        <section class="pet-section" [attr.aria-label]="copy.showcase">
+          <div class="pet-showcase-banners">
+            @for (slot of showcaseSlots(); track slot[0].id) {
+              <div class="pet-showcase-slot" [class.mini]="slot[0].mini">
+              @for (item of slot; track item.id) {
+                <a class="pet-showcase-banner" [attr.aria-label]="showcaseLabel(item)"
+                   [routerLink]="item.productId ? ['/product', item.productId] : ['/products']"
+                   [queryParams]="item.productId ? null : { brand: item.brandId, category: item.categoryId, subcategory: item.subcategoryId, food: item.foodOnly || null }">
+                  <span class="pet-product-open" aria-hidden="true"><app-store-icon [name]="arrow" [size]="18" /></span>
+                  <img [src]="imageUrl(item.imageUrl)" alt="" loading="lazy">
+                  @if (item.mini && !item.productId && !item.brandId) {
+                    <bdi class="showcase-caption">{{ showcaseLabel(item) }}</bdi>
+                  }
+                </a>
               }
-            </a>
+              </div>
             }
-            </div>
-          }
-        </div>
-      </section>
-    }
-
-      @if (!bestLoading() && !best().length) {
+          </div>
+        </section>
+      } @else if (!showcasesLoading() && !bestLoading() && !best().length) {
         <section class="pet-section" aria-labelledby="pet-essentials">
           <div class="pet-section-head">
             <h2 id="pet-essentials">{{ copy.essentials }}</h2>
