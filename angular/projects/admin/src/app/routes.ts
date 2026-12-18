@@ -5,6 +5,7 @@ export const routes: Routes = [
   { path: 'signin', loadComponent: () => import('./auth/sign-in').then(m => m.SignIn) },
   { path: 'auth/login', redirectTo: 'signin', pathMatch: 'full' },
   { path: '', component: AdminLayout, canActivateChild: [adminGuard], children: [
+    { path: 'import-excel', title: 'Import Excel | Admin Dashboard', loadComponent: () => import('./import-excel').then(m => m.ImportExcel) },
     { path: 'store-management', title: 'Store settings | Admin Dashboard', loadComponent: () => import('./store-settings').then(m => m.StoreSettings) },
     { path: 'brand', title: 'Brands | Admin Dashboard', loadComponent: () => import('./brands').then(m => m.Brands) },
     { path: 'product', title: 'Products | Admin Dashboard', loadComponent: () => import('./products').then(m => m.Products) },

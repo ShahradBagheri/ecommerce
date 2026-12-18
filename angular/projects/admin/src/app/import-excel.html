@@ -1,0 +1,56 @@
+<section class="import-page">
+  <header>
+    <h1>{{ i18n.t('Import Excel') }}</h1>
+    <p>{{ i18n.t('Choose a panel, fill its Excel template, and review the rows before importing.') }}</p>
+  </header>
+  <div class="import-controls">
+    <label>
+      {{ i18n.t('Destination panel') }}
+      <select [ngModel]="destination()" [disabled]="busy()" (ngModelChange)="select($event)">
+        @for (entry of destinations; track entry[0]) {
+          <option [value]="entry[0]">{{ i18n.t(entry[1].label) }}</option>
+        }
+      </select>
+    </label>
+    <button class="secondary" type="button" [disabled]="busy()" (click)="download()">{{ i18n.t('Download Excel template') }}</button>
+    <label>
+      {{ i18n.t('Excel workbook') }}
+      <input #file type="file" accept=".xlsx" [disabled]="busy()" (change)="chooseFile(file)" />
+    </label>
+  </div>
+  @if (fileName()) { <p class="filename">{{ fileName() }}</p> }
+  @if (error()) { <p class="import-error" role="alert">{{ i18n.t(error()) }}</p> }
+  @if (rows().length) {
+    <section class="import-preview" aria-labelledby="preview-title">
+      <div class="preview-heading">
+        <div>
+          <h2 id="preview-title">{{ i18n.t('Preview') }} ({{ rows().length }})</h2>
+          <p>{{ i18n.t('Each row saves independently. Upload only remaining rows if you need to continue an import.') }}</p>
+        </div>
+        <button class="btn primary" type="button" [disabled]="busy() || started() || invalid() > 0" (click)="importRows()">
+          {{ i18n.t('Import rows') }}
+        </button>
+      </div>
+      @if (invalid()) { <p role="alert">{{ invalid() }} {{ i18n.t('rows need corrections before importing.') }}</p> }
+      @if (started()) { <p role="status">{{ saved() }} / {{ rows().length }} {{ i18n.t('rows saved') }}</p> }
+      <div class="import-table">
+        <table>
+          <thead><tr><th>{{ i18n.t('Excel row') }}</th><th>{{ i18n.t('Values') }}</th><th>{{ i18n.t('Images') }}</th><th>{{ i18n.t('Status') }}</th></tr></thead>
+          <tbody>
+            @for (row of rows(); track row.number) {
+              <tr>
+                <td>{{ row.number }}</td>
+                <td class="preview-values">{{ row.fields.join(' · ') }}</td>
+                <td>{{ row.imageCount }}</td>
+                <td [class.import-error]="row.error || results()[row.number]?.detail">
+                  {{ row.error || i18n.t(results()[row.number]?.state || (started() ? 'Pending' : 'Ready')) }}
+                  @if (results()[row.number]?.detail; as detail) { <div>{{ detail }}</div> }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+</section>

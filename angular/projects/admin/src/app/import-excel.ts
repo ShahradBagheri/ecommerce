@@ -1,0 +1,124 @@
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
+import { firstValueFrom } from 'rxjs';
+import { API_BASE } from '@shared/api-base';
+import { destinations } from './import-schema';
+import { makeTemplate, readImport, type ImportRow } from './import-workbook';
+import { LanguageService } from './language';
+
+type RowResult = { state: 'Saved' | 'Failed' | 'Unconfirmed'; detail?: string };
+
+@Component({
+  selector: 'app-import-excel',
+  imports: [FormsModule],
+  templateUrl: './import-excel.html',
+  styleUrl: './import-excel.css',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class ImportExcel {
+  private readonly http = inject(HttpClient);
+  private readonly base = inject(API_BASE);
+  private readonly destroyRef = inject(DestroyRef);
+  readonly i18n = inject(LanguageService);
+  readonly destinations = Object.entries(destinations);
+  readonly destination = signal('product');
+  readonly rows = signal<ImportRow[]>([]);
+  readonly error = signal('');
+  readonly busy = signal(false);
+  readonly started = signal(false);
+  readonly fileName = signal('');
+  readonly results = signal<Record<number, RowResult>>({});
+  readonly saved = computed(() => Object.values(this.results()).filter(row => row.state === 'Saved').length);
+  readonly invalid = computed(() => this.rows().filter(row => row.error).length);
+
+  constructor() {
+    inject(ActivatedRoute).queryParamMap.pipe(takeUntilDestroyed()).subscribe(params => {
+      const target = params.get('panel');
+      if (target && Object.hasOwn(destinations, target) && !this.busy()) this.select(target);
+    });
+  }
+
+  select(value: string): void {
+    this.destination.set(value);
+    this.reset();
+  }
+
+  private reset(): void {
+    this.rows.set([]);
+    this.results.set({});
+    this.fileName.set('');
+    this.error.set('');
+    this.started.set(false);
+  }
+
+  async download(): Promise<void> {
+    this.error.set('');
+    this.busy.set(true);
+    try {
+      const blob = await makeTemplate(this.destination());
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = this.destination() + '-import-template.xlsx';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch {
+      this.error.set('Could not generate the Excel template.');
+    } finally { this.busy.set(false); }
+  }
+
+  async chooseFile(input: HTMLInputElement): Promise<void> {
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file || this.busy()) return;
+    this.reset();
+    this.fileName.set(file.name);
+    this.busy.set(true);
+    try {
+      this.rows.set(await readImport(file, this.destination()));
+    } catch (error) {
+      this.error.set(error instanceof Error ? error.message : 'Could not open the workbook.');
+    } finally { this.busy.set(false); }
+  }
+
+  async importRows(): Promise<void> {
+    if (this.busy() || this.started() || this.invalid() || !this.rows().length) return;
+    this.busy.set(true);
+    this.started.set(true);
+    this.error.set('');
+    try {
+      for (const row of this.rows()) {
+        if (this.destroyRef.destroyed || !row.request) break;
+        const { method, endpoint, body } = row.request;
+        let result: RowResult;
+        try {
+          await firstValueFrom(this.http.request(method, this.base + '/admin/' + endpoint, { body, responseType: 'text' }));
+          result = { state: 'Saved' };
+        } catch (error) {
+          const known = error instanceof HttpErrorResponse && error.status >= 400 && error.status < 500 && error.status !== 408;
+          result = { state: known ? 'Failed' : 'Unconfirmed', detail: this.requestError(error) };
+        }
+        this.results.update(results => ({ ...results, [row.number]: result }));
+        if (result.state === 'Unconfirmed') {
+          this.error.set('Import stopped after an unconfirmed response. Check that row in the destination panel before uploading the remaining rows.');
+          break;
+        }
+      }
+    } finally { this.busy.set(false); }
+  }
+
+  private requestError(error: unknown): string {
+    if (!(error instanceof HttpErrorResponse)) return 'Could not save this row.';
+    if (!error.status) return 'The server connection was lost.';
+    if (typeof error.error === 'string') {
+      try {
+        const response = JSON.parse(error.error);
+        if (typeof response?.message === 'string') return response.message;
+      } catch { /* The server returned a non-JSON response. */ }
+    }
+    return 'Request failed (' + error.status + ').';
+  }
+}
