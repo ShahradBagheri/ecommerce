@@ -2,12 +2,25 @@
   <header>
     <h1>{{ i18n.t('Import Excel') }}</h1>
     <div class="import-controls">
-      <button [class]="catalog() ? 'secondary' : 'primary'" [disabled]="busy()" (click)="changeMode(false)">{{ i18n.t('Single panel') }}</button>
+      <button [class]="catalog() || photos() ? 'secondary' : 'primary'" [disabled]="busy()" (click)="changeMode(false)">{{ i18n.t('Single panel') }}</button>
       <button [class]="catalog() ? 'primary' : 'secondary'" [disabled]="busy()" (click)="changeMode(true)">{{ i18n.t('Full catalog') }}</button>
+      <button [class]="photos() ? 'primary' : 'secondary'" [disabled]="busy()" (click)="changeMode(false, true)">{{ i18n.t('Product photos') }}</button>
     </div>
   </header>
   @if (error()) { <p class="import-error" role="alert">{{ i18n.t(error()) }}</p> }
-  @if (catalog()) {
+  @if (photos()) {
+    <p>{{ i18n.t('Use ID_currentFilename.newExtension, for example 42_photo.jpg.png. Only photos change. Keep this page open.') }}</p>
+    <label>{{ i18n.t('Product photos') }}
+      <input #pics type="file" accept=".jpg,.jpeg,.png,.webp" multiple [disabled]="busy()" (change)="choosePhotos(pics)" />
+    </label>
+    @if (replacements().length) {
+      <progress [value]="replaced()" [max]="replacements().length"></progress>
+      <p role="status">{{ replaced() }} / {{ replacements().length }}</p>
+      @if (replaced() < replacements().length) {
+        <button class="primary" [disabled]="busy()" (click)="replacePhotos()">{{ i18n.t(busy() ? 'Saving...' : 'Replace photos') }}</button>
+      } @else { <p>{{ i18n.t('Import complete') }}</p> }
+    }
+  } @else if (catalog()) {
     <p>{{ i18n.t('Select the six linked Excel files together. Keep the original row order and reference sheets. Store IDs are assigned automatically.') }}</p>
     <label>{{ i18n.t('Catalog workbooks') }}
       <input #files type="file" accept=".xlsx" multiple [disabled]="busy()" (change)="chooseCatalog(files)" />

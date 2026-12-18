@@ -66,6 +66,12 @@ public class AdminProductController {
         return ResponseEntity.ok().body(productResponse);
     }
 
+    @PutMapping("/{id}/image")
+    public String replaceImage(@PathVariable Long id, @RequestParam String expectedUrl,
+                               @RequestParam MultipartFile image) throws IOException {
+        return productService.replaceImage(id, expectedUrl, image);
+    }
+
     @PutMapping("/update")
     public ResponseEntity<ProductResponse> updateProduct(
             @RequestParam Long id,

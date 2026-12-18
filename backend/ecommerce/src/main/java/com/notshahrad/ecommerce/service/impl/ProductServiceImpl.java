@@ -29,6 +29,8 @@ import org.springframework.transaction.annotation.Isolation;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.io.IOException;
+import org.springframework.web.multipart.MultipartFile;
 
 @Service
 public class ProductServiceImpl extends BaseServiceImpl<Product,Long> implements ProductService {
@@ -78,6 +80,20 @@ public class ProductServiceImpl extends BaseServiceImpl<Product,Long> implements
             productStockService.createDefaultSharedStock(product);
         }
         return product;
+    }
+
+    @Override
+    @Transactional(isolation = Isolation.SERIALIZABLE, rollbackFor = IOException.class)
+    public String replaceImage(Long id, String expectedUrl, MultipartFile image) throws IOException {
+        Product product = repository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Product not found"));
+        if (expectedUrl == null || expectedUrl.isBlank() || !expectedUrl.equals(product.getImageUrl())) {
+            throw new IllegalArgumentException("Product photo changed. Check the current filename.");
+        }
+        // Keep the previous file available for rollback and cached product pages.
+        String url = fileStorageService.saveFile(image);
+        product.setImageUrl(url);
+        return url;
     }
 
     @Override

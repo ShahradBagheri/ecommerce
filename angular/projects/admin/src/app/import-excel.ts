@@ -45,7 +45,56 @@ export class ImportExcel {
   readonly missingPhotos = computed(() => this.batches().find(batch => batch.stage === 'product')
     ?.rows.filter(row => !row.images.has('image')).length ?? 0);
 
-  changeMode(catalog: boolean): void {
+  readonly photos = signal(false);
+  readonly replacements = signal<{ id: number; expectedUrl: string; file: File }[]>([]);
+  readonly replaced = signal(0);
+
+  async choosePhotos(input: HTMLInputElement): Promise<void> {
+    const files = Array.from(input.files ?? []);
+    input.value = '';
+    if (this.busy() || !files.length) return;
+    this.reset();
+    this.busy.set(true);
+    try {
+      const products = await firstValueFrom(this.http.get<{id: number; imageUrl: string | null}[]>(this.base + '/product/all'));
+      const urls = new Map(products.map(p => [p.id, p.imageUrl]));
+      const seen = new Set<number>();
+      const rows = files.map(file => {
+        const match = /^(\d+)_(.+)\.(png|webp|jpe?g)$/i.exec(file.name);
+        const id = Number(match?.[1]);
+        const expectedUrl = urls.get(id);
+        if (!match || !file.size || !expectedUrl || seen.has(id) || expectedUrl.split('/').pop() !== match[2]) {
+          throw new Error(this.i18n.t('Check photo filename or duplicate ID') + ' — ' + file.name);
+        }
+        seen.add(id);
+        return {id, expectedUrl, file};
+      });
+      this.replacements.set(rows);
+    } catch (e) { this.error.set((e as Error).message); }
+    finally { this.busy.set(false); }
+  }
+
+  async replacePhotos(): Promise<void> {
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.error.set('');
+    try {
+      for (const row of this.replacements().slice(this.replaced())) {
+        if (this.destroyRef.destroyed) return;
+        const body = new FormData();
+        body.append('expectedUrl', row.expectedUrl);
+        body.append('image', row.file);
+        await firstValueFrom(this.http.put(this.base + '/admin/product/' + row.id + '/image', body, {responseType: 'text'}));
+        this.replaced.update(n => n + 1);
+      }
+    } catch (e) {
+      this.error.set(this.replacements()[this.replaced()].file.name + ' — ' +
+        (e instanceof HttpErrorResponse ? e.error?.message || this.requestError(e) : (e as Error).message));
+    } finally { this.busy.set(false); }
+  }
+
+  changeMode(catalog: boolean, photos = false): void {
+    this.photos.set(photos);
     this.catalog.set(catalog);
     this.reset();
   }
@@ -99,6 +148,8 @@ export class ImportExcel {
   }
 
   private reset(): void {
+    this.replaced.set(0);
+    this.replacements.set([]);
     this.batches.set([]);
     this.complete.set(false);
     this.rows.set([]);
