@@ -52,7 +52,9 @@ public class AuthController {
 
     @PostMapping("/logout-device")
     public ResponseEntity<Void> logoutDevice(Authentication principal, @RequestParam String deviceId) {
-        authenticationService.logoutDevice(principal.getName(), deviceId);
+        Role role = principal.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"))
+                ? Role.ADMIN : Role.USER;
+        authenticationService.logoutDevice(principal.getName(), deviceId, role);
         return ResponseEntity.noContent().build();
     }
 

@@ -16,6 +16,7 @@ import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.Base64;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -32,14 +33,17 @@ public class RefreshTokenServiceImpl implements RefreshTokenService {
     }
 
     @Override
-    public IssuedSession createSession(User user, String deviceId, String userAgent) {
+    public IssuedSession createSession(User user, Role sessionRole, String deviceId, String userAgent) {
+        if (!user.getRole().permitsSession(sessionRole)) {
+            throw new BadCredentialsException("Invalid session role");
+        }
         byte[] secret = new byte[32];
         secureRandom.nextBytes(secret);
         String credential = Base64.getUrlEncoder().withoutPadding().encodeToString(secret);
 
         RefreshToken session = new RefreshToken();
         session.setUser(user);
-        session.setSessionRole(user.getRole());
+        session.setSessionRole(sessionRole);
         session.setToken(digest(credential));
         session.setExpiryDate(Instant.now().plusMillis(refreshTokenDuration));
         session.setDeviceId(deviceId == null || deviceId.isBlank() ? UUID.randomUUID().toString() : deviceId);
@@ -53,13 +57,15 @@ public class RefreshTokenServiceImpl implements RefreshTokenService {
             throw new BadCredentialsException("Missing session cookie");
         }
         return repository.findByTokenAndSessionRoleAndRevokedFalseAndExpiryDateAfter(digest(credential), role, Instant.now())
-                .filter(session -> session.getUser().getRole() == role)
+                .filter(session -> session.getUser().getRole().permitsSession(role))
                 .orElseThrow(() -> new BadCredentialsException("Session expired or invalid"));
     }
 
     @Override
-    public boolean isActive(long id, String username) {
-        return repository.isActive(id, username, Instant.now());
+    public Optional<Role> activeRole(long id, String username) {
+        return repository.findActiveSession(id, username, Instant.now())
+                .filter(session -> session.getUser().getRole().permitsSession(session.getSessionRole()))
+                .map(RefreshToken::getSessionRole);
     }
 
     @Override
@@ -78,8 +84,8 @@ public class RefreshTokenServiceImpl implements RefreshTokenService {
 
     @Override
     @Transactional
-    public void revokeDevice(String username, String deviceId) {
-        repository.revokeDevice(username, deviceId);
+    public void revokeDevice(String username, String deviceId, Role role) {
+        repository.revokeDevice(username, deviceId, role);
     }
 
     private static String digest(String credential) {

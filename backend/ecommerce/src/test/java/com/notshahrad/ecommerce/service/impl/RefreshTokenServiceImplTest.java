@@ -34,8 +34,8 @@ class RefreshTokenServiceImplTest {
         when(repository.save(any(RefreshToken.class))).thenAnswer(invocation -> invocation.getArgument(0));
         User user = new User();
         user.setRole(Role.ADMIN);
-        var first = sessions.createSession(user, "device", "agent");
-        var second = sessions.createSession(user, "device", "agent");
+        var first = sessions.createSession(user, Role.ADMIN, "device", "agent");
+        var second = sessions.createSession(user, Role.ADMIN, "device", "agent");
 
         assertNotEquals(first.credential(), second.credential());
         assertNotEquals(first.credential(), first.session().getToken());

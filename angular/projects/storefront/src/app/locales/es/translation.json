@@ -128,6 +128,7 @@
     "emailOptional": "Correo electrónico (opcional)",
     "addressOptional": "Dirección (opcional)",
     "addressPlaceholder": "Guarde los datos de entrega si lo desea",
+    "loginRejected": "No se pudo iniciar sesión. Revisa tu teléfono, correo o nombre de usuario y tu contraseña.",
     "loginMissingFields": "Ingrese su teléfono, correo electrónico o usuario y contraseña.",
     "phoneRequired": "El teléfono es obligatorio para crear su cuenta.",
     "passwordTooShort": "La contraseña debe tener al menos 6 caracteres.",

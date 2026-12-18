@@ -1,10 +1,18 @@
 package com.notshahrad.ecommerce.security.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.notshahrad.ecommerce.dto.delivery.DeliveryScheduleDto;
+import com.notshahrad.ecommerce.entity.Product;
+import com.notshahrad.ecommerce.entity.ProductPrice;
+import com.notshahrad.ecommerce.entity.ProductStock;
+import com.notshahrad.ecommerce.entity.ProductVariant;
 import com.notshahrad.ecommerce.entity.User;
+import com.notshahrad.ecommerce.enums.ProductStockType;
 import com.notshahrad.ecommerce.enums.Role;
 import com.notshahrad.ecommerce.repository.RefreshTokenRepository;
 import com.notshahrad.ecommerce.repository.UserRepository;
+import com.notshahrad.ecommerce.service.impl.DeliveryScheduleService;
+import jakarta.persistence.EntityManager;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -17,11 +25,20 @@ import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.time.DayOfWeek;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.util.Arrays;
+import java.util.List;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -51,6 +68,8 @@ class SessionIntegrationTest {
     @Autowired private UserRepository users;
     @Autowired private RefreshTokenRepository sessions;
     @Autowired private PasswordEncoder passwords;
+    @Autowired private EntityManager em;
+    @Autowired private DeliveryScheduleService delivery;
 
     @BeforeAll
     void createUsers() {
@@ -94,6 +113,98 @@ class SessionIntegrationTest {
         http.perform(get("/profile/me").header(HttpHeaders.AUTHORIZATION, bearer(refreshedCustomer)))
                 .andExpect(status().isUnauthorized());
         http.perform(post("/auth/store/refresh").cookie(storeCookie)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void adminCanShopUnderTheirOwnIdentityWithIndependentStorePermissions() throws Exception {
+        MvcResult staff = login("/auth/login", ADMIN_LOGIN, "AdminRefreshToken", "/auth");
+        String credentials = STORE_LOGIN.replace("customer", "1111111111").replace("store-device", "admin-device");
+        MvcResult shopping = login("/auth/store/login", credentials, "StoreRefreshToken", "/auth/store");
+        Cookie storeCookie = shopping.getResponse().getCookie("StoreRefreshToken");
+
+        http.perform(get("/profile/me").header(HttpHeaders.AUTHORIZATION, bearer(shopping)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.username").value("operator"));
+        http.perform(get("/cart/me").header(HttpHeaders.AUTHORIZATION, bearer(shopping)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.username").value("operator"));
+        http.perform(get("/cart/me/checkout-quote").header(HttpHeaders.AUTHORIZATION, bearer(shopping)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.cart.username").value("operator"));
+        http.perform(get("/order/me").header(HttpHeaders.AUTHORIZATION, bearer(shopping)))
+                .andExpect(status().isOk());
+        http.perform(get("/admin/order/all").header(HttpHeaders.AUTHORIZATION, bearer(shopping)))
+                .andExpect(status().isForbidden());
+        http.perform(post("/auth/refresh").cookie(new Cookie("AdminRefreshToken", storeCookie.getValue())))
+                .andExpect(status().isUnauthorized());
+
+        MvcResult renewed = http.perform(post("/auth/store/refresh").cookie(storeCookie))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.user.username").value("operator")).andReturn();
+        http.perform(get("/auth/validate").header(HttpHeaders.AUTHORIZATION, bearer(renewed)))
+                .andExpect(status().isForbidden());
+        http.perform(get("/cart/me").header(HttpHeaders.AUTHORIZATION, bearer(renewed)))
+                .andExpect(status().isOk());
+        http.perform(post("/auth/logout-device").param("deviceId", "admin-device")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(renewed)))
+                .andExpect(status().isNoContent());
+        http.perform(post("/auth/store/refresh").cookie(storeCookie)).andExpect(status().isUnauthorized());
+        http.perform(get("/auth/validate").header(HttpHeaders.AUTHORIZATION, bearer(staff)))
+                .andExpect(status().isNoContent());
+
+        MvcResult next = login("/auth/store/login", STORE_LOGIN.replace("customer", "operator"),
+                "StoreRefreshToken", "/auth/store");
+        http.perform(post("/auth/store/logout").cookie(next.getResponse().getCookie("StoreRefreshToken")))
+                .andExpect(status().isNoContent());
+        http.perform(get("/cart/me").header(HttpHeaders.AUTHORIZATION, bearer(next)))
+                .andExpect(status().isUnauthorized());
+        http.perform(get("/auth/validate").header(HttpHeaders.AUTHORIZATION, bearer(staff)))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    @Transactional
+    void storefrontOrderBelongsToTheAdminWhoPurchasedIt() throws Exception {
+        Product product = new Product();
+        product.setName("Cat food");
+        product.setProductStockType(ProductStockType.VARIANT);
+        em.persist(product);
+        ProductVariant variant = new ProductVariant();
+        variant.setProduct(product);
+        em.persist(variant);
+        ProductStock stock = new ProductStock();
+        stock.setProductVariant(variant);
+        stock.setQuantity(BigDecimal.TEN);
+        em.persist(stock);
+        ProductPrice price = new ProductPrice();
+        price.setVariant(variant);
+        price.setBasePrice(BigDecimal.TEN);
+        price.setStartDate(LocalDate.now().minusDays(1));
+        em.persist(price);
+        var slot = new DeliveryScheduleDto.Slot(LocalTime.of(10, 0), LocalTime.of(12, 0));
+        delivery.update(new DeliveryScheduleDto(Arrays.stream(DayOfWeek.values())
+                .map(day -> new DeliveryScheduleDto.WeeklyDay(day, true, List.of(slot))).toList(), List.of()));
+        em.flush();
+        em.clear();
+
+        var admin = users.findByUsername("operator").orElseThrow();
+        String token = bearer(login("/auth/store/login", STORE_LOGIN.replace("customer", "operator"),
+                "StoreRefreshToken", "/auth/store"));
+        http.perform(post("/cart/add").header(HttpHeaders.AUTHORIZATION, token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"productVariantId\":" + variant.getId() + ",\"quantity\":2}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].quantity").value(2));
+        LocalDate date = LocalDate.now(ZoneId.of(delivery.settings().timezone())).plusDays(1);
+        http.perform(post("/cart/me/checkout").header(HttpHeaders.AUTHORIZATION, token)
+                        .contentType(MediaType.APPLICATION_JSON).content("""
+                            {"name":"Shopper","address":"Street","city":"City","zip":"12345",
+                             "privacyPolicyAccepted":true,"deliveryLatitude":35,"deliveryLongitude":51,
+                             "deliveryDate":"%s","deliveryStart":"10:00","deliveryEnd":"12:00"}
+                            """.formatted(date)))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.userId").value(admin.getId().intValue()));
+        em.flush();
+        em.clear();
+        http.perform(get("/order/me").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].items[0].quantity").value(2));
+        http.perform(get("/cart/me").header(HttpHeaders.AUTHORIZATION, token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
+        assertEquals(Role.ADMIN, users.findByUsername("operator").orElseThrow().getRole());
     }
 
     @Test

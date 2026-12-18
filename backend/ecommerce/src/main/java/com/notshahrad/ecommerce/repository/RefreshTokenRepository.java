@@ -16,11 +16,11 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
     Optional<RefreshToken> findByTokenAndSessionRoleAndRevokedFalseAndExpiryDateAfter(String token, Role role, Instant now);
 
     @Query("""
-            select count(s) > 0 from RefreshToken s
-            where s.id = :id and s.user.username = :username and s.sessionRole = s.user.role
+            select s from RefreshToken s join fetch s.user
+            where s.id = :id and s.user.username = :username
             and s.revoked = false and s.expiryDate > :now
             """)
-    boolean isActive(long id, String username, Instant now);
+    Optional<RefreshToken> findActiveSession(long id, String username, Instant now);
 
     @Modifying
     @Query("""
@@ -41,8 +41,8 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
     @Modifying
     @Query("""
             update RefreshToken s set s.revoked = true
-            where s.deviceId = :deviceId and s.revoked = false
+            where s.deviceId = :deviceId and s.sessionRole = :role and s.revoked = false
             and s.user.id in (select u.id from User u where u.username = :username)
             """)
-    void revokeDevice(String username, String deviceId);
+    void revokeDevice(String username, String deviceId, Role role);
 }

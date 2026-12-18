@@ -53,6 +53,10 @@ export class AccountForm {
         await this.router.navigateByUrl('/profile', { replaceUrl: true });
       }
     } catch (error) {
+      if (!this.signup && error instanceof HttpErrorResponse && error.status === 401) {
+        this.error.set(t.loginRejected);
+        return;
+      }
       this.error.set(error instanceof HttpErrorResponse && typeof error.error?.message === 'string'
         ? error.error.message : this.signup ? 'Signup failed' : 'Login failed');
     } finally { this.busy.set(false); }

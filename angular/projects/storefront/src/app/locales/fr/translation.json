@@ -128,6 +128,7 @@
     "emailOptional": "E-mail (facultatif)",
     "addressOptional": "Adresse (facultatif)",
     "addressPlaceholder": "Ajoutez les détails de livraison si vous le souhaitez",
+    "loginRejected": "Connexion impossible. Vérifiez votre téléphone, votre adresse e-mail ou votre nom d’utilisateur et votre mot de passe.",
     "loginMissingFields": "Saisissez votre téléphone, e-mail ou nom d'utilisateur et votre mot de passe.",
     "phoneRequired": "Le téléphone est requis pour créer votre compte.",
     "passwordTooShort": "Le mot de passe doit contenir au moins 6 caractères.",

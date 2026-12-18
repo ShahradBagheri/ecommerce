@@ -2,12 +2,14 @@ package com.notshahrad.ecommerce.entity;
 
 import com.notshahrad.ecommerce.base.BaseEntity;
 import jakarta.persistence.*;
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 
 import java.math.BigDecimal;
 
 @Entity
-@Data
+@Getter
+@Setter
 public class OrderItem extends BaseEntity {
 
     @ManyToOne

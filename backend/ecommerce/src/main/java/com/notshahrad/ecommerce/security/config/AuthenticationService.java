@@ -40,7 +40,7 @@ public class AuthenticationService {
 
     public AuthResponse login(LoginRequest request) {
         User user = authenticate(request.username(), request.password(), Role.ADMIN);
-        return startSession(user, request.deviceId(), request.userAgent());
+        return startSession(user, Role.ADMIN, request.deviceId(), request.userAgent());
     }
 
     public RefreshResponse refreshToken(String credential, Role role) {
@@ -62,8 +62,8 @@ public class AuthenticationService {
         }
     }
 
-    public void logoutDevice(String username, String deviceId) {
-        refreshTokenService.revokeDevice(username, deviceId);
+    public void logoutDevice(String username, String deviceId, Role role) {
+        refreshTokenService.revokeDevice(username, deviceId, role);
     }
 
     @Transactional
@@ -89,12 +89,12 @@ public class AuthenticationService {
 
         userService.save(user);
 
-        return startSession(user, null, request.userAgent());
+        return startSession(user, Role.USER, null, request.userAgent());
     }
 
     public AuthResponse storeLogin(StoreLoginRequest request) {
         User user = authenticate(normalizeIdentifier(request.identifier()), request.password(), Role.USER);
-        return startSession(user, request.deviceId(), request.userAgent());
+        return startSession(user, Role.USER, request.deviceId(), request.userAgent());
     }
 
     @Transactional
@@ -121,7 +121,7 @@ public class AuthenticationService {
 
         userService.save(user);
 
-        return startSession(user, null, request.userAgent());
+        return startSession(user, Role.USER, null, request.userAgent());
     }
 
     private User authenticate(String identifier, String password, Role role) {
@@ -129,12 +129,12 @@ public class AuthenticationService {
                 new UsernamePasswordAuthenticationToken(identifier, password));
         UserDetails principal = (UserDetails) authentication.getPrincipal();
         return userService.findByUsername(principal.getUsername())
-                .filter(user -> user.getRole() == role)
+                .filter(user -> user.getRole().permitsSession(role))
                 .orElseThrow(() -> new BadCredentialsException("Invalid credentials"));
     }
 
-    private AuthResponse startSession(User user, String deviceId, String userAgent) {
-        var issued = refreshTokenService.createSession(user, deviceId, userAgent);
+    private AuthResponse startSession(User user, Role sessionRole, String deviceId, String userAgent) {
+        var issued = refreshTokenService.createSession(user, sessionRole, deviceId, userAgent);
         return new AuthResponse(jwtService.generateAccessToken(issued.session()), issued.credential(), toAuthUserResponse(user));
     }
 

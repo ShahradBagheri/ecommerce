@@ -128,6 +128,7 @@
     "emailOptional": "Email (optional)",
     "addressOptional": "Address (optional)",
     "addressPlaceholder": "Delivery details if you want to save them now",
+    "loginRejected": "Could not sign in. Check your phone number, email or username and your password.",
     "loginMissingFields": "Enter your phone number, email, or username and password.",
     "phoneRequired": "Phone number is required to create your account.",
     "passwordTooShort": "Password must be at least 6 characters long.",

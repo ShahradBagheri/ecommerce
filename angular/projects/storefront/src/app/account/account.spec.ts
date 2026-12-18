@@ -49,6 +49,21 @@ it('rejects short passwords and mismatched signup confirmation before contacting
   http.expectNone(base + '/auth/store/signup');
 });
 
+it('explains storefront sign-in on a 401 without exposing the API error', async () => {
+  const harness = await RouterTestingHarness.create();
+  const page = await harness.navigateByUrl('/login', AccountForm);
+  page.form.patchValue({ identifier: 'sample-user', password: 'x' });
+  const result = page.submit();
+  http.expectOne(base + '/auth/store/login').flush(
+    { message: 'Authentication required or invalid' }, { status: 401, statusText: 'Unauthorized' },
+  );
+  await result;
+  harness.detectChanges();
+  expect(harness.routeNativeElement?.querySelector('[role=alert]')?.textContent).toBe(page.words.auth.loginRejected);
+  expect(page.busy()).toBe(false);
+  expect(TestBed.inject(CustomerSession).token()).toBeNull();
+});
+
 it('uses the cookie-enabled customer login endpoint and preserves the stored user shape', async () => {
   const credentials = { identifier: 'customer', password: 'sample', userAgent: 'test' };
   const result = firstValueFrom(TestBed.inject(CustomerSession).login(credentials));

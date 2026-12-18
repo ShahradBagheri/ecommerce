@@ -83,7 +83,7 @@ class AuthenticationServiceTest {
         when(authenticationManager.authenticate(any())).thenReturn(authentication);
         when(userService.findByUsername("alice")).thenReturn(Optional.of(user));
         RefreshToken session = new RefreshToken();
-        when(refreshTokenService.createSession(user, "device", "agent"))
+        when(refreshTokenService.createSession(user, Role.ADMIN, "device", "agent"))
                 .thenReturn(new RefreshTokenService.IssuedSession(session, "refresh"));
         when(jwtService.generateAccessToken(session)).thenReturn("access");
 
@@ -117,7 +117,7 @@ class AuthenticationServiceTest {
         when(authenticationManager.authenticate(any())).thenReturn(authentication);
         when(userService.findByUsername("123456789")).thenReturn(Optional.of(user));
         RefreshToken session = new RefreshToken();
-        when(refreshTokenService.createSession(user, null, "agent"))
+        when(refreshTokenService.createSession(user, Role.USER, null, "agent"))
                 .thenReturn(new RefreshTokenService.IssuedSession(session, "store-refresh"));
         when(jwtService.generateAccessToken(session)).thenReturn("store-access");
 
@@ -135,7 +135,7 @@ class AuthenticationServiceTest {
         when(passwordEncoder.encode("pw")).thenReturn("encoded");
         when(userService.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
         RefreshToken session = new RefreshToken();
-        when(refreshTokenService.createSession(any(User.class), org.mockito.ArgumentMatchers.isNull(), org.mockito.ArgumentMatchers.eq("agent")))
+        when(refreshTokenService.createSession(any(User.class), org.mockito.ArgumentMatchers.eq(Role.USER), org.mockito.ArgumentMatchers.isNull(), org.mockito.ArgumentMatchers.eq("agent")))
                 .thenReturn(new RefreshTokenService.IssuedSession(session, "refresh"));
         when(jwtService.generateAccessToken(session)).thenReturn("access");
 
