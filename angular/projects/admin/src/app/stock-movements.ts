@@ -1,3 +1,4 @@
+import { AdminDropdown, DropdownOption } from './dropdown';
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -13,7 +14,7 @@ import { TableSkeleton } from './table-skeleton';
 interface Option { id:number; name:string; productName?:string; movementDirection?:'POSITIVE'|'NEGATIVE' }
 interface Movement { id:number; productId:number|null; productName:string|null; productVariantId:number|null; productVariantName:string|null; moveAmount:number|string; movementTypeId:number }
 interface Page<T> { content:T[]; totalElements:number; totalPages:number }
-@Component({selector:'app-stock-movements',imports:[FormsModule,RouterLink,RowActions,SortHeader,TableFilter,TableSkeleton],templateUrl:'./stock-movements.html',changeDetection:ChangeDetectionStrategy.OnPush})
+@Component({selector:'app-stock-movements',imports: [AdminDropdown, DropdownOption, FormsModule,RouterLink,RowActions,SortHeader,TableFilter,TableSkeleton],templateUrl:'./stock-movements.html',changeDetection:ChangeDetectionStrategy.OnPush})
 export class StockMovements {
  readonly i18n=inject(LanguageService); private readonly http=inject(HttpClient); private readonly base=inject(API_BASE);
  readonly rows=signal<Movement[]>([]); readonly products=signal<Option[]>([]); readonly variants=signal<Option[]>([]); readonly types=signal<Option[]>([]); readonly loading=signal(true); readonly busy=signal(false); readonly open=signal(false); readonly error=signal(''); readonly optionsError=signal(''); readonly validation=signal('');

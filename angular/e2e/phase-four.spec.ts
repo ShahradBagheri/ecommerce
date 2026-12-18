@@ -41,7 +41,18 @@ test('checkout requires a movable map marker and available delivery slot', async
     cart: { userId: 1, items: [{ id: 1, productName: 'Pet food', quantity: 2, pricePerUnit: 5 }] },
     totals: { subtotal: 10, shippingAmount: 0, taxPercentage: 0, taxAmount: 0, totalPrice: 10 },
   } }));
-  await page.route('**/cart/me/checkout', route => route.fulfill({ json: { id: 1, orderNumber: 'ORD-1', totalPrice: 10 } }));
+  const order = { id: 1, orderNumber: 'ORD-1', totalPrice: 10, simulatedPaymentTotal: 10, status: 'PENDING',
+    paymentStatus: 'AWAITING_PAYMENT', paymentExpiresAt: new Date(Date.now() + 900000).toISOString() };
+  let checkouts = 0;
+  await page.route('**/cart/me/checkout', route => {
+    checkouts++;
+    return route.fulfill({ json: order });
+  });
+  await page.route('**/order/me/1/beta-payment/DECLINE', route => route.fulfill({ json: { ...order, paymentStatus: 'FAILED' } }));
+  await page.route('**/order/me/1/beta-payment/RETRY', route => route.fulfill({ json: order }));
+  await page.route('**/order/me/1/beta-payment/APPROVE', route => route.fulfill({ json: {
+    ...order, status: 'CONFIRMED', paymentStatus: 'PAID', paymentExpiresAt: null,
+  } }));
   await page.goto('http://127.0.0.1:4300/checkout');
   await page.locator('input[name=city]').fill('Tehran');
   await page.locator('input[name=zip]').fill('12345');
@@ -75,7 +86,16 @@ test('checkout requires a movable map marker and available delivery slot', async
   await expect(submit).toBeEnabled();
   const sent = page.waitForRequest(request => request.url().endsWith('/cart/me/checkout'));
   await submit.click();
+  await expect(page.getByText('Awaiting test payment')).toBeVisible();
+  await page.getByText('Simulate decline').click();
+  await expect(page.getByText('Test payment declined')).toBeVisible();
+  await page.getByText('Retry payment').click();
+  await page.getByText('Approve test payment').click();
+  await expect(page.getByText('Test payment approved')).toBeVisible();
+  await expect(page.getByText('Confirmed', { exact: false })).toBeVisible();
+  expect(checkouts).toBe(1);
   const body = (await sent).postDataJSON();
+  expect(body.simulatedPaymentTotal).toBe(10);
   expect(body.deliveryLatitude).toBeGreaterThan(35);
   expect(body.deliveryLongitude).toBeGreaterThan(51);
   expect(body.deliveryDate).toBe('2099-01-03');
@@ -99,14 +119,15 @@ test('staff can view order adjustments and delivery details on orders and invoic
   ];
   await page.route('**/admin/order/all', route => route.fulfill({ json: [{
     id:1, orderNumber:'ORD-1', userId:1, orderDate:'2026-12-17T10:00:00', status:'CONFIRMED',
-    subtotal:10, totalPrice:13, items:[], adjustments, ...delivery,
+    subtotal:10, totalPrice:13, simulatedPaymentTotal:13, paymentStatus:'PAID', items:[], adjustments, ...delivery,
   }] }));
   await page.route('**/admin/invoice/all', route => route.fulfill({ json: [{
     id:2, orderId:1, userId:1, invoiceDate:'2026-12-17T10:00:00', dueDate:'2026-12-31T10:00:00',
     status:'PENDING', items:[], adjustments, delivery,
   }] }));
   await page.goto('http://127.0.0.1:4301/order');
-  await page.getByRole('button', { name:'Edit', exact:true }).click();
+  await expect(page.getByText('Test payment approved').filter({visible:true})).toBeVisible();
+  await page.getByRole('button', { name:'View order', exact:true }).click();
   await expect(page.getByRole('heading', { name:'Delivery details' })).toBeVisible();
   await expect(page.getByText('Main Street', { exact:false })).toBeVisible();
   await expect(page.getByText('2099-01-03', { exact:false })).toBeVisible();
@@ -123,4 +144,37 @@ test('staff can view order adjustments and delivery details on orders and invoic
   await expect(page.getByText('Discount', { exact:true })).toBeVisible();
   await expect(page.getByText('ava@example.test')).toBeVisible();
   await expect(page.locator('.map-marker')).toBeVisible();
+});
+
+test('customer resumes a failed payment from history and cancels the existing order', async ({ page }) => {
+  await page.addInitScript(() => { localStorage.setItem('authToken', 'customer-test'); localStorage.setItem('language', 'en'); });
+  const order = { id: 8, orderNumber: 'ORD-8', orderDate: '2026-12-18', status: 'PENDING', totalPrice: 42,
+    simulatedPaymentTotal: 42, paymentStatus: 'FAILED', paymentExpiresAt: new Date(Date.now() + 300000).toISOString() };
+  await page.route('**/profile/me', route => route.fulfill({ json: { username: 'Customer' } }));
+  await page.route('**/order/me', route => route.fulfill({ json: [order] }));
+  await page.route('**/order/me/8/beta-payment/RETRY', route => route.fulfill({ json: { ...order, paymentStatus: 'AWAITING_PAYMENT' } }));
+  await page.route('**/order/me/8/beta-payment/CANCEL', route => route.fulfill({ json: {
+    ...order, status: 'CANCELLED', paymentStatus: 'CANCELLED', paymentExpiresAt: null,
+  } }));
+  await page.goto('http://127.0.0.1:4300/profile');
+  await page.getByRole('button', { name: 'Retry payment' }).click();
+  await expect(page.getByText('Awaiting test payment')).toBeVisible();
+  await page.getByRole('button', { name: 'Cancel order' }).click();
+  await expect(page.getByText('Payment cancelled · Stock released')).toBeVisible();
+  await expect(page.getByText('Approve test payment')).toHaveCount(0);
+});
+
+test('staff can inspect a failed payment but cannot advance fulfillment', async ({ page }) => {
+  await page.addInitScript(() => { localStorage.setItem('adminAuthToken', 'admin-test'); localStorage.setItem('adminLanguage', 'en'); });
+  await page.route('**/auth/validate', route => route.fulfill({ body: 'OK' }));
+  await page.route('**/store-settings/load', route => route.fulfill({ json: {} }));
+  await page.route('**/product-variant/all', route => route.fulfill({ json: [] }));
+  await page.route('**/admin/order/all', route => route.fulfill({ json: [{
+    id:8, orderNumber:'ORD-8', userId:1, orderDate:'2026-12-17T10:00:00', status:'PENDING',
+    totalPrice:42, simulatedPaymentTotal:42, paymentStatus:'FAILED', items:[], paymentExpiresAt:new Date(Date.now()+300000).toISOString(),
+  }] }));
+  await page.goto('http://127.0.0.1:4301/order');
+  await expect(page.getByText('Test payment failed').filter({ visible:true })).toBeVisible();
+  await expect(page.getByRole('button', { name:'Advance status' })).toBeDisabled();
+  await expect(page.getByRole('button', { name:'Cancel order' })).toBeEnabled();
 });

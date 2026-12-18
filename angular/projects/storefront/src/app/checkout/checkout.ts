@@ -1,3 +1,4 @@
+import { BetaPayment } from './beta-payment';
 import { rialFormatter } from '../money';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
@@ -17,7 +18,7 @@ import fr from '../locales/fr/translation.json';
 
 @Component({
   selector: 'app-checkout',
-  imports: [ReactiveFormsModule, RouterLink, StoreIcon, DeliveryMap],
+  imports: [BetaPayment, ReactiveFormsModule, RouterLink, StoreIcon, DeliveryMap],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './checkout.html',
   styleUrl: './checkout.css',
@@ -34,9 +35,8 @@ export class Checkout {
   readonly loading = signal(true);
   readonly checking = signal(false);
   readonly totals = signal<SaleTotals | null>(null);
-  readonly finalTotal = signal<number | null>(null);
   readonly status = signal('');
-  readonly completed = signal(false);
+  readonly placedOrder = signal<OrderResponse | null>(null);
   readonly location = signal<DeliveryPoint | null>(null);
   readonly locationValid = computed(() => {
     const point = this.location();
@@ -115,10 +115,15 @@ export class Checkout {
       },
       error: () => this.status.set(this.copy.profileError),
     });
+    this.loadQuote();
+  }
+
+  private loadQuote(): void {
+    this.loading.set(true);
     this.http.get<CheckoutQuote>(this.base + '/cart/me/checkout-quote').pipe(
       takeUntilDestroyed(this.destroyRef),
       finalize(() => this.loading.set(false)),
-    ).subscribe({ next: quote => { this.cart.set(quote.cart); this.totals.set(quote.totals); }, error: () => this.status.set(this.words.home.cartError) });
+    ).subscribe({ next: quote => { this.cart.set(quote.cart); this.totals.set(quote.totals); }, error: () => { this.totals.set(null); this.status.set(this.words.home.cartError); } });
   }
 
   number(value: number): string {
@@ -129,17 +134,17 @@ export class Checkout {
 
   submit(): void {
     this.now.set(Date.now());
-    const point = this.location(), slot = this.selectedSlot();
-    if (this.form.invalid || !this.cart()?.items.length || !this.totals() || this.checking() || this.availabilityLoading() || !point || !this.locationValid() || !slot) return;
+    const point = this.location(), slot = this.selectedSlot(), totals = this.totals();
+    if (this.placedOrder() || this.loading() || this.form.invalid || !this.cart()?.items.length || !totals || this.checking() || this.availabilityLoading() || !point || !this.locationValid() || !slot) return;
     this.checking.set(true);
     this.status.set('');
-    this.http.post<OrderResponse>(this.base + '/cart/me/checkout', { ...this.form.getRawValue(), deliveryLatitude: point.latitude, deliveryLongitude: point.longitude,
+    this.http.post<OrderResponse>(this.base + '/cart/me/checkout', { ...this.form.getRawValue(), simulatedPaymentTotal: totals.totalPrice, deliveryLatitude: point.latitude, deliveryLongitude: point.longitude,
       deliveryDate: this.deliveryDate(), deliveryStart: slot.start, deliveryEnd: slot.end }).pipe(
       takeUntilDestroyed(this.destroyRef),
       finalize(() => this.checking.set(false)),
     ).subscribe({
-      next: order => { this.finalTotal.set(Number(order.totalPrice)); this.completed.set(true); },
-      error: () => { this.status.set(this.copy.checkError); this.loadAvailability(); },
+      next: order => { this.placedOrder.set(order); document.querySelector<HTMLElement>('.checkout-header a')?.focus(); },
+      error: () => { this.status.set(this.copy.checkError); this.loadAvailability(); this.loadQuote(); },
     });
   }
 }

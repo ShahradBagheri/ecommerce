@@ -55,11 +55,11 @@
   <div class="import-controls">
     <label>
       {{ i18n.t('Destination panel') }}
-      <select [ngModel]="destination()" [disabled]="busy()" (ngModelChange)="select($event)">
+      <app-dropdown [label]="i18n.t('Destination panel')" [ngModel]="destination()" [disabled]="busy()" (ngModelChange)="select($event)">
         @for (entry of destinations; track entry[0]) {
-          <option [value]="entry[0]">{{ i18n.t(entry[1].label) }}</option>
+          <app-dropdown-option [value]="entry[0]" label="{{ i18n.t(entry[1].label) }}" />
         }
-      </select>
+      </app-dropdown>
     </label>
     <button class="secondary" type="button" [disabled]="busy()" (click)="download()">{{ i18n.t('Download Excel template') }}</button>
     <label>

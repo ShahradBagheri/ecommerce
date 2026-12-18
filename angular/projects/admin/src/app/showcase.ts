@@ -1,3 +1,4 @@
+import { AdminDropdown, DropdownOption } from './dropdown';
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -13,7 +14,7 @@ import { TableSkeleton } from './table-skeleton';
 interface Option { id:number; name:string }
 interface ShowcaseItem { id:number; productId:number|null; productName:string|null; brandId:number|null; brandName:string|null; categoryId:number|null; categoryName:string|null; subcategoryId:number|null; subcategoryName:string|null; imageUrl:string|null; mini:boolean|null; caption?:string|null; priority:number|null }
 interface Page<T> { content:T[]; totalElements:number; totalPages:number }
-@Component({selector:'app-showcase',imports:[FormsModule,RouterLink,RowActions,SortHeader,TableFilter,TableSkeleton],templateUrl:'./showcase.html',changeDetection:ChangeDetectionStrategy.OnPush})
+@Component({selector:'app-showcase',imports: [AdminDropdown, DropdownOption, FormsModule,RouterLink,RowActions,SortHeader,TableFilter,TableSkeleton],templateUrl:'./showcase.html',changeDetection:ChangeDetectionStrategy.OnPush})
 export class Showcase {
  readonly i18n=inject(LanguageService); private readonly http=inject(HttpClient); private readonly base=inject(API_BASE);
  readonly rows=signal<ShowcaseItem[]>([]); readonly brands=signal<Option[]>([]); readonly products=signal<Option[]>([]); readonly categories=signal<Option[]>([]); readonly subcategories=signal<Option[]>([]); readonly loading=signal(true); readonly busy=signal(false); readonly open=signal(false); readonly error=signal(''); readonly optionsError=signal(''); readonly validation=signal('');

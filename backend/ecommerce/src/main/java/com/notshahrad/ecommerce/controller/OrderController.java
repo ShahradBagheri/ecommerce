@@ -7,6 +7,9 @@ import com.notshahrad.ecommerce.service.OrderService;
 import com.notshahrad.ecommerce.service.UserService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import com.notshahrad.ecommerce.service.impl.BetaPaymentService;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -23,10 +26,18 @@ public class OrderController {
     private final UserService userService;
     private final OrderMapper orderMapper;
 
-    public OrderController(OrderService orderService, UserService userService, OrderMapper orderMapper) {
+    private final BetaPaymentService payments;
+
+    public OrderController(OrderService orderService, UserService userService, OrderMapper orderMapper, BetaPaymentService payments) {
+        this.payments = payments;
         this.orderService = orderService;
         this.userService = userService;
         this.orderMapper = orderMapper;
+    }
+
+    @PostMapping("/me/{id}/beta-payment/{action}")
+    public OrderResponse payment(@PathVariable Long id, @PathVariable BetaPaymentService.Action action, Principal principal) {
+        return orderMapper.toOrderResponse(payments.act(id, getAuthenticatedUser(principal).getId(), action));
     }
 
     @GetMapping("/me")

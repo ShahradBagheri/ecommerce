@@ -1,5 +1,8 @@
 package com.notshahrad.ecommerce.service.impl;
 
+import com.notshahrad.ecommerce.enums.PaymentStatus;
+import com.notshahrad.ecommerce.enums.OrderStatus;
+import com.notshahrad.ecommerce.repository.OrderRepository;
 import com.notshahrad.ecommerce.dto.invoice.InvoiceMapper;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.notshahrad.ecommerce.dto.delivery.DeliveryScheduleDto;
@@ -29,7 +32,7 @@ import static org.assertj.core.api.Assertions.*;
         "spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.H2Dialect",
         "spring.jpa.hibernate.ddl-auto=create-drop"
 })
-@Import({ProductPriceServiceImpl.class, UserServiceImpl.class, SaleSettingsService.class, OrderServiceImpl.class})
+@Import({BetaPaymentService.class, ProductPriceServiceImpl.class, UserServiceImpl.class, SaleSettingsService.class, OrderServiceImpl.class})
 class CommerceIntegrityTest {
     @Autowired EntityManager em;
     @Autowired ProductPriceServiceImpl prices;
@@ -37,6 +40,38 @@ class CommerceIntegrityTest {
     @Autowired SaleSettingsService sales;
     @Autowired OrderServiceImpl orders;
     @Autowired DeliveryScheduleRepository scheduleRepository;
+
+    @Autowired BetaPaymentService payments;
+    @Autowired OrderRepository orderRepository;
+
+    @Test
+    void expiredHoldRestoresOriginalQuantityExactlyOnceAcrossReloads() {
+        ProductStock stock = new ProductStock();
+        stock.setQuantity(new BigDecimal("2.50"));
+        em.persist(stock);
+        Order order = new Order();
+        order.setPaymentStatus(PaymentStatus.FAILED);
+        order.setStatus(OrderStatus.PENDING);
+        order.setPaymentExpiresAt(Instant.now().minusSeconds(10));
+        order.getStockHolds().put(stock.getId(), new BigDecimal("3.75"));
+        em.persist(order);
+        em.flush();
+        em.clear();
+
+        new PaymentExpiryJob(orderRepository, payments).releaseExpiredOrders();
+        em.flush();
+        em.clear();
+        payments.expire(order.getId());
+        em.flush();
+        em.clear();
+
+        Order expired = em.find(Order.class, order.getId());
+        assertThat(expired.getStatus()).isEqualTo(OrderStatus.CANCELLED);
+        assertThat(expired.getPaymentStatus()).isEqualTo(PaymentStatus.EXPIRED);
+        assertThat(expired.getStockHolds()).isEmpty();
+        assertThat(orderRepository.duePayments(Instant.now())).isEmpty();
+        assertThat(em.find(ProductStock.class, stock.getId()).getQuantity()).isEqualByComparingTo("6.25");
+    }
 
     @Test
     void deliveryScheduleAndOrderSelectionSurviveDatabaseReload() {

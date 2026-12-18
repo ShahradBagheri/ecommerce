@@ -108,12 +108,17 @@ class CartControllerTest {
         var quote = controller.checkoutQuote(principal);
         assertThat(quote.totals().totalPrice()).isEqualByComparingTo("26.49");
         assertThat(quote.cart().items().get(0).pricePerUnit()).isEqualByComparingTo("19.99");
-        var response = controller.checkout(new CartController.CheckoutRequest("Customer", "", "Street", "City", "123", true, BigDecimal.ONE, BigDecimal.TEN, LocalDate.now().plusDays(1), java.time.LocalTime.of(9, 0), java.time.LocalTime.of(10, 0)), principal).getBody();
+        var response = controller.checkout(new CartController.CheckoutRequest("Customer", "", "Street", "City", "123", true, BigDecimal.ONE, BigDecimal.TEN, LocalDate.now().plusDays(1), java.time.LocalTime.of(9, 0), java.time.LocalTime.of(10, 0), quote.totals().totalPrice()), principal).getBody();
+        assertThat(response.simulatedPaymentTotal()).isEqualByComparingTo("26.49");
+        assertThat(response.paymentStatus()).isEqualTo(com.notshahrad.ecommerce.enums.PaymentStatus.AWAITING_PAYMENT);
+        assertThat(response.paymentExpiresAt()).isBetween(java.time.Instant.now().plusSeconds(890), java.time.Instant.now().plusSeconds(901));
+        assertThat(response.status()).isEqualTo(com.notshahrad.ecommerce.enums.OrderStatus.PENDING);
         assertThat(response.totalPrice()).isEqualByComparingTo("26.49");
         verify(deliverySchedule).applySelection(any(Order.class), eq(BigDecimal.ONE), eq(BigDecimal.TEN),
                 eq(LocalDate.now().plusDays(1)), eq(java.time.LocalTime.of(9, 0)), eq(java.time.LocalTime.of(10, 0)));
         var saved = org.mockito.ArgumentCaptor.forClass(Order.class);
         verify(orders).saveAndFlush(saved.capture());
+        assertThat(saved.getValue().getStockHolds()).containsEntry(9L, BigDecimal.valueOf(5));
         assertThat(saved.getValue().getItems()).hasSize(1);
         assertThat(saved.getValue().getItems().get(0).getTotalPrice()).isEqualByComparingTo("19.99");
         assertThat(saved.getValue().getShippingAmount()).isEqualByComparingTo("5.00");
@@ -125,12 +130,25 @@ class CartControllerTest {
     }
 
     @Test
+    void changedSimulationTotalLeavesCartAndStockUntouched() {
+        when(carts.findByUser(cart.getUser())).thenReturn(Optional.of(cart));
+        product.getStock().setId(9L);
+        line(7L, variant);
+        var request = new CartController.CheckoutRequest("Customer", "", "Street", "City", "123", true,
+                BigDecimal.ONE, BigDecimal.TEN, LocalDate.now().plusDays(1),
+                java.time.LocalTime.of(9, 0), java.time.LocalTime.of(10, 0), BigDecimal.ONE);
+        assertThatThrownBy(() -> controller.checkout(request, principal)).hasMessageContaining("total changed");
+        verifyNoInteractions(orders, stocks);
+        assertThat(cart.getCartItems()).hasSize(1);
+    }
+
+    @Test
     void checkoutKeepsCartWhenStockReservationFails() {
         when(carts.findByUser(cart.getUser())).thenReturn(Optional.of(cart));
         product.getStock().setId(9L);
         line(7L, variant);
         assertThatThrownBy(() -> controller.checkout(
-                new CartController.CheckoutRequest("Customer", "", "Street", "City", "123", true, BigDecimal.ONE, BigDecimal.TEN, LocalDate.now().plusDays(1), java.time.LocalTime.of(9, 0), java.time.LocalTime.of(10, 0)), principal))
+                new CartController.CheckoutRequest("Customer", "", "Street", "City", "123", true, BigDecimal.ONE, BigDecimal.TEN, LocalDate.now().plusDays(1), java.time.LocalTime.of(9, 0), java.time.LocalTime.of(10, 0), null), principal))
                 .hasMessageContaining("available stock");
         verify(orders, never()).saveAndFlush(any());
         assertThat(cart.getCartItems()).hasSize(1);

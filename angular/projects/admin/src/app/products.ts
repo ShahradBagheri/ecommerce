@@ -1,3 +1,4 @@
+import { AdminDropdown, DropdownOption } from './dropdown';
 import { RowActions } from './row-actions';
 import { SortHeader } from './sort-header';
 import { HttpClient, HttpParams } from '@angular/common/http';
@@ -16,7 +17,7 @@ interface Option { id: number; name: string; categoryId?: number; shortName?: st
 interface Product { id: number; name: string; description: string; descriptionHtml?: string; brandId?: number; imageUrl: string; baseUnitId: number; subCategoryId: number; productStockType: 'SHARED' | 'VARIANT'; priority: number }
 interface Page<T> { content: T[]; totalElements: number; totalPages: number }
 type ProductFields = Omit<Product, 'id' | 'imageUrl' | 'descriptionHtml'>;
-@Component({ selector: 'app-products', imports: [FormsModule, RouterLink, TableSkeleton, TableFilter, SortHeader, RowActions, RichDescription], templateUrl: './products.html', changeDetection: ChangeDetectionStrategy.OnPush })
+@Component({ selector: 'app-products', imports: [AdminDropdown, DropdownOption, FormsModule, RouterLink, TableSkeleton, TableFilter, SortHeader, RowActions, RichDescription], templateUrl: './products.html', changeDetection: ChangeDetectionStrategy.OnPush })
 export class Products {
   readonly i18n = inject(LanguageService); private readonly http = inject(HttpClient); private readonly base = inject(API_BASE);
   readonly rows = signal<Product[]>([]); readonly categories = signal<Option[]>([]); readonly subcategories = signal<Option[]>([]); readonly units = signal<Option[]>([]); readonly brands = signal<Option[]>([]);

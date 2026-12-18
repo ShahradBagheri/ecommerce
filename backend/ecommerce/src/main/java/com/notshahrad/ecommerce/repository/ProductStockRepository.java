@@ -18,6 +18,10 @@ public interface ProductStockRepository extends JpaRepository<ProductStock,Long>
     @Query("UPDATE ProductStock s SET s.quantity = s.quantity - :amount WHERE s.id = :id AND s.quantity >= :amount")
     int reserveForCheckout(@Param("id") Long id, @Param("amount") java.math.BigDecimal amount);
 
+    @Modifying
+    @Query("UPDATE ProductStock s SET s.quantity = s.quantity + :amount WHERE s.id = :id AND s.quantity IS NOT NULL")
+    int releaseCheckout(Long id, java.math.BigDecimal amount);
+
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("""
         UPDATE ProductStock s SET s.quantity = s.quantity + :delta, s.updatedAt = LOCAL DATETIME

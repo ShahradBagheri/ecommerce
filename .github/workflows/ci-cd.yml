@@ -145,3 +145,17 @@ jobs:
             https://46.249.111.55:8443/admin-api/showcase-item/all; do
             curl --fail --silent --show-error --retry 3 --max-time 10 "$url" >/dev/null
           done
+
+          check_refresh_origin() {
+            local origin=$1 path=$2 status
+            status=$(curl --silent --show-error --retry 3 --max-time 10 \
+              --output /dev/null --write-out '%{http_code}' \
+              --header "Origin: $origin" --header 'Content-Type: application/json' \
+              --data '{}' "$origin$path")
+            if [[ "$status" != 401 ]]; then
+              printf 'Expected HTTP 401 for cookie-free refresh at %s%s, got %s\n' "$origin" "$path" "$status" >&2
+              return 1
+            fi
+          }
+          check_refresh_origin https://46.249.111.55:8443 /admin-api/auth/refresh
+          check_refresh_origin https://46.249.111.55:2083 /api/auth/store/refresh

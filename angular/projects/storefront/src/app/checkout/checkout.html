@@ -4,12 +4,13 @@
     <a routerLink="/" [queryParams]="{ cart: 'open' }">{{ words.cart.title }}</a>
   </header>
 
-  @if (completed()) {
+  @if (placedOrder(); as order) {
     <section class="checkout-success" aria-labelledby="success-title">
-      <span class="checkout-success-icon" aria-hidden="true">✓</span>
-      <h1 id="success-title">{{ copy.successTitle }}</h1>
-      <p>{{ copy.simulated }}</p>
-      @if (finalTotal() !== null) { <p>{{ copy.total }}: <strong><bdi>{{ money(finalTotal()!) }}</bdi></strong></p> }
+      <h1 id="success-title">{{ order.paymentStatus === 'PAID' ? copy.successTitle : copy.betaTitle }}</h1>
+      <p><bdi>{{ order.orderNumber }}</bdi> · {{ copy[order.status || 'PENDING'] }}</p>
+      <strong><bdi>{{ money(order.simulatedPaymentTotal ?? 0) }}</bdi></strong>
+      <app-beta-payment [order]="order" [copy]="copy" (changed)="placedOrder.set($event)" />
+      <a routerLink="/profile">{{ words.accountPage.orders }}</a>
       <a routerLink="/products">{{ words.navbar.products }} <app-store-icon [name]="language === 'fa' ? 'left' : 'right'" [size]="17" /></a>
     </section>
   } @else {
@@ -89,6 +90,7 @@
             {{ words.common.loading }}
           }
         </div>
+        <p class="full">{{ copy.betaNote }}</p>
         <button class="full" type="submit" aria-describedby="checkout-hint" [disabled]="!!step || loading() || checking() || availabilityLoading()">
           {{ checking() ? copy.checking : copy.simulate }}
         </button>

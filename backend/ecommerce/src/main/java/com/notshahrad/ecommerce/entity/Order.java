@@ -2,6 +2,10 @@ package com.notshahrad.ecommerce.entity;
 
 import com.notshahrad.ecommerce.base.BaseEntity;
 import com.notshahrad.ecommerce.enums.OrderStatus;
+import com.notshahrad.ecommerce.enums.PaymentStatus;
+import java.time.Instant;
+import java.util.Map;
+import java.util.TreeMap;
 import jakarta.persistence.*;
 import lombok.Data;
 
@@ -16,7 +20,7 @@ import java.util.UUID;
 
 @Entity
 @Data
-@Table(name = "orders")
+@Table(name = "orders", indexes = @Index(name = "orders_payment_due", columnList = "payment_expires_at"))
 public class Order extends BaseEntity {
 
     @ManyToOne
@@ -58,6 +62,22 @@ public class Order extends BaseEntity {
 
     @Enumerated(EnumType.STRING)
     private OrderStatus status;
+
+    @Column(precision = 19, scale = 2, updatable = false)
+    private BigDecimal simulatedPaymentTotal;
+
+    @Enumerated(EnumType.STRING)
+    private PaymentStatus paymentStatus;
+
+    @Column(name = "payment_expires_at")
+    private Instant paymentExpiresAt;
+
+    // Snapshot stock IDs and base quantities so later catalog changes cannot alter a release.
+    @ElementCollection
+    @CollectionTable(name = "order_stock_holds", joinColumns = @JoinColumn(name = "order_id"))
+    @MapKeyColumn(name = "stock_id")
+    @Column(name = "amount", precision = 38, scale = 2)
+    private Map<Long, BigDecimal> stockHolds = new TreeMap<>();
 
     @PrePersist
     private void setDefaults() {

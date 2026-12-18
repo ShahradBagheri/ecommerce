@@ -3,6 +3,8 @@ package com.notshahrad.ecommerce.dto.order;
 import com.notshahrad.ecommerce.enums.OrderStatus;
 import com.notshahrad.ecommerce.entity.PriceAdjustment;
 
+import com.notshahrad.ecommerce.enums.PaymentStatus;
+import java.time.Instant;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.LocalDate;
@@ -15,6 +17,9 @@ public record OrderResponse(
         Long userId,
         LocalDateTime orderDate,
         OrderStatus status,
+        BigDecimal simulatedPaymentTotal,
+        PaymentStatus paymentStatus,
+        Instant paymentExpiresAt,
         BigDecimal subtotal,
         BigDecimal shippingAmount,
         BigDecimal taxPercentage,

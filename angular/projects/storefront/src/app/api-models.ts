@@ -77,9 +77,12 @@ import { PriceAdjustment } from '@shared/price-adjustment';
 export interface OrderResponse extends OrderDelivery {
   id: number;
   orderNumber: string;
+  simulatedPaymentTotal?: number | null;
+  paymentStatus?: 'AWAITING_PAYMENT' | 'FAILED' | 'PAID' | 'EXPIRED' | 'CANCELLED' | null;
+  paymentExpiresAt?: string | null;
   userId: number;
   orderDate: string;
-  status: string;
+  status: 'PENDING' | 'CONFIRMED' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
   subtotal?: number;
   shippingAmount?: number;
   taxPercentage?: number;

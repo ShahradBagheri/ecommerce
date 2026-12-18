@@ -34,7 +34,7 @@ class OrderControllerTest {
         orderService = mock(OrderService.class);
         userService = mock(UserService.class);
         orderMapper = mock(OrderMapper.class);
-        orderController = new OrderController(orderService, userService, orderMapper);
+        orderController = new OrderController(orderService, userService, orderMapper, mock(com.notshahrad.ecommerce.service.impl.BetaPaymentService.class));
     }
 
     @Test
@@ -57,7 +57,7 @@ class OrderControllerTest {
                 "ORD-123",
                 1L,
                 LocalDateTime.now(),
-                OrderStatus.PENDING,
+                OrderStatus.PENDING, null, null, null,
                 BigDecimal.TEN,
                 BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO,
                 BigDecimal.TEN,

@@ -1,3 +1,4 @@
+import { AdminDropdown, DropdownOption } from './dropdown';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -14,7 +15,7 @@ type RowResult = { state: 'Saved' | 'Failed' | 'Unconfirmed'; detail?: string };
 
 @Component({
   selector: 'app-import-excel',
-  imports: [FormsModule],
+  imports: [AdminDropdown, DropdownOption, FormsModule],
   templateUrl: './import-excel.html',
   styleUrl: './import-excel.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

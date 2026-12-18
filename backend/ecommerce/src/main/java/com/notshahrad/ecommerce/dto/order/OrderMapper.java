@@ -27,6 +27,10 @@ public interface OrderMapper {
     @Mapping(target = "deliveryEnd", ignore = true)
     @Mapping(target = "deliveryTimezone", ignore = true)
     @Mapping(target = "items", ignore = true)
+    @Mapping(target = "simulatedPaymentTotal", ignore = true)
+    @Mapping(target = "paymentStatus", ignore = true)
+    @Mapping(target = "paymentExpiresAt", ignore = true)
+    @Mapping(target = "stockHolds", ignore = true)
     Order toOrder(OrderRequest orderRequest);
 
     @Mapping(target = "id", ignore = true)

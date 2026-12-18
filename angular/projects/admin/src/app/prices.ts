@@ -1,3 +1,4 @@
+import { AdminDropdown, DropdownOption } from './dropdown';
 import { DatePicker } from './date-picker';
 import { RowActions } from './row-actions';
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
@@ -14,7 +15,7 @@ import { TableSkeleton } from './table-skeleton';
 interface Variant { id:number; name:string; productName:string }
 interface Price { id:number; variantId:number; variantName:string; basePrice:number | string; salePrice:number | string | null; startDate:string; endDate:string | null }
 interface Page<T> { content:T[]; totalElements:number; totalPages:number }
-@Component({ selector:'app-prices', imports: [FormsModule,RouterLink,SortHeader,TableFilter,TableSkeleton, RowActions, DatePicker], templateUrl:'./prices.html', changeDetection:ChangeDetectionStrategy.OnPush })
+@Component({ selector:'app-prices', imports: [AdminDropdown, DropdownOption, FormsModule,RouterLink,SortHeader,TableFilter,TableSkeleton, RowActions, DatePicker], templateUrl:'./prices.html', changeDetection:ChangeDetectionStrategy.OnPush })
 export class Prices {
   readonly i18n=inject(LanguageService); private readonly http=inject(HttpClient); private readonly base=inject(API_BASE);
   readonly rows=signal<Price[]>([]); readonly variants=signal<Variant[]>([]); readonly loading=signal(true); readonly busy=signal(false); readonly open=signal(false); readonly error=signal(''); readonly optionsError=signal(''); readonly validation=signal('');

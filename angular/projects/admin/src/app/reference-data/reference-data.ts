@@ -1,3 +1,4 @@
+import { AdminDropdown, DropdownOption } from '../dropdown';
 import { RowActions } from '../row-actions';
 import { TableSkeleton } from '../table-skeleton';
 import { HttpClient } from '@angular/common/http';
@@ -9,7 +10,7 @@ import { API_BASE } from '@shared/api-base';
 import { LanguageService } from '../language';
 type Kind = 'category' | 'subcategory' | 'movement-type';
 interface Row { id: number; name: string; priority?: number; categoryId?: number; movementDirection?: 'POSITIVE' | 'NEGATIVE' }
-@Component({ selector: 'app-reference-data', imports: [FormsModule, RouterLink, TableSkeleton, RowActions], templateUrl: './reference-data.html', changeDetection: ChangeDetectionStrategy.OnPush })
+@Component({ selector: 'app-reference-data', imports: [AdminDropdown, DropdownOption, FormsModule, RouterLink, TableSkeleton, RowActions], templateUrl: './reference-data.html', changeDetection: ChangeDetectionStrategy.OnPush })
 export class ReferenceData {
   readonly i18n = inject(LanguageService); private readonly http = inject(HttpClient); private readonly base = inject(API_BASE);
   readonly kind = inject(ActivatedRoute).snapshot.data['kind'] as Kind;

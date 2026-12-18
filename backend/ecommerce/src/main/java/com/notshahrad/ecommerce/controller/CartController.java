@@ -30,6 +30,9 @@ import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
 import java.security.Principal;
+import com.notshahrad.ecommerce.enums.PaymentStatus;
+import java.time.Instant;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import org.springframework.transaction.annotation.Isolation;
@@ -66,7 +69,7 @@ public class CartController {
     }
 
     public record CheckoutRequest(String name, String email, String address, String city, String zip, Boolean privacyPolicyAccepted, BigDecimal deliveryLatitude, BigDecimal deliveryLongitude,
-                                  LocalDate deliveryDate, LocalTime deliveryStart, LocalTime deliveryEnd) {}
+                                  LocalDate deliveryDate, LocalTime deliveryStart, LocalTime deliveryEnd, BigDecimal simulatedPaymentTotal) {}
 
     public record CheckoutQuote(CartResponse cart, SaleTotals totals) {}
 
@@ -127,12 +130,20 @@ public class CartController {
             item.setTotalPrice(price.multiply(BigDecimal.valueOf(cartItem.getQuantity())));
             order.getItems().add(item);
         }
-        saleSettings.calculate(SaleTotals.subtotal(order), true).applyTo(order);
+        SaleTotals totals = saleSettings.calculate(SaleTotals.subtotal(order), true);
+        if (request.simulatedPaymentTotal() != null && totals.totalPrice().compareTo(request.simulatedPaymentTotal()) != 0) {
+            throw new IllegalArgumentException("Checkout total changed. Review the updated total.");
+        }
+        totals.applyTo(order);
         quantities.forEach((id, amount) -> {
             if (stocks.reserveForCheckout(id, amount) != 1) {
                 throw new IllegalArgumentException("Requested quantity is greater than available stock");
             }
         });
+        order.setSimulatedPaymentTotal(totals.totalPrice());
+        order.setPaymentStatus(PaymentStatus.AWAITING_PAYMENT);
+        order.setPaymentExpiresAt(Instant.now().plus(Duration.ofMinutes(15)));
+        order.getStockHolds().putAll(quantities);
         Order saved = orders.saveAndFlush(order);
         cart.getCartItems().clear();
         cartService.save(cart);

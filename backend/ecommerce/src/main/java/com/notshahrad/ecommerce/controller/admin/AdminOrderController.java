@@ -13,6 +13,10 @@ import com.notshahrad.ecommerce.service.OrderItemService;
 import com.notshahrad.ecommerce.service.OrderService;
 import com.notshahrad.ecommerce.service.ProductVariantService;
 import com.notshahrad.ecommerce.service.UserService;
+import com.notshahrad.ecommerce.service.impl.BetaPaymentService;
+import com.notshahrad.ecommerce.enums.PaymentStatus;
+import org.springframework.transaction.annotation.Transactional;
+import com.notshahrad.ecommerce.repository.OrderRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -36,12 +40,17 @@ public class AdminOrderController {
     private final ProductVariantService productVariantService;
     private final OrderMapper orderMapper;
 
+    private final BetaPaymentService payments;
+    private final OrderRepository orders;
+
     @Autowired
     public AdminOrderController(OrderService orderService,
                                 OrderItemService orderItemService,
                                 UserService userService,
                                 ProductVariantService productVariantService,
-                                OrderMapper orderMapper) {
+                                OrderMapper orderMapper, BetaPaymentService payments, OrderRepository orders) {
+        this.payments = payments;
+        this.orders = orders;
         this.orderService = orderService;
         this.orderItemService = orderItemService;
         this.userService = userService;
@@ -108,6 +117,7 @@ public class AdminOrderController {
         
         User user = userService.findById(userId)
                 .orElseThrow(() -> new IllegalArgumentException("User not found"));
+        if (existing.getPaymentStatus() != null) throw new IllegalArgumentException("Checkout orders cannot be edited");
         existing.setUser(user);
         existing.setStatus(request.status());
 
@@ -134,25 +144,24 @@ public class AdminOrderController {
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteOrder(@PathVariable Long id) {
+        Order order = orderService.findById(id).orElseThrow(() -> new IllegalArgumentException("Order not found"));
+        if (order.getPaymentStatus() != null) throw new IllegalArgumentException("Checkout orders cannot be deleted");
         orderService.deleteById(id);
         return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
     }
 
     @PutMapping("/{id}/cancel")
     public ResponseEntity<OrderResponse> cancelOrder(@PathVariable Long id) {
-        Order order = orderService.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Order not found"));
-
-        order.setStatus(OrderStatus.CANCELLED);
-        Order updated = orderService.save(order);
-
-        return ResponseEntity.ok().body(orderMapper.toOrderResponse(updated));
+        return ResponseEntity.ok(orderMapper.toOrderResponse(payments.cancelByAdmin(id)));
     }
 
+    @Transactional
     @PutMapping("/{id}/next-status")
     public ResponseEntity<OrderResponse> nextOrderStatus(@PathVariable Long id) {
-        Order order = orderService.findById(id)
-                .orElseThrow(() -> new IllegalArgumentException("Order not found"));
+        Order order = orders.findLockedById(id).orElseThrow(() -> new IllegalArgumentException("Order not found"));
+        if (order.getPaymentStatus() != null && order.getPaymentStatus() != PaymentStatus.PAID) {
+            throw new IllegalArgumentException("Payment is required before fulfillment");
+        }
 
         OrderStatus currentStatus = order.getStatus();
         OrderStatus nextStatus = switch (currentStatus) {

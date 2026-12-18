@@ -1,3 +1,4 @@
+import { BetaPayment } from '../checkout/beta-payment';
 import { rialFormatter } from '../money';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
@@ -13,7 +14,7 @@ import fa from '../locales/fa/translation.json';
 import fr from '../locales/fr/translation.json';
 import es from '../locales/es/translation.json';
 
-@Component({ selector: 'app-profile', imports: [ReactiveFormsModule, RouterLink, StoreIcon], changeDetection: ChangeDetectionStrategy.OnPush, templateUrl: './profile.html', styleUrl: './profile.css' })
+@Component({ selector: 'app-profile', imports: [BetaPayment, ReactiveFormsModule, RouterLink, StoreIcon], changeDetection: ChangeDetectionStrategy.OnPush, templateUrl: './profile.html', styleUrl: './profile.css' })
 export class Profile {
   private readonly api = inject(ProfileService);
   private readonly session = inject(CustomerSession);
@@ -36,6 +37,10 @@ export class Profile {
   private readonly money = rialFormatter(this.language);
 
   constructor() { void this.load(); }
+
+  updateOrder(updated: OrderResponse): void {
+    this.orders.update(rows => rows.map(row => row.id === updated.id ? updated : row));
+  }
 
   async signOut(): Promise<void> {
     if (this.signingOut()) return;

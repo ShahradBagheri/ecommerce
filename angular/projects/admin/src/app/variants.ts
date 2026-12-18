@@ -1,3 +1,4 @@
+import { AdminDropdown, DropdownOption } from './dropdown';
 import { RowActions } from './row-actions';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
@@ -13,7 +14,7 @@ import { TableSkeleton } from './table-skeleton';
 interface Option { id: number; name: string }
 interface Variant { id: number; name: string; productId: number; productName: string; amount: number | string; unitId: number; baseUnitAmount: number | string }
 interface Page<T> { content: T[]; totalElements: number; totalPages: number }
-@Component({ selector: 'app-variants', imports: [FormsModule, RouterLink, SortHeader, TableFilter, TableSkeleton, RowActions], templateUrl: './variants.html', changeDetection: ChangeDetectionStrategy.OnPush })
+@Component({ selector: 'app-variants', imports: [AdminDropdown, DropdownOption, FormsModule, RouterLink, SortHeader, TableFilter, TableSkeleton, RowActions], templateUrl: './variants.html', changeDetection: ChangeDetectionStrategy.OnPush })
 export class Variants {
   readonly i18n = inject(LanguageService); private readonly http = inject(HttpClient); private readonly base = inject(API_BASE);
   readonly rows = signal<Variant[]>([]); readonly products = signal<Option[]>([]); readonly units = signal<Option[]>([]);

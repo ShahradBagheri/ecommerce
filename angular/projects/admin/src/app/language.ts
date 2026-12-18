@@ -1,6 +1,9 @@
 import { Injectable, signal } from '@angular/core';
 
 const fa: Record<string, string> = {
+  'Awaiting test payment':'در انتظار پرداخت آزمایشی', 'Test payment failed':'پرداخت آزمایشی ناموفق', 'Test payment cancelled':'پرداخت آزمایشی لغو شد',
+  'Test payment expired':'مهلت پرداخت آزمایشی پایان یافت', 'Payment deadline':'مهلت پرداخت', 'Refresh orders':'به‌روزرسانی سفارش‌ها', 'View order':'مشاهده سفارش',
+  'Test payment approved':'پرداخت آزمایشی تأیید شد',
   'Price breakdown':'ریز مبالغ', 'Order adjustments':'تعدیلات سفارش', 'Subtotal':'جمع اقلام', 'Discount':'تخفیف',
   'Could not sign out. Try again.':'خروج ناموفق بود. دوباره تلاش کنید.',
   'Delivery schedule':'برنامه ارسال', 'Weekly schedule':'برنامه هفتگی', 'Date overrides':'تغییرات تاریخ خاص', 'Date overrides replace the weekly schedule for that date.':'تغییرات تاریخ خاص جایگزین برنامه هفتگی آن روز می‌شوند.', 'Timezone':'منطقه زمانی', 'Booking window (days)':'بازه رزرو (روز)', 'Delivery enabled':'ارسال فعال', 'Monday':'دوشنبه', 'Tuesday':'سه‌شنبه', 'Wednesday':'چهارشنبه', 'Thursday':'پنجشنبه', 'Friday':'جمعه', 'Saturday':'شنبه', 'Sunday':'یکشنبه', 'Start time':'زمان شروع', 'End time':'زمان پایان', 'Date':'تاریخ', 'Add date override':'افزودن تاریخ خاص', 'Remove override':'حذف تغییر تاریخ', 'Add time slot':'افزودن بازه زمانی', 'Remove time slot':'حذف بازه زمانی', 'Enabled days need valid, non-overlapping time slots.':'روزهای فعال به بازه‌های زمانی معتبر و بدون تداخل نیاز دارند.', 'Could not load delivery schedule.':'خطا در دریافت برنامه ارسال.', 'Could not save delivery schedule.':'خطا در ذخیره برنامه ارسال.', 'Delivery details':'جزئیات ارسال', 'Delivery location map':'نقشه محل ارسال', 'Map tiles could not load. Check your connection.':'نقشه بارگیری نشد. اتصال اینترنت را بررسی کنید.',

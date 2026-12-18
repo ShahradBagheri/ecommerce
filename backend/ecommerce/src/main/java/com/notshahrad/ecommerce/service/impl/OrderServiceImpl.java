@@ -33,6 +33,7 @@ public class OrderServiceImpl extends BaseServiceImpl<Order, Long> implements Or
 
     @Override
     public Order update(Order order) {
+        if (order.getPaymentStatus() != null) throw new IllegalArgumentException("Checkout orders cannot be edited");
         if (order.getId() == null) {
             throw new IllegalArgumentException("Order id is required for update");
         }

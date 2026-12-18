@@ -1,3 +1,4 @@
+import { AdminDropdown, DropdownOption } from './dropdown';
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -19,7 +20,7 @@ interface Order extends OrderDelivery { id:number; orderNumber:string; userId:nu
 interface Item { productVariantId:number; quantity:number; unitPrice:number|string }
 interface Invoice { id:number; orderId:number; userId:number|null; invoiceDate:string; dueDate:string; status:Status; items:Item[]; delivery?:OrderDelivery|null; adjustments?:PriceAdjustment[] }
 interface ItemForm { productVariantId:number; quantity:number; unitPrice:string }
-@Component({selector:'app-invoices',imports:[FormsModule,RouterLink,DatePicker,OrderDetails,RowActions,SortHeader,TableFilter,TableSkeleton],templateUrl:'./invoices.html',changeDetection:ChangeDetectionStrategy.OnPush})
+@Component({selector:'app-invoices',imports: [AdminDropdown, DropdownOption, FormsModule,RouterLink,DatePicker,OrderDetails,RowActions,SortHeader,TableFilter,TableSkeleton],templateUrl:'./invoices.html',changeDetection:ChangeDetectionStrategy.OnPush})
 export class Invoices {
  readonly i18n=inject(LanguageService); private readonly http=inject(HttpClient); private readonly base=inject(API_BASE);
  readonly invoices=signal<Invoice[]>([]); readonly variants=signal<Variant[]>([]); readonly orders=signal<Order[]>([]); readonly loading=signal(true); readonly busy=signal(false); readonly open=signal(false); readonly error=signal(''); readonly optionsError=signal(''); readonly validation=signal('');

@@ -15,8 +15,13 @@ it('renders a labeled filter and emits the changed value', async () => {
   fixture.componentRef.setInput('type', 'select');
   fixture.componentRef.setInput('options', [{ value:'1', label:'Food' }]);
   fixture.detectChanges();
-  const select = fixture.nativeElement.querySelector('select') as HTMLSelectElement;
-  expect(select.options[1].textContent).toBe('Food');
-  select.value = '1'; select.dispatchEvent(new Event('change'));
+  const trigger = fixture.nativeElement.querySelector('.dropdown-trigger') as HTMLButtonElement;
+  expect(trigger.getAttribute('aria-label')).toBe('Name');
+  trigger.click();
+  fixture.detectChanges();
+  const options = fixture.nativeElement.querySelectorAll('[role=option]');
+  expect(options[1].textContent).toContain('Food');
+  options[1].click();
+  fixture.detectChanges();
   expect(value).toBe('1');
 });

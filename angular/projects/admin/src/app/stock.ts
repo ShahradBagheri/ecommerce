@@ -1,3 +1,4 @@
+import { AdminDropdown, DropdownOption } from './dropdown';
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -11,7 +12,7 @@ import { TableFilter } from './table-filter';
 import { TableSkeleton } from './table-skeleton';
 interface Stock { id:number; productId:number|null; productName:string|null; baseUnitName:string|null; productVariantId:number|null; productVariantName:string|null; quantity:number|string }
 interface Page<T> { content:T[]; totalElements:number; totalPages:number }
-@Component({selector:'app-stock',imports:[FormsModule,RouterLink,SortHeader,TableFilter,TableSkeleton],templateUrl:'./stock.html',changeDetection:ChangeDetectionStrategy.OnPush})
+@Component({selector:'app-stock',imports: [AdminDropdown, DropdownOption, FormsModule,RouterLink,SortHeader,TableFilter,TableSkeleton],templateUrl:'./stock.html',changeDetection:ChangeDetectionStrategy.OnPush})
 export class StockPanel {
   readonly i18n=inject(LanguageService); private readonly http=inject(HttpClient); private readonly base=inject(API_BASE);
   readonly rows=signal<Stock[]>([]); readonly loading=signal(true); readonly busy=signal(false); readonly error=signal(''); readonly validation=signal(''); readonly selected=signal<Stock|null>(null);

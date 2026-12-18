@@ -1,0 +1,36 @@
+<div hidden><ng-content /></div>
+<button #trigger class="dropdown-trigger" type="button" [disabled]="disabled()" [class.open]="opened()"
+        [class.placeholder]="!selected() || selected()!.disabled()" [attr.aria-label]="label()"
+        [attr.aria-describedby]="listId + '-value'" aria-haspopup="listbox" [attr.aria-expanded]="opened()"
+        [attr.aria-controls]="opened() ? listId : null" (click)="toggle()">
+  <span class="dropdown-value" [id]="listId + '-value'">{{ selected()?.label() || label() }}</span>
+  <span class="dropdown-chevron" aria-hidden="true"></span>
+</button>
+@if (opened()) {
+  <div class="dropdown-panel" [style.left.px]="position().left" [style.top.px]="position().bottom === null ? position().top : null" [style.bottom.px]="position().bottom" [style.width.px]="position().width" [style.max-height.px]="position().height">
+    @if (searchable()) {
+      <div class="dropdown-search-wrap">
+        <span class="dropdown-search-icon" aria-hidden="true"></span>
+        <input #search class="dropdown-search" type="text" role="combobox" autocomplete="off"
+               [attr.aria-label]="i18n.t('Search')" aria-expanded="true" aria-autocomplete="list"
+               [attr.aria-controls]="listId" [attr.aria-activedescendant]="activeId()"
+               [placeholder]="i18n.t('Search')" [value]="query()" (input)="searchChanged(search.value)">
+      </div>
+    }
+    <div #list class="dropdown-list" role="listbox" tabindex="-1" [id]="listId" [attr.aria-label]="label()"
+         [attr.aria-required]="required()" [attr.aria-activedescendant]="activeId()">
+      @for (option of visible(); track option; let index = $index) {
+        <button type="button" tabindex="-1" class="dropdown-option" role="option" [id]="listId + '-option-' + index"
+             [attr.aria-selected]="option === selected()" [attr.aria-disabled]="option.disabled()"
+             [class.selected]="option === selected()" [class.active]="option === active()"
+             (pointerenter)="!option.disabled() && active.set(option)" (mousedown)="$event.preventDefault()"
+             [disabled]="option.disabled()" (click)="choose(option)">
+          <span>{{ option.label() }}</span>
+          @if (option === selected()) { <span class="dropdown-check" aria-hidden="true">✓</span> }
+        </button>
+      } @empty {
+        <p class="dropdown-empty" role="status">{{ i18n.t('No matching records.') }}</p>
+      }
+    </div>
+  </div>
+}

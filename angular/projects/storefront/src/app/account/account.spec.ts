@@ -117,14 +117,25 @@ it('shows the signed-in cart and checks stock only with a valid checkout form', 
   checkout.submit();
   const request = http.expectOne(base + '/cart/me/checkout');
   expect(request.request.method).toBe('POST');
+  expect(request.request.body.simulatedPaymentTotal).toBe(15.75);
   expect(request.request.body.address).toBe('Main Street');
   expect(request.request.body.privacyPolicyAccepted).toBe(true);
   expect(request.request.body.deliveryLatitude).toBe(35.689);
   expect(request.request.body.deliveryDate).toBe('2099-01-01');
   expect(request.request.body.deliveryStart).toBe('09:00:00');
-  request.flush({ id: 1, orderNumber: 'ORD-1', totalPrice: 15.75 });
+  const order = { id: 1, orderNumber: 'ORD-1', status: 'PENDING', paymentStatus: 'AWAITING_PAYMENT',
+    paymentExpiresAt: new Date(Date.now() + 900000).toISOString(), simulatedPaymentTotal: 15.75, totalPrice: 15.75 };
+  request.flush(order);
+  harness.detectChanges();
+  expect(harness.routeNativeElement?.textContent).toContain('Awaiting test payment');
+  harness.routeNativeElement?.querySelector<HTMLButtonElement>('app-beta-payment button')?.click();
+  http.expectOne(base + '/order/me/1/beta-payment/APPROVE').flush({
+    ...order, status: 'CONFIRMED', paymentStatus: 'PAID', paymentExpiresAt: null,
+  });
+  await Promise.resolve();
   harness.detectChanges();
   expect(harness.routeNativeElement?.textContent).toContain('Order placed successfully');
+  expect(harness.routeNativeElement?.textContent).toContain('Test payment approved');
 });
 
 it('refreshes a customer session and retries profile and orders with the new token', async () => {
