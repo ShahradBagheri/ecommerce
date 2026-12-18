@@ -213,6 +213,7 @@ export interface StoreSettings {
   logoUrl?: string;
   darkLogoUrl?: string;
   bannerUrl?: string;
+  heroImageUrl?: string | null;
   darkBannerUrl?: string;
   contactEmail?: string;
   contactPhone?: string;

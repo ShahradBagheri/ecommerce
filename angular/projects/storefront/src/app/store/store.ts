@@ -118,6 +118,12 @@ export class Store implements AfterViewInit {
   readonly heroColor = signal('#d1ecfb');
   readonly heroInk = signal('#172a35');
   readonly heroImageRatio = signal(1.5);
+  private readonly defaultHeroImage = 'home/pet-hero.jpg';
+  private readonly customHeroFailed = signal(false);
+  readonly heroImage = computed(() => {
+    const customImage = this.imageUrl(this.settings()?.heroImageUrl?.trim());
+    return !this.customHeroFailed() && customImage ? customImage : this.defaultHeroImage;
+  });
   readonly bestLoading = signal(true);
   readonly searchText = signal('');
   readonly catalog = signal<Page<ProductCardResponse> | null>(null);
@@ -378,6 +384,10 @@ export class Store implements AfterViewInit {
     if (!path) return '';
     if (/^https?:\/\//i.test(path)) return path;
     return this.base + '/' + path.replace(/^\/+/, '');
+  }
+
+  showDefaultHeroImage(image: HTMLImageElement): void {
+    if (image.getAttribute('src') !== this.defaultHeroImage) this.customHeroFailed.set(true);
   }
 
   updateHeroColor(image: HTMLImageElement): void {

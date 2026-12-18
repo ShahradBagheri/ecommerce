@@ -27,6 +27,7 @@ public class StoreSettings extends BaseEntity {
     private String bannerUrl;
     private String darkLogoUrl;
     private String darkBannerUrl;
+    private String heroImageUrl;
     private String storeTelephone;
     private String storeEmail;
     private String storeMobile;

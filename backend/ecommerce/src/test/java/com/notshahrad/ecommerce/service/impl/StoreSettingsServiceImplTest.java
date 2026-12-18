@@ -11,6 +11,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -68,5 +69,23 @@ class StoreSettingsServiceImplTest {
         assertEquals("Previous description", storeSettingsService.updateSetting(incoming).getAboutDescription());
         incoming.setAboutDescription("");
         assertEquals("", storeSettingsService.updateSetting(incoming).getAboutDescription());
+    }
+
+    @Test
+    void heroImageCanBeSetPreservedAndReset() {
+        StoreSettings existing = new StoreSettings();
+        when(storeSettingsRepository.findBySingletonKey("STORE_SETTINGS")).thenReturn(Optional.of(existing));
+        when(storeSettingsRepository.saveAndFlush(existing)).thenReturn(existing);
+
+        StoreSettings incoming = new StoreSettings();
+        incoming.setStoreName("Shop");
+        incoming.setHeroImageUrl("/uploads/hero.jpg");
+        assertEquals("/uploads/hero.jpg", storeSettingsService.updateSetting(incoming).getHeroImageUrl());
+
+        incoming.setHeroImageUrl(null);
+        assertEquals("/uploads/hero.jpg", storeSettingsService.updateSetting(incoming).getHeroImageUrl());
+
+        incoming.setHeroImageUrl("");
+        assertNull(storeSettingsService.updateSetting(incoming).getHeroImageUrl());
     }
 }

@@ -32,7 +32,7 @@
     @if (mode === 'home') {
       <section class="pet-hero" aria-labelledby="pet-hero-title">
         <div class="pet-hero-image" [style.--hero-image-ratio]="heroImageRatio()">
-          <img #heroPhoto src="home/pet-hero.jpg" (load)="updateHeroColor(heroPhoto)" alt="" fetchpriority="high">
+          <img #heroPhoto [src]="heroImage()" crossorigin="anonymous" (load)="updateHeroColor(heroPhoto)" (error)="showDefaultHeroImage(heroPhoto)" alt="" fetchpriority="high">
         </div>
         <div class="pet-hero-copy">
           <h1 id="pet-hero-title">{{ copy.heroTitle }}</h1>
