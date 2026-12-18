@@ -16,7 +16,7 @@ test('cart quantity and showcase sizing on the storefront', async ({ page }) => 
   await page.route('**/showcase-item/all', route => route.fulfill({ json: [false, true, false, true, true].map((mini, index) => ({
     id: index + 1, priority: index, mini, imageUrl: '/home/pet-food.jpg',
     ...[{ brandId: 31, brandName: 'Royal Canin' }, { subcategoryId: 10, subcategoryName: 'Cat Food' },
-        { productId: 42, productName: 'Kibble', categoryId: 6 }, { subcategoryId: 8, subcategoryName: 'Dog Food' }][index],
+        { productId: 42, productName: 'Kibble', categoryId: 6 }, { categoryId: 2, categoryName: 'Dogs', foodOnly: true }][index],
   })) }));
   await page.route('**/cart/me', route => route.fulfill({ json: cart }));
   await page.route('**/cart/item/*', route => {
@@ -37,7 +37,7 @@ test('cart quantity and showcase sizing on the storefront', async ({ page }) => 
   await expect(slots).toHaveCount(4);
   await expect(page.getByRole('link', { name: 'Royal Canin' })).toHaveAttribute('href', '/products?brand=31');
   await expect(page.getByRole('link', { name: 'Cat Food' })).toHaveAttribute('href', '/products?subcategory=10');
-  await expect(page.getByRole('link', { name: 'Dog Food' })).toHaveAttribute('href', '/products?subcategory=8');
+  await expect(page.getByRole('link', { name: 'Dogs · Pet food' })).toHaveAttribute('href', '/products?category=2&food=true');
   await expect(page.getByRole('link', { name: 'Kibble' })).toHaveAttribute('href', '/product/42');
   const normal = (await slots.nth(0).locator('a').boundingBox())!;
   const pair = (await slots.nth(1).boundingBox())!;
@@ -107,5 +107,19 @@ for (const language of ['en', 'fa']) {
     await trigger.click();
     await page.locator('.pet-cart-header button').click();
     await expect(dialog).toBeHidden();
+
+    await trigger.click();
+    const heading = dialog.getByRole('heading', { level: 2 });
+    await heading.click();
+    await expect(dialog).toBeVisible();
+    const viewport = page.viewportSize()!;
+    if (viewport.width >= 900) {
+      await page.mouse.click(language === 'fa' ? 20 : viewport.width - 20, viewport.height / 2);
+    } else {
+      const panel = (await dialog.locator('.pet-cart-panel').boundingBox())!;
+      await page.mouse.click(viewport.width / 2, panel.y + panel.height + 10);
+    }
+    await expect(dialog).toBeHidden();
+    await expect(trigger).toBeFocused();
   });
 }

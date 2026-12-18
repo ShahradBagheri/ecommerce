@@ -7,6 +7,7 @@ public record SaveShowcaseItemRequest(
         Long subcategoryId,
         String imageUrl,
         Boolean mini,
+        Boolean foodOnly,
         Long priority
 ) {
 }

@@ -12,6 +12,7 @@ public record ShowcaseItemResponse(
         String subcategoryName,
         String imageUrl,
         Boolean mini,
+        Boolean foodOnly,
         Long priority
 ) {
 }

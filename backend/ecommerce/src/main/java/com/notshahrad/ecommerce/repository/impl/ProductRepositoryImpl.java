@@ -81,6 +81,9 @@ public class ProductRepositoryImpl implements ProductRepositoryCustom {
                 sql.append(" AND c.id = :categoryId ");
                 parameters.put("categoryId", filter.categoryId());
             }
+            if (Boolean.TRUE.equals(filter.foodOnly())) {
+                sql.append(" AND sc.food = true ");
+            }
             if (filter.brandIds() != null && !filter.brandIds().isEmpty()) {
                 sql.append(" AND p.brand_id IN (:brandIds) ");
                 parameters.put("brandIds", filter.brandIds());

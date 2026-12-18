@@ -100,6 +100,10 @@ public class ShowcaseItemServiceImpl extends BaseServiceImpl<ShowcaseItem, Long>
             existing.setImageUrl(showcaseItem.getImageUrl());
         }
 
+        if (showcaseItem.getFoodOnly() != null) {
+            existing.setFoodOnly(showcaseItem.getFoodOnly());
+        }
+
         if (showcaseItem.getMini() != null) {
             existing.setMini(showcaseItem.getMini());
         }

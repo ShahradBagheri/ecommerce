@@ -69,13 +69,13 @@
           @for (slot of showcaseSlots(); track slot[0].id) {
             <div class="pet-showcase-slot" [class.mini]="slot[0].mini">
             @for (item of slot; track item.id) {
-            <a class="pet-showcase-banner" [attr.aria-label]="item.productName || item.brandName || item.subcategoryName || item.categoryName || words.navbar.products"
+            <a class="pet-showcase-banner" [attr.aria-label]="showcaseLabel(item)"
                [routerLink]="item.productId ? ['/product', item.productId] : ['/products']"
-               [queryParams]="item.productId ? null : { brand: item.brandId, category: item.categoryId, subcategory: item.subcategoryId }">
+               [queryParams]="item.productId ? null : { brand: item.brandId, category: item.categoryId, subcategory: item.subcategoryId, food: item.foodOnly || null }">
               <span class="pet-product-open" aria-hidden="true"><app-store-icon [name]="arrow" [size]="18" /></span>
               <img [src]="imageUrl(item.imageUrl)" alt="" loading="lazy">
               @if (item.mini && !item.productId && !item.brandId) {
-                <bdi class="showcase-caption">{{ item.subcategoryName || item.categoryName }}</bdi>
+                <bdi class="showcase-caption">{{ showcaseLabel(item) }}</bdi>
               }
             </a>
             }
@@ -131,6 +131,9 @@
         <div class="pet-filter-field"><span>{{ words.search.category }}</span><app-store-select [label]="words.search.category" [options]="categoryOptions()" [value]="draftCategory()" (valueChange)="draftCategory.set($event); draftSubcategory.set('')" /></div>
         <div class="pet-filter-field"><span>{{ words.search.subcategory }}</span><app-store-select [label]="words.search.subcategory" [options]="subcategoryOptions()" [value]="draftSubcategory()" (valueChange)="draftSubcategory.set($event)" /></div>
         <div class="pet-filter-field"><span>{{ copy.sort }}</span><app-store-select [label]="copy.sort" [options]="sortOptions" [value]="draftSort()" (valueChange)="draftSort.set($event)" /></div>
+        @if (foodOnly()) {
+          <label><input type="checkbox" [checked]="draftFoodOnly()" (change)="draftFoodOnly.set($any($event.target).checked)"> {{ copy.food }}</label>
+        }
         @if (brands().length) {
           <fieldset class="pet-filter-field pet-brand-filter"><legend>{{ words.search.brands }}</legend>
             @for (brand of brands(); track brand.id) {
@@ -355,7 +358,9 @@
     <a [routerLink]="account()"><app-store-icon name="account" /><span>{{ copy.account }}</span></a>
   </nav>
 
-  <dialog #cartDialog class="pet-cart" aria-labelledby="pet-cart-title" (cancel)="$event.preventDefault(); closeCart(cartDialog)">
+  <dialog #cartDialog class="pet-cart" aria-labelledby="pet-cart-title"
+    (click)="$event.target === cartDialog && closeCart(cartDialog)"
+    (cancel)="$event.preventDefault(); closeCart(cartDialog)">
     <div class="pet-cart-panel">
     <header class="pet-cart-header">
       <div class="pet-cart-heading"><span class="pet-cart-heading-icon"><app-store-icon name="bag" [size]="22" /></span><div><h2 id="pet-cart-title">{{ words.cart.title }}</h2>@if (cartCount() > 0) { <span class="pet-cart-count-label">{{ number(cartCount()) }}</span> }</div></div>
