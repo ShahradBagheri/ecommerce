@@ -9,10 +9,10 @@ public record ProductCardFilter(String name,
                                 java.util.List<Long> brandIds,
                                 Long excludeProductId,
                                 Boolean soldOnly,
-                                Boolean foodOnly) {
+                                java.util.List<Long> subcategoryIds) {
     public ProductCardFilter(String name, Long subcategoryId, Long categoryId, ProductSortType productSortType,
                              java.util.List<Long> brandIds, Long excludeProductId, Boolean soldOnly) {
-        this(name, subcategoryId, categoryId, productSortType, brandIds, excludeProductId, soldOnly, false);
+        this(name, subcategoryId, categoryId, productSortType, brandIds, excludeProductId, soldOnly, null);
     }
 
     public ProductCardFilter(String name, Long subcategoryId, Long categoryId, ProductSortType productSortType) {

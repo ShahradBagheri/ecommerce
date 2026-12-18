@@ -122,6 +122,22 @@ class ShowcaseItemServiceImplTest {
     }
 
     @Test
+    void captionCanBeEditedOrClearedWithoutChangingDestination() {
+        ShowcaseItem existing = new ShowcaseItem();
+        existing.setSubcategoryIds(new Long[]{10L, 11L});
+        when(showcaseItemRepository.findById(3L)).thenReturn(Optional.of(existing));
+        ShowcaseItem edit = new ShowcaseItem();
+        edit.setId(3L);
+        edit.setCaption("  پرندگان  ");
+        showcaseItemService.update(edit);
+        assertEquals("پرندگان", existing.getCaption());
+        edit.setCaption("");
+        showcaseItemService.update(edit);
+        assertEquals(null, existing.getCaption());
+        assertEquals(2, existing.getSubcategoryIds().length);
+    }
+
+    @Test
     void criteriaSearchDelegatesToRepository() {
         ShowcaseItemSearchCriteria criteria = new ShowcaseItemSearchCriteria("Royal Canin", "phone", "gadgets", "accessories", true);
         Page<ShowcaseItem> page = new PageImpl<>(List.of(new ShowcaseItem()));

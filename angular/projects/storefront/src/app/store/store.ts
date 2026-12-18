@@ -86,8 +86,6 @@ export class Store implements AfterViewInit {
   readonly selectedBrands = signal<number[]>([]);
   readonly draftBrands = signal<number[]>([]);
   readonly related = signal<ProductCardResponse[]>([]);
-  readonly foodOnly = signal(false);
-  readonly draftFoodOnly = signal(false);
   readonly selectedCategory = signal('');
   readonly selectedSubcategory = signal('');
   readonly selectedSort = signal('');
@@ -171,9 +169,11 @@ export class Store implements AfterViewInit {
     }));
   });
   readonly categoryOptions = computed(() => [{ value: '', label: this.words.search.allCategories }, ...this.categories().map(item => ({ value: String(item.id), label: item.name }))]);
-  readonly subcategoryOptions = computed(() => [{ value: '', label: this.words.search.allSubcategories }, ...this.visibleSubcategories().map(item => ({ value: String(item.id), label: item.name }))]);
+  readonly subcategoryOptions = computed(() => [{ value: '', label: this.words.search.allSubcategories }, ...(this.draftSubcategory().includes(',') ? [{
+    value: this.draftSubcategory(), label: this.words.search.subcategory + ' (' + this.number(this.draftSubcategory().split(',').length) + ')',
+  }] : []), ...this.visibleSubcategories().map(item => ({ value: String(item.id), label: item.name }))]);
   readonly sortOptions = [{ value: '', label: this.copy.defaultSort }, { value: 'new', label: this.words.product.newProducts }, { value: 'popular', label: this.words.product.topSellers }];
-  readonly hasDraftFilters = computed(() => !!(this.draftFoodOnly() || this.draftCategory() || this.draftSubcategory() || this.draftSort() || this.draftBrands().length));
+  readonly hasDraftFilters = computed(() => !!(this.draftCategory() || this.draftSubcategory() || this.draftSort() || this.draftBrands().length));
   readonly activeFilters = computed(() => {
     const chips: { key: string; label: string; remove: Record<string, number[] | null> }[] = [];
     const category = this.selectedCategory();
@@ -185,11 +185,14 @@ export class Store implements AfterViewInit {
       key: 'category', label: this.categories().find(item => String(item.id) === category)?.name ?? this.words.search.category,
       remove: { category: null },
     });
-    if (this.foodOnly()) chips.push({ key: 'food', label: this.copy.food, remove: { food: null } });
-    if (subcategory) chips.push({
-      key: 'subcategory', label: this.subcategories().find(item => String(item.id) === subcategory)?.name ?? this.words.search.subcategory,
-      remove: { subcategory: null },
-    });
+    const ids = subcategory.split(',').filter(Boolean).map(Number);
+    for (const id of ids) {
+      const remaining = ids.filter(other => other !== id);
+      chips.push({
+        key: 'subcategory-' + id, label: this.subcategories().find(item => item.id === id)?.name ?? this.words.search.subcategory,
+        remove: { subcategory: remaining.length ? remaining : null },
+      });
+    }
     for (const id of brands) {
       const remaining = brands.filter(brand => brand !== id);
       chips.push({
@@ -282,18 +285,16 @@ export class Store implements AfterViewInit {
   }
 
   showcaseLabel(item: ShowcaseItemResponse): string {
-    if (item.foodOnly && item.categoryName) {
-      return this.rtl ? 'غذای ' + item.categoryName : item.categoryName + ' · ' + this.copy.food;
-    }
-    return item.productName || item.brandName || item.subcategoryName || item.categoryName || this.words.navbar.products;
+    return item.caption || item.productName || item.brandName || item.subcategoryName || item.categoryName || this.words.navbar.products;
   }
 
   private loadCatalog(query: ParamMap) {
     const name = query.get('q')?.trim() ?? '';
     this.searchText.set(name);
-    this.foodOnly.set(query.get('food') === 'true');
     this.selectedCategory.set(query.get('category') ?? '');
-    this.selectedSubcategory.set(query.get('subcategory') ?? '');
+    const subcategories = query.getAll('subcategory').flatMap(value => value.split(',')).map(Number)
+      .filter(id => Number.isSafeInteger(id) && id > 0);
+    this.selectedSubcategory.set(subcategories.join(','));
     this.selectedSort.set(query.get('sort') ?? '');
     const brands = query.getAll('brand').flatMap(value => value.split(',')).map(Number)
       .filter(id => Number.isSafeInteger(id) && id > 0);
@@ -305,10 +306,9 @@ export class Store implements AfterViewInit {
     let params = new HttpParams().set('size', 16).set('page', Number.isSafeInteger(page) && page > 0 ? page - 1 : 0);
     if (name) params = params.set('name', name);
     const category = Number(query.get('category'));
-    const subcategory = Number(query.get('subcategory'));
     if (Number.isSafeInteger(category) && category > 0) params = params.set('categoryId', category);
-    if (Number.isSafeInteger(subcategory) && subcategory > 0) params = params.set('subcategoryId', subcategory);
-    if (this.foodOnly()) params = params.set('foodOnly', true);
+    if (subcategories.length === 1) params = params.set('subcategoryId', subcategories[0]);
+    if (subcategories.length > 1) params = params.set('subcategoryIds', subcategories.join(','));
     if (brands.length) params = params.set('brandIds', brands.join(','));
     const sort = query.get('sort');
     if (sort === 'new') params = params.set('productSortType', ProductSortType.NEW);
@@ -345,7 +345,6 @@ export class Store implements AfterViewInit {
 
   openFilters(dialog: HTMLDialogElement): void {
     dialog.classList.remove('closing');
-    this.draftFoodOnly.set(this.foodOnly());
     this.draftCategory.set(this.selectedCategory());
     this.draftSubcategory.set(this.selectedSubcategory());
     this.draftSort.set(this.selectedSort());
@@ -368,7 +367,7 @@ export class Store implements AfterViewInit {
 
   applyFilters(dialog: HTMLDialogElement): void {
     void this.router.navigate(['/products'], {
-      queryParams: { food: this.draftFoodOnly() || null, category: this.draftCategory() || null, subcategory: this.draftSubcategory() || null,
+      queryParams: { category: this.draftCategory() || null, subcategory: this.draftSubcategory() || null,
         sort: this.draftSort() || null, brand: this.draftBrands().length ? this.draftBrands() : null, page: null },
       queryParamsHandling: 'merge',
     });
@@ -376,7 +375,6 @@ export class Store implements AfterViewInit {
   }
 
   resetDraftFilters(): void {
-    this.draftFoodOnly.set(false);
     this.draftCategory.set('');
     this.draftSubcategory.set('');
     this.draftSort.set('');

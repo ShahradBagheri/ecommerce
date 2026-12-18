@@ -35,9 +35,8 @@ public class SubcategoryServiceImpl extends BaseServiceImpl<Subcategory,Long> im
         if (subcategory.getId() == null) {
             throw new IllegalArgumentException("Subcategory id is required for update");
         }
-        Subcategory existing = subCategoryRepository.findById(subcategory.getId())
+        subCategoryRepository.findById(subcategory.getId())
                 .orElseThrow(() -> new IllegalArgumentException("Subcategory not found"));
-        subcategory.setFood(existing.getFood());
         return subCategoryRepository.save(subcategory);
     }
 

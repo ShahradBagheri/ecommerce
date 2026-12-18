@@ -11,13 +11,13 @@ import org.springframework.transaction.annotation.Transactional;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
-/** Apply the storefront campaign once, after Hibernate has created the new columns. */
+/** Migrate the existing showcase captions once, after Hibernate has created the new columns. */
 @Component
 @ConditionalOnProperty(name = "file.upload-dir", havingValue = "/var/lib/ecommerce-api/uploads")
-public class FoodShowcaseMigration implements ApplicationRunner {
+public class ShowcaseCaptionMigration implements ApplicationRunner {
     private final JdbcTemplate jdbc;
 
-    public FoodShowcaseMigration(JdbcTemplate jdbc) {
+    public ShowcaseCaptionMigration(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
     }
 
@@ -27,9 +27,9 @@ public class FoodShowcaseMigration implements ApplicationRunner {
         jdbc.execute("CREATE TABLE IF NOT EXISTS applied_store_migration " +
                 "(name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())");
         int inserted = jdbc.update("INSERT INTO applied_store_migration (name) VALUES (?) ON CONFLICT DO NOTHING",
-                "royal-canin-food-showcases");
+                "editable-showcase-captions");
         if (inserted == 1) {
-            jdbc.execute(new ClassPathResource("db/food-showcases.sql").getContentAsString(StandardCharsets.UTF_8));
+            jdbc.execute(new ClassPathResource("db/showcase-captions.sql").getContentAsString(StandardCharsets.UTF_8));
         }
     }
 }

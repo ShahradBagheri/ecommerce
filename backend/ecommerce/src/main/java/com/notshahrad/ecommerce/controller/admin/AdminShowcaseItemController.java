@@ -44,7 +44,7 @@ public class AdminShowcaseItemController {
             @RequestParam(required = false) Long categoryId,
             @RequestParam(required = false) Long subcategoryId,
             @RequestParam(required = false) Boolean mini,
-            @RequestParam(required = false) Boolean foodOnly,
+            @RequestParam(required = false) String caption,
             @RequestParam(required = false) Long priority,
             @RequestParam(required = false) MultipartFile image) throws Exception {
 
@@ -53,7 +53,7 @@ public class AdminShowcaseItemController {
             imageUrl = fileStorageService.saveFile(image);
         }
 
-        SaveShowcaseItemRequest request = new SaveShowcaseItemRequest(brandId, productId, categoryId, subcategoryId, imageUrl, mini, foodOnly, priority);
+        SaveShowcaseItemRequest request = new SaveShowcaseItemRequest(brandId, productId, categoryId, subcategoryId, imageUrl, mini, caption, priority);
         var showcaseItem = showcaseItemMapper.saveShowcaseItemRequestToShowcaseItem(request);
         var result = showcaseItemService.save(showcaseItem);
         return ResponseEntity.ok(showcaseItemMapper.showcaseItemToShowcaseItemResponse(result));
@@ -67,7 +67,7 @@ public class AdminShowcaseItemController {
             @RequestParam(required = false) Long categoryId,
             @RequestParam(required = false) Long subcategoryId,
             @RequestParam(required = false) Boolean mini,
-            @RequestParam(required = false) Boolean foodOnly,
+            @RequestParam(required = false) String caption,
             @RequestParam(required = false) Long priority,
             @RequestParam(required = false) MultipartFile image) throws Exception {
 
@@ -76,7 +76,7 @@ public class AdminShowcaseItemController {
             imageUrl = fileStorageService.saveFile(image);
         }
 
-        UpdateShowcaseItemRequest request = new UpdateShowcaseItemRequest(id, brandId, productId, categoryId, subcategoryId, imageUrl, mini, foodOnly, priority);
+        UpdateShowcaseItemRequest request = new UpdateShowcaseItemRequest(id, brandId, productId, categoryId, subcategoryId, imageUrl, mini, caption, priority);
         var showcaseItem = showcaseItemMapper.updateShowcaseItemRequestToShowcaseItem(request);
         var result = showcaseItemService.update(showcaseItem);
         return ResponseEntity.ok(showcaseItemMapper.showcaseItemToShowcaseItemResponse(result));

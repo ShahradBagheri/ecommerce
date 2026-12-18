@@ -54,8 +54,15 @@ public class ShowcaseItemServiceImpl extends BaseServiceImpl<ShowcaseItem, Long>
 
     @Override
     public ShowcaseItem save(ShowcaseItem showcaseItem) {
+        showcaseItem.setCaption(normalizeCaption(showcaseItem.getCaption()));
         resolveDestination(showcaseItem, showcaseItem);
         return showcaseItemRepository.save(showcaseItem);
+    }
+
+    private String normalizeCaption(String caption) {
+        if (caption == null || caption.isBlank()) return null;
+        if (caption.strip().length() > 255) throw new IllegalArgumentException("Caption exceeds 255 characters");
+        return caption.strip();
     }
 
     private void resolveDestination(ShowcaseItem source, ShowcaseItem target) {
@@ -92,7 +99,17 @@ public class ShowcaseItemServiceImpl extends BaseServiceImpl<ShowcaseItem, Long>
         // A supplied destination replaces the old links. Image-only edits keep them.
         if (showcaseItem.getProduct() != null || showcaseItem.getBrand() != null
                 || showcaseItem.getCategory() != null || showcaseItem.getSubcategory() != null) {
+            if (showcaseItem.getCategory() == null || existing.getCategory() == null
+                    || !showcaseItem.getCategory().getId().equals(existing.getCategory().getId())
+                    || showcaseItem.getSubcategory() != null || showcaseItem.getProduct() != null
+                    || showcaseItem.getBrand() != null) {
+                existing.setSubcategoryIds(null);
+            }
             resolveDestination(showcaseItem, existing);
+        }
+
+        if (showcaseItem.getCaption() != null) {
+            existing.setCaption(normalizeCaption(showcaseItem.getCaption()));
         }
 
         if (showcaseItem.getImageUrl() != null && !showcaseItem.getImageUrl().equals(existing.getImageUrl())) {
@@ -100,9 +117,6 @@ public class ShowcaseItemServiceImpl extends BaseServiceImpl<ShowcaseItem, Long>
             existing.setImageUrl(showcaseItem.getImageUrl());
         }
 
-        if (showcaseItem.getFoodOnly() != null) {
-            existing.setFoodOnly(showcaseItem.getFoodOnly());
-        }
 
         if (showcaseItem.getMini() != null) {
             existing.setMini(showcaseItem.getMini());

@@ -25,7 +25,9 @@ public class ShowcaseItem extends BaseEntity {
 
     private Boolean mini;
 
-    private Boolean foodOnly;
+    private String caption;
+
+    private Long[] subcategoryIds;
 
     private Long priority;
 }

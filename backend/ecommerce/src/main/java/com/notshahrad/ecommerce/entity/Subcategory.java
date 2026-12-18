@@ -18,6 +18,4 @@ public class Subcategory extends BaseEntity {
 
     private Long priority;
 
-    private Boolean food;
-
 }

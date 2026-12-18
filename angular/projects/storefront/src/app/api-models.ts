@@ -202,7 +202,8 @@ export interface ShowcaseItemResponse {
   subcategoryName: string | null;
   imageUrl: string | null;
   mini: boolean | null;
-  foodOnly?: boolean | null;
+  caption?: string | null;
+  subcategoryIds?: number[] | null;
   priority: number;
 }
 

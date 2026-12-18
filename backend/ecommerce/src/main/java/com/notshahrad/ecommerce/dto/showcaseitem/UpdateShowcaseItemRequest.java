@@ -8,7 +8,7 @@ public record UpdateShowcaseItemRequest(
         Long subcategoryId,
         String imageUrl,
         Boolean mini,
-        Boolean foodOnly,
+        String caption,
         Long priority
 ) {
 }
