@@ -23,7 +23,7 @@ const productTones = ['lilac', 'peach', 'mint', 'blue', 'cream'];
 const pets = [
   { label: 'cats', query: 'catsQuery', match: /^(cats?|گربه)$/i, icon: 'cat', tone: 'lilac' },
   { label: 'dogs', query: 'dogsQuery', match: /^(dogs?|سگ)$/i, icon: 'dog', tone: 'peach' },
-  { label: 'birds', query: 'birdsQuery', match: /^(birds?|پرنده)$/i, icon: 'bird', tone: 'mint' },
+  { label: 'birds', query: 'birdsQuery', match: /^(birds?|پرنده|پرندگان(?:\s+و\s+جوندگان)?)$/i, icon: 'bird', tone: 'mint' },
   { label: 'fish', query: 'fishQuery', match: /^(fish|ماهی)$/i, icon: 'fish', tone: 'blue' },
 ] as const;
 
