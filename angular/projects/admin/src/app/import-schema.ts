@@ -170,7 +170,7 @@ export const destinations: Record<string, Destination> = {
   },
 };
 
-export function prepareImport(destination: string, cells: Record<string, string>, images: Map<string, Blob>) {
+export function prepareImport(destination: string, cells: Record<string, string>, images: Map<string, Blob>, allowMissingProductPhoto = false) {
   const schema = destinations[destination];
   const values: Values = {};
   for (const field of schema.fields) {
@@ -183,7 +183,7 @@ export function prepareImport(destination: string, cells: Record<string, string>
     try { values[field.key] = field.parse(value); }
     catch (error) { throw new Error(field.key + ' — ' + (error as Error).message); }
   }
-  if (schema.requiredImage && !images.has(schema.requiredImage)) {
+  if (schema.requiredImage && !images.has(schema.requiredImage) && !(destination === 'product' && allowMissingProductPhoto)) {
     throw new Error('Insert a PNG or JPEG in the ' + schema.requiredImage + ' column');
   }
   const endpoint = schema.endpoint?.(values) ?? destination + '/save';

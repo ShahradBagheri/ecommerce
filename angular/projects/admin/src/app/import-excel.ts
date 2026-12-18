@@ -8,6 +8,7 @@ import { API_BASE } from '@shared/api-base';
 import { destinations } from './import-schema';
 import { makeTemplate, readImport, type ImportRow } from './import-workbook';
 import { LanguageService } from './language';
+import { type Batch, planCatalog, saveCatalog } from './catalog-import';
 
 type RowResult = { state: 'Saved' | 'Failed' | 'Unconfirmed'; detail?: string };
 
@@ -33,6 +34,57 @@ export class ImportExcel {
   readonly results = signal<Record<number, RowResult>>({});
   readonly saved = computed(() => Object.values(this.results()).filter(row => row.state === 'Saved').length);
   readonly invalid = computed(() => this.rows().filter(row => row.error).length);
+  readonly catalog = signal(false);
+  readonly batches = signal<Batch[]>([]);
+  readonly panels = destinations;
+  readonly created = signal(0);
+  readonly matched = signal(0);
+  readonly current = signal('');
+  readonly complete = signal(false);
+  readonly total = computed(() => this.batches().reduce((sum, batch) => sum + batch.rows.length, 0));
+  readonly missingPhotos = computed(() => this.batches().find(batch => batch.stage === 'product')
+    ?.rows.filter(row => !row.images.has('image')).length ?? 0);
+
+  changeMode(catalog: boolean): void {
+    this.catalog.set(catalog);
+    this.reset();
+  }
+
+  async chooseCatalog(input: HTMLInputElement): Promise<void> {
+    const files = Array.from(input.files ?? []);
+    input.value = '';
+    if (!files.length || this.busy()) return;
+    this.reset();
+    this.busy.set(true);
+    try { this.batches.set(await planCatalog(files)); }
+    catch (error) { this.error.set((error as Error).message); }
+    finally { this.busy.set(false); }
+  }
+
+  async importCatalog(): Promise<void> {
+    if (this.busy() || this.complete() || !this.total()) return;
+    this.busy.set(true);
+    this.started.set(true);
+    this.created.set(0);
+    this.matched.set(0);
+    this.error.set('');
+    this.current.set('');
+    try {
+      await saveCatalog(this.batches(), {
+        all: stage => firstValueFrom(this.http.get<Record<string, string | number | null>[]>(this.base + '/' + stage + '/all')),
+        create: (endpoint, body) => firstValueFrom(this.http.post<{ id: number }>(this.base + '/admin/' + endpoint, body)),
+      }, (stage, row, status) => {
+        if (this.destroyRef.destroyed) throw new Error('Import interrupted');
+        this.current.set(this.i18n.t(destinations[stage].label) + ' — ' + this.i18n.t('Excel row') + ' ' + row);
+        if (status === 'created') this.created.update(n => n + 1);
+        if (status === 'matched') this.matched.update(n => n + 1);
+      });
+      this.complete.set(true);
+    } catch (error) {
+      const message = error instanceof HttpErrorResponse ? error.error?.message || this.requestError(error) : (error as Error).message;
+      this.error.set(message);
+    } finally { this.busy.set(false); }
+  }
 
   constructor() {
     inject(ActivatedRoute).queryParamMap.pipe(takeUntilDestroyed()).subscribe(params => {
@@ -47,6 +99,8 @@ export class ImportExcel {
   }
 
   private reset(): void {
+    this.batches.set([]);
+    this.complete.set(false);
     this.rows.set([]);
     this.results.set({});
     this.fileName.set('');

@@ -9,7 +9,7 @@ export interface ImportRow {
   error?: string;
 }
 
-function cellText(cell: Cell): string {
+export function cellText(cell: Cell): string {
   if (cell.type === ValueType.Formula || cell.type === ValueType.Error) {
     throw new Error('Replace formulas and Excel errors with plain values');
   }
@@ -17,7 +17,7 @@ function cellText(cell: Cell): string {
   return cell.text.trim();
 }
 
-function headersFor(destination: string): string[] {
+export function headersFor(destination: string): string[] {
   const schema = destinations[destination];
   return [...schema.fields.map(field => field.key), ...(schema.images ?? [])];
 }
@@ -59,11 +59,20 @@ export async function makeTemplate(destination: string): Promise<Blob> {
   return new Blob([new Uint8Array(bytes as ArrayBuffer)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
 }
 
-export async function readImport(file: File, destination: string): Promise<ImportRow[]> {
+export async function openWorkbook(file: File): Promise<Workbook> {
   if (!/\.xlsx$/i.test(file.name)) throw new Error('Choose an .xlsx workbook');
   if (file.size > 35 * 1024 * 1024) throw new Error('The workbook must be 35 MB or smaller');
   const book = new Workbook();
   await book.xlsx.load(await file.arrayBuffer());
+  return book;
+}
+
+export async function readImport(file: File, destination: string): Promise<ImportRow[]> {
+  return readRows(await openWorkbook(file), destination, (values, images) => prepareImport(destination, values, images));
+}
+
+export function readRows(book: Workbook, destination: string,
+  prepare: (values: Record<string, string>, images: Map<string, Blob>, row: number) => ImportRow['request']): ImportRow[] {
   const sheet = book.getWorksheet('Import');
   if (!sheet) throw new Error('Use the downloaded template with an Import sheet');
   if (sheet.rowCount > 5001 || sheet.columnCount > 32) throw new Error('Use up to 5,000 data rows per workbook');
@@ -110,7 +119,7 @@ export async function readImport(file: File, destination: string): Promise<Impor
       }
       if (!rowImages.size && !Object.values(values).some(Boolean)) continue;
       preview.fields = schema.fields.slice(0, 3).map(field => values[field.key]).filter(Boolean);
-      preview.request = prepareImport(destination, values, rowImages);
+      preview.request = prepare(values, rowImages, number);
     } catch (error) {
       preview.error = (error as Error).message;
     }

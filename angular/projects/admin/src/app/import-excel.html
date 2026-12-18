@@ -1,8 +1,44 @@
 <section class="import-page">
   <header>
     <h1>{{ i18n.t('Import Excel') }}</h1>
-    <p>{{ i18n.t('Choose a panel, fill its Excel template, and review the rows before importing.') }}</p>
+    <div class="import-controls">
+      <button [class]="catalog() ? 'secondary' : 'primary'" [disabled]="busy()" (click)="changeMode(false)">{{ i18n.t('Single panel') }}</button>
+      <button [class]="catalog() ? 'primary' : 'secondary'" [disabled]="busy()" (click)="changeMode(true)">{{ i18n.t('Full catalog') }}</button>
+    </div>
   </header>
+  @if (error()) { <p class="import-error" role="alert">{{ i18n.t(error()) }}</p> }
+  @if (catalog()) {
+    <p>{{ i18n.t('Select the six linked Excel files together. Keep the original row order and reference sheets. Store IDs are assigned automatically.') }}</p>
+    <label>{{ i18n.t('Catalog workbooks') }}
+      <input #files type="file" accept=".xlsx" multiple [disabled]="busy()" (change)="chooseCatalog(files)" />
+    </label>
+    @if (busy() && !started()) { <p role="status">{{ i18n.t('Checking workbooks…') }}</p> }
+    @if (batches().length) {
+      <div class="import-table">
+        <table>
+          <thead><tr><th>{{ i18n.t('Destination panel') }}</th><th>{{ i18n.t('Excel workbook') }}</th><th>{{ i18n.t('Rows') }}</th></tr></thead>
+          <tbody>
+            @for (batch of batches(); track batch.stage) {
+              <tr><td>{{ i18n.t(panels[batch.stage].label) }}</td><td>{{ batch.file }}</td><td>{{ batch.rows.length }}</td></tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <p>{{ i18n.t('Each option is one sellable item (pcs). Products without photos') }} — {{ missingPhotos() }}</p>
+      <p>{{ i18n.t('Keep this page open. Each row saves separately. A retry reuses matching records and stops on conflicts.') }}</p>
+      @if (started()) {
+        <progress [value]="created() + matched()" [max]="total()"></progress>
+        <p role="status">{{ complete() ? i18n.t('Import complete') : current() }} — {{ created() + matched() }} / {{ total() }}
+          ({{ created() }} {{ i18n.t('created') }}, {{ matched() }} {{ i18n.t('matched') }})</p>
+      }
+      @if (!complete()) {
+        <button class="primary" [disabled]="busy()" (click)="importCatalog()">
+          {{ i18n.t(busy() ? 'Saving...' : started() ? 'Retry catalog import' : 'Import all six files') }}
+        </button>
+      }
+    }
+  } @else {
+  <p>{{ i18n.t('Choose a panel, fill its Excel template, and review the rows before importing.') }}</p>
   <div class="import-controls">
     <label>
       {{ i18n.t('Destination panel') }}
@@ -19,7 +55,6 @@
     </label>
   </div>
   @if (fileName()) { <p class="filename">{{ fileName() }}</p> }
-  @if (error()) { <p class="import-error" role="alert">{{ i18n.t(error()) }}</p> }
   @if (rows().length) {
     <section class="import-preview" aria-labelledby="preview-title">
       <div class="preview-heading">
@@ -52,5 +87,6 @@
         </table>
       </div>
     </section>
+  }
   }
 </section>
