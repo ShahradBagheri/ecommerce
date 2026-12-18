@@ -410,6 +410,17 @@
   color: #fff !important;
 }
 .pet-showcase-banner img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.pet-showcase-banner { container-type: inline-size; box-shadow: 0 0 0 1px #18232d12; }
+.showcase-caption {
+  position: absolute;
+  inset: auto 0 0;
+  padding: 14% 5% 10%;
+  background: linear-gradient(transparent, #0008);
+  color: #fff7e7;
+  font: 500 clamp(17px, 9cqw, 34px)/1.15 Georgia, serif;
+  text-align: center;
+}
+.showcase-caption:dir(rtl) { font-family: inherit; }
 .pet-showcase-banner .pet-product-open { z-index: 1; color: #24323d; }
 .pet-showcase-banner:hover .pet-product-open { background: #222f37; color: #fff; }
 

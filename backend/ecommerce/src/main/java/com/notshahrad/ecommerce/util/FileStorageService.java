@@ -48,7 +48,7 @@ public class FileStorageService {
     }
 
     public void deleteFile(String fileUrl) {
-        if (fileUrl == null || fileUrl.isEmpty()) {
+        if (fileUrl == null || fileUrl.isEmpty() || fileUrl.startsWith("/showcase-item/images/")) {
             return;
         }
 

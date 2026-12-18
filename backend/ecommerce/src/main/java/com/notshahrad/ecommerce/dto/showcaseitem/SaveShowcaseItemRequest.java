@@ -1,6 +1,7 @@
 package com.notshahrad.ecommerce.dto.showcaseitem;
 
 public record SaveShowcaseItemRequest(
+        Long brandId,
         Long productId,
         Long categoryId,
         Long subcategoryId,

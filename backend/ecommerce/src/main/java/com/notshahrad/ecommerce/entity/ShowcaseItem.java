@@ -10,6 +10,9 @@ import lombok.Data;
 public class ShowcaseItem extends BaseEntity {
 
     @ManyToOne
+    private Brand brand;
+
+    @ManyToOne
     private Product product;
 
     @ManyToOne

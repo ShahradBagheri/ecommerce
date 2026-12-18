@@ -39,27 +39,7 @@ public class AdminShowcaseItemController {
 
     @PostMapping("/save")
     public ResponseEntity<ShowcaseItemResponse> saveShowcaseItem(
-            @RequestParam Long productId,
-            @RequestParam(required = false) Long categoryId,
-            @RequestParam(required = false) Long subcategoryId,
-            @RequestParam(required = false) Boolean mini,
-            @RequestParam(required = false) Long priority,
-            @RequestParam(required = false) MultipartFile image) throws Exception {
-
-        String imageUrl = null;
-        if (image != null && !image.isEmpty()) {
-            imageUrl = fileStorageService.saveFile(image);
-        }
-
-        SaveShowcaseItemRequest request = new SaveShowcaseItemRequest(productId, categoryId, subcategoryId, imageUrl, mini, priority);
-        var showcaseItem = showcaseItemMapper.saveShowcaseItemRequestToShowcaseItem(request);
-        var result = showcaseItemService.save(showcaseItem);
-        return ResponseEntity.ok(showcaseItemMapper.showcaseItemToShowcaseItemResponse(result));
-    }
-
-    @PutMapping("/update")
-    public ResponseEntity<ShowcaseItemResponse> updateShowcaseItem(
-            @RequestParam Long id,
+            @RequestParam(required = false) Long brandId,
             @RequestParam(required = false) Long productId,
             @RequestParam(required = false) Long categoryId,
             @RequestParam(required = false) Long subcategoryId,
@@ -72,7 +52,29 @@ public class AdminShowcaseItemController {
             imageUrl = fileStorageService.saveFile(image);
         }
 
-        UpdateShowcaseItemRequest request = new UpdateShowcaseItemRequest(id, productId, categoryId, subcategoryId, imageUrl, mini, priority);
+        SaveShowcaseItemRequest request = new SaveShowcaseItemRequest(brandId, productId, categoryId, subcategoryId, imageUrl, mini, priority);
+        var showcaseItem = showcaseItemMapper.saveShowcaseItemRequestToShowcaseItem(request);
+        var result = showcaseItemService.save(showcaseItem);
+        return ResponseEntity.ok(showcaseItemMapper.showcaseItemToShowcaseItemResponse(result));
+    }
+
+    @PutMapping("/update")
+    public ResponseEntity<ShowcaseItemResponse> updateShowcaseItem(
+            @RequestParam Long id,
+            @RequestParam(required = false) Long brandId,
+            @RequestParam(required = false) Long productId,
+            @RequestParam(required = false) Long categoryId,
+            @RequestParam(required = false) Long subcategoryId,
+            @RequestParam(required = false) Boolean mini,
+            @RequestParam(required = false) Long priority,
+            @RequestParam(required = false) MultipartFile image) throws Exception {
+
+        String imageUrl = null;
+        if (image != null && !image.isEmpty()) {
+            imageUrl = fileStorageService.saveFile(image);
+        }
+
+        UpdateShowcaseItemRequest request = new UpdateShowcaseItemRequest(id, brandId, productId, categoryId, subcategoryId, imageUrl, mini, priority);
         var showcaseItem = showcaseItemMapper.updateShowcaseItemRequestToShowcaseItem(request);
         var result = showcaseItemService.update(showcaseItem);
         return ResponseEntity.ok(showcaseItemMapper.showcaseItemToShowcaseItemResponse(result));

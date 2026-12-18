@@ -1,5 +1,7 @@
 package com.notshahrad.ecommerce.service.impl;
 
+import com.notshahrad.ecommerce.entity.Brand;
+import com.notshahrad.ecommerce.repository.BrandRepository;
 import com.notshahrad.ecommerce.dto.showcaseitem.ShowcaseItemSearchCriteria;
 import com.notshahrad.ecommerce.entity.Category;
 import com.notshahrad.ecommerce.entity.Product;
@@ -36,6 +38,9 @@ class ShowcaseItemServiceImplTest {
     private ShowcaseItemRepository showcaseItemRepository;
 
     @Mock
+    private BrandRepository brandRepository;
+
+    @Mock
     private ProductRepository productRepository;
 
     @Mock
@@ -53,6 +58,7 @@ class ShowcaseItemServiceImplTest {
     void setUp() {
         showcaseItemService = new ShowcaseItemServiceImpl(
                 showcaseItemRepository,
+                brandRepository,
                 productRepository,
                 categoryRepository,
                 subcategoryRepository,
@@ -61,7 +67,7 @@ class ShowcaseItemServiceImplTest {
     }
 
     @Test
-    void saveRequiresProduct() {
+    void saveRequiresDestination() {
         ShowcaseItem showcaseItem = new ShowcaseItem();
 
         assertThrows(IllegalArgumentException.class, () -> showcaseItemService.save(showcaseItem));
@@ -95,8 +101,29 @@ class ShowcaseItemServiceImplTest {
     }
 
     @Test
+    void updateReplacesProductWithBrand() {
+        ShowcaseItem existing = new ShowcaseItem();
+        existing.setProduct(new Product());
+        existing.setCategory(new Category());
+        ShowcaseItem edit = new ShowcaseItem();
+        edit.setId(3L);
+        Brand brand = new Brand();
+        brand.setId(4L);
+        edit.setBrand(brand);
+        when(showcaseItemRepository.findById(3L)).thenReturn(Optional.of(existing));
+        when(brandRepository.findById(4L)).thenReturn(Optional.of(brand));
+
+        showcaseItemService.update(edit);
+
+        assertEquals(brand, existing.getBrand());
+        assertEquals(null, existing.getProduct());
+        assertEquals(null, existing.getCategory());
+        verify(showcaseItemRepository).save(existing);
+    }
+
+    @Test
     void criteriaSearchDelegatesToRepository() {
-        ShowcaseItemSearchCriteria criteria = new ShowcaseItemSearchCriteria("phone", "gadgets", "accessories", true);
+        ShowcaseItemSearchCriteria criteria = new ShowcaseItemSearchCriteria("Royal Canin", "phone", "gadgets", "accessories", true);
         Page<ShowcaseItem> page = new PageImpl<>(List.of(new ShowcaseItem()));
         when(showcaseItemRepository.findAll(any(Specification.class), any(Pageable.class))).thenReturn(page);
 

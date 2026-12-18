@@ -15,6 +15,8 @@ test('cart quantity and showcase sizing on the storefront', async ({ page }) => 
   await page.route('**/product/card/**', route => route.fulfill({ json: { content: [] } }));
   await page.route('**/showcase-item/all', route => route.fulfill({ json: [false, true, false, true, true].map((mini, index) => ({
     id: index + 1, priority: index, mini, imageUrl: '/home/pet-food.jpg',
+    ...[{ brandId: 31, brandName: 'Royal Canin' }, { subcategoryId: 10, subcategoryName: 'Cat Food' },
+        { productId: 42, productName: 'Kibble', categoryId: 6 }, { subcategoryId: 8, subcategoryName: 'Dog Food' }][index],
   })) }));
   await page.route('**/cart/me', route => route.fulfill({ json: cart }));
   await page.route('**/cart/item/*', route => {
@@ -33,6 +35,10 @@ test('cart quantity and showcase sizing on the storefront', async ({ page }) => 
   await expect(badge).toHaveText('5');
   const slots = page.locator('.pet-showcase-slot');
   await expect(slots).toHaveCount(4);
+  await expect(page.getByRole('link', { name: 'Royal Canin' })).toHaveAttribute('href', '/products?brand=31');
+  await expect(page.getByRole('link', { name: 'Cat Food' })).toHaveAttribute('href', '/products?subcategory=10');
+  await expect(page.getByRole('link', { name: 'Dog Food' })).toHaveAttribute('href', '/products?subcategory=8');
+  await expect(page.getByRole('link', { name: 'Kibble' })).toHaveAttribute('href', '/product/42');
   const normal = (await slots.nth(0).locator('a').boundingBox())!;
   const pair = (await slots.nth(1).boundingBox())!;
   const mini = (await slots.nth(1).locator('a').first().boundingBox())!;

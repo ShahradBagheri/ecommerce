@@ -1,5 +1,7 @@
 package com.notshahrad.ecommerce.service.impl;
 
+import com.notshahrad.ecommerce.entity.Brand;
+import com.notshahrad.ecommerce.repository.BrandRepository;
 import com.notshahrad.ecommerce.base.BaseServiceImpl;
 import com.notshahrad.ecommerce.dto.showcaseitem.ShowcaseItemSearchCriteria;
 import com.notshahrad.ecommerce.entity.Category;
@@ -28,6 +30,7 @@ import java.util.List;
 public class ShowcaseItemServiceImpl extends BaseServiceImpl<ShowcaseItem, Long> implements ShowcaseItemService {
 
     private final ShowcaseItemRepository showcaseItemRepository;
+    private final BrandRepository brandRepository;
     private final ProductRepository productRepository;
     private final CategoryRepository categoryRepository;
     private final SubcategoryRepository subcategoryRepository;
@@ -35,12 +38,14 @@ public class ShowcaseItemServiceImpl extends BaseServiceImpl<ShowcaseItem, Long>
 
     @Autowired
     protected ShowcaseItemServiceImpl(ShowcaseItemRepository showcaseItemRepository,
+                                      BrandRepository brandRepository,
                                       ProductRepository productRepository,
                                       CategoryRepository categoryRepository,
                                       SubcategoryRepository subcategoryRepository,
                                       FileStorageService fileStorageService) {
         super(showcaseItemRepository);
         this.showcaseItemRepository = showcaseItemRepository;
+        this.brandRepository = brandRepository;
         this.productRepository = productRepository;
         this.categoryRepository = categoryRepository;
         this.subcategoryRepository = subcategoryRepository;
@@ -49,34 +54,30 @@ public class ShowcaseItemServiceImpl extends BaseServiceImpl<ShowcaseItem, Long>
 
     @Override
     public ShowcaseItem save(ShowcaseItem showcaseItem) {
-        if (showcaseItem.getProduct() == null || showcaseItem.getProduct().getId() == null) {
-            throw new IllegalArgumentException("Product is required");
-        }
-
-        Product product = productRepository.findById(showcaseItem.getProduct().getId())
-                .orElseThrow(() -> new IllegalArgumentException("Product not found"));
-
-        showcaseItem.setProduct(product);
-
-        if (showcaseItem.getCategory() != null) {
-            if (showcaseItem.getCategory().getId() == null) {
-                throw new IllegalArgumentException("Category id is required");
-            }
-            Category category = categoryRepository.findById(showcaseItem.getCategory().getId())
-                    .orElseThrow(() -> new IllegalArgumentException("Category not found"));
-            showcaseItem.setCategory(category);
-        }
-
-        if (showcaseItem.getSubcategory() != null) {
-            if (showcaseItem.getSubcategory().getId() == null) {
-                throw new IllegalArgumentException("Subcategory id is required");
-            }
-            Subcategory subcategory = subcategoryRepository.findById(showcaseItem.getSubcategory().getId())
-                    .orElseThrow(() -> new IllegalArgumentException("Subcategory not found"));
-            showcaseItem.setSubcategory(subcategory);
-        }
-
+        resolveDestination(showcaseItem, showcaseItem);
         return showcaseItemRepository.save(showcaseItem);
+    }
+
+    private void resolveDestination(ShowcaseItem source, ShowcaseItem target) {
+        if (source.getProduct() == null && source.getBrand() == null
+                && source.getCategory() == null && source.getSubcategory() == null) {
+            throw new IllegalArgumentException("Select a showcase destination");
+        }
+        if (source.getBrand() != null && source.getProduct() != null) {
+            throw new IllegalArgumentException("Select a product or a brand");
+        }
+        target.setProduct(source.getProduct() == null ? null :
+                productRepository.findById(source.getProduct().getId())
+                        .orElseThrow(() -> new IllegalArgumentException("Product not found")));
+        target.setBrand(source.getBrand() == null ? null :
+                brandRepository.findById(source.getBrand().getId())
+                        .orElseThrow(() -> new IllegalArgumentException("Brand not found")));
+        target.setCategory(source.getCategory() == null ? null :
+                categoryRepository.findById(source.getCategory().getId())
+                        .orElseThrow(() -> new IllegalArgumentException("Category not found")));
+        target.setSubcategory(source.getSubcategory() == null ? null :
+                subcategoryRepository.findById(source.getSubcategory().getId())
+                        .orElseThrow(() -> new IllegalArgumentException("Subcategory not found")));
     }
 
     @Override
@@ -88,31 +89,10 @@ public class ShowcaseItemServiceImpl extends BaseServiceImpl<ShowcaseItem, Long>
         ShowcaseItem existing = showcaseItemRepository.findById(showcaseItem.getId())
                 .orElseThrow(() -> new IllegalArgumentException("ShowcaseItem not found"));
 
-        if (showcaseItem.getProduct() != null) {
-            if (showcaseItem.getProduct().getId() == null) {
-                throw new IllegalArgumentException("Product id is required");
-            }
-            Product product = productRepository.findById(showcaseItem.getProduct().getId())
-                    .orElseThrow(() -> new IllegalArgumentException("Product not found"));
-            existing.setProduct(product);
-        }
-
-        if (showcaseItem.getCategory() != null) {
-            if (showcaseItem.getCategory().getId() == null) {
-                throw new IllegalArgumentException("Category id is required");
-            }
-            Category category = categoryRepository.findById(showcaseItem.getCategory().getId())
-                    .orElseThrow(() -> new IllegalArgumentException("Category not found"));
-            existing.setCategory(category);
-        }
-
-        if (showcaseItem.getSubcategory() != null) {
-            if (showcaseItem.getSubcategory().getId() == null) {
-                throw new IllegalArgumentException("Subcategory id is required");
-            }
-            Subcategory subcategory = subcategoryRepository.findById(showcaseItem.getSubcategory().getId())
-                    .orElseThrow(() -> new IllegalArgumentException("Subcategory not found"));
-            existing.setSubcategory(subcategory);
+        // A supplied destination replaces the old links. Image-only edits keep them.
+        if (showcaseItem.getProduct() != null || showcaseItem.getBrand() != null
+                || showcaseItem.getCategory() != null || showcaseItem.getSubcategory() != null) {
+            resolveDestination(showcaseItem, existing);
         }
 
         if (showcaseItem.getImageUrl() != null && !showcaseItem.getImageUrl().equals(existing.getImageUrl())) {
@@ -135,6 +115,12 @@ public class ShowcaseItemServiceImpl extends BaseServiceImpl<ShowcaseItem, Long>
     public Page<ShowcaseItem> criteriaSearch(ShowcaseItemSearchCriteria criteria, Pageable pageable) {
         Specification<ShowcaseItem> specification = (root, query, criteriaBuilder) -> {
             List<Predicate> predicates = new ArrayList<>();
+
+            if (criteria.brandName() != null && !criteria.brandName().isBlank()) {
+                Join<ShowcaseItem, Brand> brand = root.join("brand");
+                predicates.add(criteriaBuilder.like(criteriaBuilder.lower(brand.get("name")),
+                        "%" + criteria.brandName().toLowerCase() + "%"));
+            }
 
             if (criteria.productName() != null && !criteria.productName().isBlank()) {
                 Join<ShowcaseItem, Product> productJoin = root.join("product");
