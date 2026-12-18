@@ -77,17 +77,25 @@ class CommerceIntegrityTest {
         item.setUnitPrice(new BigDecimal("10.05"));
         item.setTotalPrice(item.getUnitPrice());
         order.getItems().add(item);
+        order.getAdjustments().add(new PriceAdjustment(PriceAdjustment.Type.DISCOUNT, new BigDecimal("-2.00")));
         Long id = orders.save(order).getId();
         em.flush();
         em.clear();
         assertThat(sales.load().tax().percentage()).isEqualByComparingTo("10.00");
         sales.update(new SaleSettingsDto(new SaleSettingsDto.Shipping(false, BigDecimal.ZERO),
                 new SaleSettingsDto.Tax(false, BigDecimal.ZERO)));
-        var saved = OrderMapper.INSTANCE.toOrderResponse(orders.findById(id).orElseThrow());
+        var storedOrder = orders.findById(id).orElseThrow();
+        assertThat(storedOrder.getAdjustments()).extracting(PriceAdjustment::getType)
+                .containsExactly(PriceAdjustment.Type.DELIVERY_FEE, PriceAdjustment.Type.TAX, PriceAdjustment.Type.DISCOUNT);
+        var saved = OrderMapper.INSTANCE.toOrderResponse(storedOrder);
         assertThat(saved.shippingAmount()).isEqualByComparingTo("4.00");
         assertThat(saved.taxPercentage()).isEqualByComparingTo("10.00");
         assertThat(saved.taxAmount()).isEqualByComparingTo("1.01");
-        assertThat(saved.totalPrice()).isEqualByComparingTo("15.06");
+        assertThat(saved.totalPrice()).isEqualByComparingTo("13.06");
+        storedOrder.getItems().get(0).setTotalPrice(new BigDecimal("20.00"));
+        var edited = OrderMapper.INSTANCE.toOrderResponse(orders.update(storedOrder));
+        assertThat(edited.taxAmount()).isEqualByComparingTo("2.00");
+        assertThat(edited.totalPrice()).isEqualByComparingTo("24.00");
     }
 
     @Test
@@ -123,9 +131,19 @@ class CommerceIntegrityTest {
         User customer = new User();
         customer.setId(42L);
         order.setUser(customer);
+        order.setDeliveryLatitude(new BigDecimal("35.689"));
+        order.setDeliveryLongitude(new BigDecimal("51.389"));
+        order.setShippingAmount(new BigDecimal("4.00"));
         Invoice invoice = new Invoice();
         invoice.setOrder(order);
-        assertThat(InvoiceMapper.INSTANCE.toInvoiceResponse(invoice).userId()).isEqualTo(42L);
+        var response = InvoiceMapper.INSTANCE.toInvoiceResponse(invoice);
+        assertThat(response.userId()).isEqualTo(42L);
+        assertThat(response.delivery().deliveryLatitude()).isEqualByComparingTo("35.689");
+        assertThat(response.delivery().deliveryLongitude()).isEqualByComparingTo("51.389");
+        assertThat(response.adjustments()).singleElement().satisfies(adjustment -> {
+            assertThat(adjustment.getType()).isEqualTo(PriceAdjustment.Type.DELIVERY_FEE);
+            assertThat(adjustment.getAmount()).isEqualByComparingTo("4.00");
+        });
     }
 
     private User account(String username, String email, String phone) {

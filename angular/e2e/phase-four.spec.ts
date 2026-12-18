@@ -83,16 +83,27 @@ test('checkout requires a movable map marker and available delivery slot', async
   await expect(page.getByRole('heading', { name: 'Order placed successfully' })).toBeVisible();
 });
 
-test('staff can view the saved delivery location and schedule', async ({ page }) => {
+test('staff can view order adjustments and delivery details on orders and invoices', async ({ page }) => {
   await page.addInitScript(() => { localStorage.setItem('adminAuthToken', 'admin-test'); localStorage.setItem('adminLanguage', 'en'); });
   await page.route('**/auth/validate', route => route.fulfill({ body: 'OK' }));
   await page.route('**/store-settings/load', route => route.fulfill({ json: {} }));
   await page.route('**/product-variant/all', route => route.fulfill({ json: [] }));
   await page.route('https://tile.openstreetmap.org/**', route => route.fulfill({ contentType: 'image/png', body: pixel }));
-  await page.route('**/admin/order/all', route => route.fulfill({ json: [{
-    id: 1, orderNumber:'ORD-1', userId:1, orderDate:'2026-12-17T10:00:00', status:'CONFIRMED', totalPrice:10, items:[],
-    deliveryAddress:'Main Street', deliveryCity:'Tehran', deliveryDate:'2099-01-03', deliveryStart:'09:00:00', deliveryEnd:'10:00:00',
+  const delivery = {
+    deliveryName:'Ava', deliveryEmail:'ava@example.test', deliveryAddress:'Main Street', deliveryCity:'Tehran',
+    deliveryDate:'2099-01-03', deliveryStart:'09:00:00', deliveryEnd:'10:00:00',
     deliveryTimezone:'Asia/Tehran', deliveryLatitude:35.689, deliveryLongitude:51.389,
+  };
+  const adjustments = [
+    { type:'DELIVERY_FEE', amount:4 }, { type:'TAX', amount:1 }, { type:'DISCOUNT', amount:-2 },
+  ];
+  await page.route('**/admin/order/all', route => route.fulfill({ json: [{
+    id:1, orderNumber:'ORD-1', userId:1, orderDate:'2026-12-17T10:00:00', status:'CONFIRMED',
+    subtotal:10, totalPrice:13, items:[], adjustments, ...delivery,
+  }] }));
+  await page.route('**/admin/invoice/all', route => route.fulfill({ json: [{
+    id:2, orderId:1, userId:1, invoiceDate:'2026-12-17T10:00:00', dueDate:'2026-12-31T10:00:00',
+    status:'PENDING', items:[], adjustments, delivery,
   }] }));
   await page.goto('http://127.0.0.1:4301/order');
   await page.getByRole('button', { name:'Edit', exact:true }).click();
@@ -100,5 +111,16 @@ test('staff can view the saved delivery location and schedule', async ({ page })
   await expect(page.getByText('Main Street', { exact:false })).toBeVisible();
   await expect(page.getByText('2099-01-03', { exact:false })).toBeVisible();
   await expect(page.locator('.map-coordinates')).toHaveText('35.689000, 51.389000');
+  await expect(page.locator('.map-marker')).toBeVisible();
+  await expect(page.getByRole('heading', { name:'Price breakdown' })).toBeVisible();
+  await expect(page.getByText('Shipping fee', { exact:true })).toBeVisible();
+  await expect(page.getByText('Tax', { exact:true })).toBeVisible();
+  await expect(page.getByText('-2', { exact:true })).toBeVisible();
+
+  await page.goto('http://127.0.0.1:4301/invoice');
+  await page.getByRole('button', { name:'Edit', exact:true }).click();
+  await expect(page.getByRole('heading', { name:'Order adjustments' })).toBeVisible();
+  await expect(page.getByText('Discount', { exact:true })).toBeVisible();
+  await expect(page.getByText('ava@example.test')).toBeVisible();
   await expect(page.locator('.map-marker')).toBeVisible();
 });

@@ -2,11 +2,14 @@ package com.notshahrad.ecommerce.dto.invoice;
 
 import com.notshahrad.ecommerce.entity.Invoice;
 import com.notshahrad.ecommerce.entity.InvoiceItem;
+import com.notshahrad.ecommerce.entity.Order;
+import com.notshahrad.ecommerce.dto.delivery.OrderDeliveryResponse;
+import com.notshahrad.ecommerce.dto.sale.SaleTotals;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.factory.Mappers;
 
-@Mapper(componentModel = "spring")
+@Mapper(componentModel = "spring", imports = SaleTotals.class)
 public interface InvoiceMapper {
 
     InvoiceMapper INSTANCE = Mappers.getMapper(InvoiceMapper.class);
@@ -33,6 +36,10 @@ public interface InvoiceMapper {
     @Mapping(target = "invoiceDate", source = "invoiceDate")
     @Mapping(target = "dueDate", source = "dueDate")
     @Mapping(target = "status", source = "status")
+    @Mapping(target = "delivery", source = "order")
+    @Mapping(target = "adjustments", expression = "java(SaleTotals.adjustmentsFor(invoice.getOrder()))")
     @Mapping(target = "items", source = "items")
     InvoiceResponse toInvoiceResponse(Invoice invoice);
+
+    OrderDeliveryResponse toDeliveryResponse(Order order);
 }

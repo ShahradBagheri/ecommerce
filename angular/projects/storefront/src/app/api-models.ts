@@ -66,11 +66,13 @@ export interface SaleTotals {
   taxPercentage: number;
   taxAmount: number;
   totalPrice: number;
+  adjustments?: PriceAdjustment[];
 }
 
 export interface CheckoutQuote { cart: CartResponse; totals: SaleTotals; }
 
 import { OrderDelivery } from '@shared/delivery';
+import { PriceAdjustment } from '@shared/price-adjustment';
 
 export interface OrderResponse extends OrderDelivery {
   id: number;
@@ -83,6 +85,7 @@ export interface OrderResponse extends OrderDelivery {
   taxPercentage?: number;
   taxAmount?: number;
   totalPrice: number | string | null;
+  adjustments?: PriceAdjustment[];
   items?: unknown[];
 }
 

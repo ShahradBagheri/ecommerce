@@ -48,6 +48,11 @@ public class Order extends BaseEntity {
     @Column(precision = 19, scale = 2)
     private BigDecimal taxAmount = BigDecimal.ZERO;
 
+    @ElementCollection
+    @CollectionTable(name = "order_adjustments", joinColumns = @JoinColumn(name = "order_id"))
+    @OrderColumn(name = "position")
+    private List<PriceAdjustment> adjustments = new ArrayList<>();
+
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<OrderItem> items = new ArrayList<>();
 

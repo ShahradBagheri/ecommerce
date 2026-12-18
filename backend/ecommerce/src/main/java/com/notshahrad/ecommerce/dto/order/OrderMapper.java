@@ -19,6 +19,7 @@ public interface OrderMapper {
     @Mapping(target = "shippingAmount", ignore = true)
     @Mapping(target = "taxPercentage", ignore = true)
     @Mapping(target = "taxAmount", ignore = true)
+    @Mapping(target = "adjustments", ignore = true)
     @Mapping(target = "deliveryLatitude", ignore = true)
     @Mapping(target = "deliveryLongitude", ignore = true)
     @Mapping(target = "deliveryDate", ignore = true)
@@ -49,6 +50,7 @@ public interface OrderMapper {
     @Mapping(target = "taxPercentage", expression = "java(SaleTotals.money(order.getTaxPercentage()))")
     @Mapping(target = "taxAmount", expression = "java(SaleTotals.money(order.getTaxAmount()))")
     @Mapping(target = "totalPrice", expression = "java(totalPrice(order))")
+    @Mapping(target = "adjustments", expression = "java(SaleTotals.adjustmentsFor(order))")
     @Mapping(target = "items", source = "items")
     OrderResponse toOrderResponse(Order order);
 
@@ -57,7 +59,6 @@ public interface OrderMapper {
             return BigDecimal.ZERO;
         }
 
-        return SaleTotals.subtotal(order).add(SaleTotals.money(order.getShippingAmount()))
-                .add(SaleTotals.money(order.getTaxAmount()));
+        return SaleTotals.total(SaleTotals.subtotal(order), SaleTotals.adjustmentsFor(order));
     }
 }

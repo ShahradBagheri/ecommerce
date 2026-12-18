@@ -26,7 +26,7 @@ public class OrderServiceImpl extends BaseServiceImpl<Order, Long> implements Or
     @Override
     public Order save(Order order) {
         if (order.getId() == null) {
-            saleSettings.calculate(SaleTotals.subtotal(order), !order.getItems().isEmpty()).applyTo(order);
+            saleSettings.calculate(order).applyTo(order);
         }
         return orderRepository.save(order);
     }
@@ -38,7 +38,7 @@ public class OrderServiceImpl extends BaseServiceImpl<Order, Long> implements Or
         }
         orderRepository.findById(order.getId())
                 .orElseThrow(() -> new IllegalArgumentException("Order not found"));
-        SaleTotals.calculate(SaleTotals.subtotal(order), order.getShippingAmount(), order.getTaxPercentage()).applyTo(order);
+        SaleTotals.recalculate(order).applyTo(order);
         return orderRepository.save(order);
     }
 

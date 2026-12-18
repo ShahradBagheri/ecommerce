@@ -2,10 +2,13 @@ package com.notshahrad.ecommerce.service.impl;
 
 import com.notshahrad.ecommerce.dto.sale.SaleSettingsDto;
 import com.notshahrad.ecommerce.dto.sale.SaleTotals;
+import com.notshahrad.ecommerce.entity.Order;
+import com.notshahrad.ecommerce.entity.PriceAdjustment;
 import com.notshahrad.ecommerce.entity.SaleSettings;
 import com.notshahrad.ecommerce.repository.SaleSettingsRepository;
 import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
+import java.util.List;
 
 @Service
 public class SaleSettingsService {
@@ -35,10 +38,18 @@ public class SaleSettingsService {
     }
 
     public SaleTotals calculate(BigDecimal subtotal, boolean hasItems) {
+        return calculate(subtotal, hasItems, List.of());
+    }
+
+    public SaleTotals calculate(Order order) {
+        return calculate(SaleTotals.subtotal(order), !order.getItems().isEmpty(), order.getAdjustments());
+    }
+
+    private SaleTotals calculate(BigDecimal subtotal, boolean hasItems, List<PriceAdjustment> adjustments) {
         SaleSettingsDto settings = load();
         return SaleTotals.calculate(subtotal,
-                hasItems && settings.shipping().enabled() ? settings.shipping().amount() : BigDecimal.ZERO,
-                hasItems && settings.tax().enabled() ? settings.tax().percentage() : BigDecimal.ZERO);
+                hasItems && settings.shipping().enabled() ? settings.shipping().amount() : null,
+                hasItems && settings.tax().enabled() ? settings.tax().percentage() : null, adjustments);
     }
 
     private void validate(BigDecimal value, BigDecimal maximum, String label) {

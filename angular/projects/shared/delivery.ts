@@ -9,6 +9,7 @@ export interface DeliverySchedule { weekly: WeeklyDeliveryDay[]; overrides: Deli
 export interface DeliverySettings { timezone: string; bookingDays: number; schedule: DeliverySchedule }
 export interface OrderDelivery {
   deliveryName?: string | null;
+  deliveryEmail?: string | null;
   deliveryAddress?: string | null;
   deliveryCity?: string | null;
   deliveryPostalCode?: string | null;
