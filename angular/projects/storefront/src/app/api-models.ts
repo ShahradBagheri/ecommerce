@@ -17,7 +17,11 @@ export interface SignupRequest {
   phoneNumber: string;
   password: string;
   email?: string;
-  address?: string;
+}
+
+export interface SignupVerificationRequest {
+  verificationId: string;
+  code: string;
   userAgent: string;
 }
 

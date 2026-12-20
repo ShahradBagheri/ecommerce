@@ -19,7 +19,8 @@ export class AccountForm {
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute).snapshot;
   readonly signup = this.route.data['signup'] === true;
-  readonly form = inject(FormBuilder).nonNullable.group({ identifier: '', password: '', confirmPassword: '', phoneNumber: '', email: '', address: '' });
+  readonly form = inject(FormBuilder).nonNullable.group({ identifier: '', password: '', confirmPassword: '', phoneNumber: '', email: '', code: '' });
+  readonly verificationId = signal('');
   readonly error = signal('');
   readonly busy = signal(false);
   readonly language = document.documentElement.lang;
@@ -28,12 +29,21 @@ export class AccountForm {
     return /^[+\d۰-۹٠-٩]/.test(this.form.controls.identifier.value.trim()) ? 'ltr' : 'auto';
   }
 
+  startOver(): void {
+    this.verificationId.set('');
+    this.form.controls.code.reset();
+    this.error.set('');
+  }
+
   async submit(): Promise<void> {
     if (this.busy()) return;
-    const { identifier, password, phoneNumber, email, address, confirmPassword } = this.form.getRawValue();
+    const { identifier, password, phoneNumber, email, confirmPassword, code } = this.form.getRawValue();
+    const verificationId = this.verificationId();
+    const normalizedCode = code.trim().replace(/[۰-۹٠-٩]/g, digit => String(digit.charCodeAt(0) & 15));
     const t = this.words.auth;
     let message = '';
     if (!this.signup && (!identifier.trim() || !password.trim())) message = t.loginMissingFields;
+    else if (verificationId) message = /^[0-9]{6}$/.test(normalizedCode) ? '' : t.verificationCodeInvalid;
     else if (this.signup && !phoneNumber.trim()) message = t.phoneRequired;
     else if (this.signup && password.length < 6) message = t.passwordTooShort;
     else if (this.signup && password !== confirmPassword) message = t.passwordsDoNotMatch;
@@ -42,8 +52,18 @@ export class AccountForm {
     this.busy.set(true);
     const userAgent = navigator.userAgent;
     try {
-      await firstValueFrom(this.signup
-        ? this.session.signup({ phoneNumber: phoneNumber.trim(), password, email: email.trim() || undefined, address: address.trim() || undefined, userAgent })
+      if (this.signup && !verificationId) {
+        const pending = await firstValueFrom(this.session.signup({
+          phoneNumber: phoneNumber.trim(), password, email: email.trim() || undefined,
+        }));
+        this.form.controls.password.reset();
+        this.form.controls.confirmPassword.reset();
+        this.verificationId.set(pending.verificationId);
+        return;
+      }
+
+      await firstValueFrom(verificationId
+        ? this.session.verifySignup({ verificationId, code: normalizedCode, userAgent }, phoneNumber.trim())
         : this.session.login({ identifier: identifier.trim(), password, userAgent }));
       const product = this.route.queryParamMap.get('product');
       const variant = this.route.queryParamMap.get('variant');
@@ -53,12 +73,14 @@ export class AccountForm {
         await this.router.navigateByUrl('/profile', { replaceUrl: true });
       }
     } catch (error) {
-      if (!this.signup && error instanceof HttpErrorResponse && error.status === 401) {
-        this.error.set(t.loginRejected);
-        return;
+      if (error instanceof HttpErrorResponse) {
+        if (!this.signup && error.status === 401) return this.error.set(t.loginRejected);
+        if (verificationId && error.status === 422) return this.error.set(t.verificationRejected);
+        if (this.signup && error.status === 429) return this.error.set(t.verificationLimit);
+        if (this.signup && error.status === 503) return this.error.set(t.verificationUnavailable);
       }
       this.error.set(error instanceof HttpErrorResponse && typeof error.error?.message === 'string'
-        ? error.error.message : this.signup ? 'Signup failed' : 'Login failed');
+        ? error.error.message : this.signup ? t.signupFailed : 'Login failed');
     } finally { this.busy.set(false); }
   }
 }

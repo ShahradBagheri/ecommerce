@@ -52,15 +52,14 @@ public class UserServiceImpl extends BaseServiceImpl<User, Long> implements User
 
         String normalizedPhoneIdentifier = User.normalizePhone(identifier);
 
-        if (normalizedPhoneIdentifier.equals(identifier)) {
-            return Optional.empty();
+        if (!normalizedPhoneIdentifier.equals(identifier)) {
+            Optional<User> formattedMatch = userRepository.findByUsernameOrEmailOrPhoneNumber(
+                    normalizedPhoneIdentifier, normalizedPhoneIdentifier, normalizedPhoneIdentifier);
+            if (formattedMatch.isPresent()) return formattedMatch;
         }
 
-        return userRepository.findByUsernameOrEmailOrPhoneNumber(
-                normalizedPhoneIdentifier,
-                normalizedPhoneIdentifier,
-                normalizedPhoneIdentifier
-        );
+        String mobile = User.normalizeMobile(identifier);
+        return mobile.equals(normalizedPhoneIdentifier) ? Optional.empty() : userRepository.findByPhoneNumber(mobile);
     }
 
     @Override

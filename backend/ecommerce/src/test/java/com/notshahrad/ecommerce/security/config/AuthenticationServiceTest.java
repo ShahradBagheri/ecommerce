@@ -2,15 +2,15 @@ package com.notshahrad.ecommerce.security.config;
 
 import com.notshahrad.ecommerce.dto.auth.AuthResponse;
 import com.notshahrad.ecommerce.dto.auth.LoginRequest;
-import com.notshahrad.ecommerce.dto.auth.SignupRequest;
+import com.notshahrad.ecommerce.dto.auth.SignupVerificationRequest;
 import com.notshahrad.ecommerce.dto.auth.StoreLoginRequest;
-import com.notshahrad.ecommerce.dto.auth.StoreSignupRequest;
 import com.notshahrad.ecommerce.entity.RefreshToken;
 import com.notshahrad.ecommerce.entity.User;
 import com.notshahrad.ecommerce.enums.Role;
 import com.notshahrad.ecommerce.security.jwt.JwtService;
 import com.notshahrad.ecommerce.service.RefreshTokenService;
 import com.notshahrad.ecommerce.service.UserService;
+import com.notshahrad.ecommerce.service.impl.StoreSignupService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -20,16 +20,16 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -48,10 +48,7 @@ class AuthenticationServiceTest {
     private UserService userService;
 
     @Mock
-    private SecurityConfig securityConfig;
-
-    @Mock
-    private PasswordEncoder passwordEncoder;
+    private StoreSignupService signups;
 
     private AuthenticationService authenticationService;
 
@@ -62,7 +59,7 @@ class AuthenticationServiceTest {
                 jwtService,
                 userService,
                 refreshTokenService,
-                securityConfig
+                signups
         );
     }
 
@@ -95,10 +92,12 @@ class AuthenticationServiceTest {
     }
 
     @Test
-    void signupRejectsDuplicateUsername() {
-        when(userService.existsByUsername("alice")).thenReturn(true);
+    void rejectedSignupVerificationDoesNotCreateSession() {
+        var request = new SignupVerificationRequest(UUID.randomUUID(), "123456", "agent");
+        when(signups.activate(request.verificationId(), request.code())).thenReturn(Optional.empty());
 
-        assertThrows(IllegalArgumentException.class, () -> authenticationService.signup(new SignupRequest("a@b.com", "alice", "pw", "123456789", "addr", "agent")));
+        assertTrue(authenticationService.verifyStoreSignup(request).isEmpty());
+        verifyNoInteractions(refreshTokenService, jwtService);
     }
 
     @Test
@@ -128,21 +127,19 @@ class AuthenticationServiceTest {
     }
 
     @Test
-    void storeSignupCreatesUserAndTokens() {
-        when(securityConfig.passwordEncoder()).thenReturn(passwordEncoder);
-        when(userService.existsByPhoneNumber("123456789")).thenReturn(false);
-        when(userService.existsByEmail("a@b.com")).thenReturn(false);
-        when(passwordEncoder.encode("pw")).thenReturn("encoded");
-        when(userService.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
+    void successfulSignupVerificationCreatesStoreSession() {
+        var request = new SignupVerificationRequest(UUID.randomUUID(), "123456", "agent");
+        User user = new User();
+        user.setUsername("09123456789");
+        when(signups.activate(request.verificationId(), request.code())).thenReturn(Optional.of(user));
         RefreshToken session = new RefreshToken();
-        when(refreshTokenService.createSession(any(User.class), org.mockito.ArgumentMatchers.eq(Role.USER), org.mockito.ArgumentMatchers.isNull(), org.mockito.ArgumentMatchers.eq("agent")))
+        when(refreshTokenService.createSession(user, Role.USER, null, "agent"))
                 .thenReturn(new RefreshTokenService.IssuedSession(session, "refresh"));
         when(jwtService.generateAccessToken(session)).thenReturn("access");
 
-        AuthResponse response = authenticationService.storeSignup(new StoreSignupRequest("123456789", "pw", "a@b.com", "addr", "agent"));
+        AuthResponse response = authenticationService.verifyStoreSignup(request).orElseThrow();
 
         assertNotNull(response);
         assertEquals("access", response.accessToken());
-        verify(userService).save(any(User.class));
     }
 }

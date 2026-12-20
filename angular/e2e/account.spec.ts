@@ -65,6 +65,38 @@ test('storefront signup uses Persian RTL and shows validation in the selected la
   await expect(page.locator('input[formControlName=identifier]')).toBeVisible();
 });
 
+test('storefront signup only starts the session after verifying the SMS code', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('language', 'en'));
+  await page.route('**/auth/store/signup', route => {
+    expect(route.request().postDataJSON()).toEqual({ phoneNumber: '09123456789', password: 'sample-password' });
+    return route.fulfill({ status: 202, json: { verificationId: 'pending-signup' } });
+  });
+  await page.route('**/auth/store/signup/verify', route => {
+    const body = route.request().postDataJSON();
+    expect(body.verificationId).toBe('pending-signup');
+    if (body.code !== '123456') return route.fulfill({ status: 422 });
+    return route.fulfill({ json: { accessToken: 'signup-token', user: { id: 33, phoneNumber: '09123456789' } } });
+  });
+  await page.route('**/profile/me', route => route.fulfill({ json: { username: '09123456789' } }));
+  await page.route('**/order/me', route => route.fulfill({ json: [] }));
+  await page.goto('http://127.0.0.1:4300/signup');
+  await expect(page.locator('[formControlName=address]')).toHaveCount(0);
+  await page.locator('[formControlName=phoneNumber]').fill('09123456789');
+  await page.getByLabel('Password', { exact: true }).fill('sample-password');
+  await page.locator('[formControlName=confirmPassword]').fill('sample-password');
+  await page.getByRole('button', { name: /Send verification code/ }).click();
+  await expect(page.getByRole('status')).toContainText('09123456789');
+  expect(await page.evaluate(() => localStorage.getItem('authToken'))).toBeNull();
+  const code = page.getByLabel('Six-digit code');
+  await code.fill('000000');
+  await page.getByRole('button', { name: /Verify phone number/ }).click();
+  await expect(page.getByRole('alert')).toContainText('The code is incorrect');
+  await code.fill('۱۲۳۴۵۶');
+  await page.getByRole('button', { name: /Verify phone number/ }).click();
+  await expect(page).toHaveURL(/\/profile$/);
+  expect(await page.evaluate(() => localStorage.getItem('authToken'))).toBe('signup-token');
+});
+
 test('a customer signs in, refreshes the session, saves contact details and signs out', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('language', 'en'));
   await page.route('**/auth/store/login', route => route.fulfill({ json: { accessToken: 'test-customer-token', user: { id: 21, username: 'customer' } } }));

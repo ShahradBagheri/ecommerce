@@ -1,16 +1,21 @@
 package com.notshahrad.ecommerce.controller;
 
+import com.notshahrad.ecommerce.dto.ErrorResponse;
 import com.notshahrad.ecommerce.dto.auth.*;
 import com.notshahrad.ecommerce.enums.Role;
 import com.notshahrad.ecommerce.security.config.AuthenticationService;
+import com.notshahrad.ecommerce.service.impl.StoreSignupService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping("/auth")
@@ -22,13 +27,16 @@ public class AuthController {
     private static final String STORE_PATH = "/auth/store";
 
     private final AuthenticationService authenticationService;
+    private final StoreSignupService signups;
     private final long refreshExpiration;
     private final boolean allowInsecureHttp;
 
     public AuthController(AuthenticationService authenticationService,
+                          StoreSignupService signups,
                           @Value("${jwt.refresh.expiration}") long refreshExpiration,
                           @Value("${auth.cookie.allow-insecure-http:false}") boolean allowInsecureHttp) {
         this.authenticationService = authenticationService;
+        this.signups = signups;
         this.refreshExpiration = refreshExpiration;
         this.allowInsecureHttp = allowInsecureHttp;
     }
@@ -58,19 +66,26 @@ public class AuthController {
         return ResponseEntity.noContent().build();
     }
 
-    @PostMapping("/signup")
-    public ResponseEntity<AuthResponse> signup(@Valid @RequestBody SignupRequest request, HttpServletRequest http) {
-        return signedIn(authenticationService.signup(request), STORE_COOKIE, STORE_PATH, http);
-    }
-
     @PostMapping("/store/login")
     public ResponseEntity<AuthResponse> storeLogin(@Valid @RequestBody StoreLoginRequest request, HttpServletRequest http) {
         return signedIn(authenticationService.storeLogin(request), STORE_COOKIE, STORE_PATH, http);
     }
 
-    @PostMapping("/store/signup")
-    public ResponseEntity<AuthResponse> storeSignup(@Valid @RequestBody StoreSignupRequest request, HttpServletRequest http) {
-        return signedIn(authenticationService.storeSignup(request), STORE_COOKIE, STORE_PATH, http);
+    @PostMapping({"/store/signup", "/signup"})
+    public ResponseEntity<SignupVerificationResponse> storeSignup(@Valid @RequestBody StoreSignupRequest request) {
+        return ResponseEntity.accepted()
+                .header(HttpHeaders.CACHE_CONTROL, "no-store")
+                .body(signups.start(request));
+    }
+
+    @PostMapping("/store/signup/verify")
+    public ResponseEntity<AuthResponse> verifyStoreSignup(@Valid @RequestBody SignupVerificationRequest request,
+                                                          HttpServletRequest http) {
+        return authenticationService.verifyStoreSignup(request)
+                .map(auth -> signedIn(auth, STORE_COOKIE, STORE_PATH, http))
+                .orElseGet(() -> ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY)
+                        .header(HttpHeaders.CACHE_CONTROL, "no-store")
+                        .build());
     }
 
     @PostMapping("/store/refresh")
@@ -88,6 +103,20 @@ public class AuthController {
     @GetMapping("/validate")
     public ResponseEntity<Void> validateToken() {
         return ResponseEntity.noContent().build();
+    }
+
+    @ExceptionHandler(ResponseStatusException.class)
+    public ResponseEntity<ErrorResponse> handleRequestStatus(ResponseStatusException exception) {
+        return ResponseEntity.status(exception.getStatusCode())
+                .body(new ErrorResponse(exception.getStatusCode().value(), exception.getReason()));
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ErrorResponse> handleValidation(MethodArgumentNotValidException exception) {
+        String message = exception.getBindingResult().getFieldErrors().stream()
+                .map(error -> error.getField() + " " + error.getDefaultMessage())
+                .findFirst().orElse("Invalid authentication request");
+        return ResponseEntity.badRequest().body(new ErrorResponse(HttpStatus.BAD_REQUEST.value(), message));
     }
 
     private ResponseEntity<AuthResponse> signedIn(AuthResponse auth, String name, String path, HttpServletRequest request) {

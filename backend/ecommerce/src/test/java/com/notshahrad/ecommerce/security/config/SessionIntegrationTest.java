@@ -1,6 +1,7 @@
 package com.notshahrad.ecommerce.security.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.notshahrad.ecommerce.dto.auth.StoreSignupRequest;
 import com.notshahrad.ecommerce.dto.delivery.DeliveryScheduleDto;
 import com.notshahrad.ecommerce.entity.Product;
 import com.notshahrad.ecommerce.entity.ProductPrice;
@@ -9,23 +10,30 @@ import com.notshahrad.ecommerce.entity.ProductVariant;
 import com.notshahrad.ecommerce.entity.User;
 import com.notshahrad.ecommerce.enums.ProductStockType;
 import com.notshahrad.ecommerce.enums.Role;
+import com.notshahrad.ecommerce.repository.PendingSignupRepository;
 import com.notshahrad.ecommerce.repository.RefreshTokenRepository;
 import com.notshahrad.ecommerce.repository.UserRepository;
+import com.notshahrad.ecommerce.service.SignupSmsSender;
 import com.notshahrad.ecommerce.service.impl.DeliveryScheduleService;
+import com.notshahrad.ecommerce.service.impl.StoreSignupService;
 import jakarta.persistence.EntityManager;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.time.DayOfWeek;
@@ -39,6 +47,11 @@ import java.util.List;
 import static org.hamcrest.Matchers.containsString;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -50,6 +63,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.H2Dialect",
         "spring.jpa.hibernate.ddl-auto=create-drop",
         "spring.jpa.show-sql=false",
+        "auth.cookie.allow-insecure-http=false",
         "jwt.secret=session-integration-test-signing-key-only"
 })
 @AutoConfigureMockMvc
@@ -70,11 +84,97 @@ class SessionIntegrationTest {
     @Autowired private PasswordEncoder passwords;
     @Autowired private EntityManager em;
     @Autowired private DeliveryScheduleService delivery;
+    @Autowired private PendingSignupRepository pendingSignups;
+    @Autowired private StoreSignupService signups;
+    @MockitoBean private SignupSmsSender sms;
 
     @BeforeAll
     void createUsers() {
         createUser("operator", "1111111111", Role.ADMIN);
         createUser("customer", "2222222222", Role.USER);
+    }
+
+    @Test
+    void signupRequiresTheSmsCodeBeforeCreatingAnAccountAndSession() throws Exception {
+        String phone = "09123456789";
+        String login = STORE_LOGIN.replace("customer", "+989123456789");
+        var pending = http.perform(post("/auth/store/signup").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"phoneNumber":"+98 912 345 6789","password":"test-password","email":"new@example.com"}
+                                """))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.accessToken").doesNotExist())
+                .andExpect(cookie().doesNotExist("StoreRefreshToken"))
+                .andReturn();
+        assertTrue(users.findByPhoneNumber(phone).isEmpty());
+        http.perform(post("/auth/store/login").contentType(MediaType.APPLICATION_JSON).content(login))
+                .andExpect(status().isUnauthorized());
+
+        var code = ArgumentCaptor.forClass(String.class);
+        verify(sms).sendSignupCode(eq(phone), code.capture());
+        String verificationId = json.readTree(pending.getResponse().getContentAsString()).get("verificationId").asText();
+        String payload = """
+                {"verificationId":"%s","code":"%s","userAgent":"test"}
+                """;
+        String wrongCode = "000000".equals(code.getValue()) ? "000001" : "000000";
+        http.perform(post("/auth/store/signup/verify").contentType(MediaType.APPLICATION_JSON)
+                        .content(payload.formatted(verificationId, wrongCode)))
+                .andExpect(status().isUnprocessableEntity());
+        assertEquals(1, pendingSignups.findAll().stream()
+                .filter(signup -> signup.getPhoneNumber().equals(phone)).findFirst().orElseThrow().getFailedAttempts());
+
+        var verifyCode = post("/auth/store/signup/verify").contentType(MediaType.APPLICATION_JSON)
+                .content(payload.formatted(verificationId, code.getValue()));
+        http.perform(verifyCode)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.user.phoneNumber").value(phone))
+                .andExpect(cookie().httpOnly("StoreRefreshToken", true));
+        http.perform(verifyCode).andExpect(status().isUnprocessableEntity());
+        http.perform(post("/auth/store/login").contentType(MediaType.APPLICATION_JSON).content(login))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void smsFailureReturnsServiceUnavailableWithoutRetryingOrKeepingSignup() throws Exception {
+        String phone = "09123456782";
+        String signup = """
+                {"phoneNumber":"09123456782","password":"test-password"}
+                """;
+        doThrow(new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Could not send the verification SMS"))
+                .doNothing().when(sms).sendSignupCode(eq(phone), anyString());
+
+        http.perform(post("/auth/store/signup").contentType(MediaType.APPLICATION_JSON).content(signup))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.message").value("Could not send the verification SMS"))
+                .andExpect(cookie().doesNotExist("StoreRefreshToken"));
+        verify(sms).sendSignupCode(eq(phone), anyString());
+        assertTrue(users.findByPhoneNumber(phone).isEmpty());
+        assertTrue(pendingSignups.findAll().stream().noneMatch(pending -> pending.getPhoneNumber().equals(phone)));
+
+        http.perform(post("/auth/store/signup").contentType(MediaType.APPLICATION_JSON).content(signup))
+                .andExpect(status().isAccepted());
+    }
+
+    @Test
+    void cleanupDeletesOnlyExpiredPendingSignups() {
+        String expiredPhone = "09123456780";
+        String currentPhone = "09123456781";
+        var expired = signups.start(new StoreSignupRequest(expiredPhone, "test-password", null));
+        var current = signups.start(new StoreSignupRequest(currentPhone, "test-password", null));
+        var pending = pendingSignups.findAll().stream()
+                .filter(signup -> signup.getVerificationId().equals(expired.verificationId())).findFirst().orElseThrow();
+        pending.setExpiresAt(Instant.now().minusSeconds(1));
+        pendingSignups.saveAndFlush(pending);
+        try {
+            signups.deleteExpired();
+            assertTrue(pendingSignups.findById(pending.getId()).isEmpty());
+            assertTrue(pendingSignups.findAll().stream()
+                    .anyMatch(signup -> signup.getVerificationId().equals(current.verificationId())));
+        } finally {
+            pendingSignups.findAll().stream()
+                    .filter(signup -> signup.getVerificationId().equals(current.verificationId()))
+                    .forEach(pendingSignups::delete);
+        }
     }
 
     @Test

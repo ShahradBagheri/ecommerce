@@ -6,6 +6,7 @@ import com.notshahrad.ecommerce.enums.Role;
 import com.notshahrad.ecommerce.security.jwt.JwtService;
 import com.notshahrad.ecommerce.service.RefreshTokenService;
 import com.notshahrad.ecommerce.service.UserService;
+import com.notshahrad.ecommerce.service.impl.StoreSignupService;
 import io.jsonwebtoken.JwtException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -15,7 +16,7 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Objects;
+import java.util.Optional;
 
 @Service
 public class AuthenticationService {
@@ -24,18 +25,18 @@ public class AuthenticationService {
     private final JwtService jwtService;
     private final RefreshTokenService refreshTokenService;
     private final UserService userService;
-    private final SecurityConfig securityConfig;
+    private final StoreSignupService signups;
 
     public AuthenticationService(AuthenticationManager authenticationManager,
                                  JwtService jwtService,
                                  UserService userService,
                                  RefreshTokenService refreshTokenService,
-                                 SecurityConfig securityConfig) {
+                                 StoreSignupService signups) {
         this.authenticationManager = authenticationManager;
         this.jwtService = jwtService;
         this.refreshTokenService = refreshTokenService;
         this.userService = userService;
-        this.securityConfig = securityConfig;
+        this.signups = signups;
     }
 
     public AuthResponse login(LoginRequest request) {
@@ -66,62 +67,15 @@ public class AuthenticationService {
         refreshTokenService.revokeDevice(username, deviceId, role);
     }
 
-    @Transactional
-    public AuthResponse signup(SignupRequest request) {
-
-        if (userService.existsByUsername(request.username())) {
-            throw new IllegalArgumentException("Username already taken");
-        }
-
-        if (userService.existsByEmail(request.email())) {
-            throw new IllegalArgumentException("Email already registered");
-        }
-
-        User user = new User();
-
-        user.setEmail(request.email());
-        user.setUsername(request.username());
-        user.setPassword(securityConfig.passwordEncoder().encode(request.password()));
-        user.setPhoneNumber(request.phoneNumber());
-        user.setAddress(request.address());
-
-        user.setRole(Role.USER);
-
-        userService.save(user);
-
-        return startSession(user, Role.USER, null, request.userAgent());
-    }
-
     public AuthResponse storeLogin(StoreLoginRequest request) {
         User user = authenticate(normalizeIdentifier(request.identifier()), request.password(), Role.USER);
         return startSession(user, Role.USER, request.deviceId(), request.userAgent());
     }
 
     @Transactional
-    public AuthResponse storeSignup(StoreSignupRequest request) {
-        String normalizedPhoneNumber = normalizePhoneNumber(request.phoneNumber());
-        String normalizedEmail = normalizeOptional(request.email());
-        String normalizedAddress = normalizeOptional(request.address());
-
-        if (userService.existsByPhoneNumber(normalizedPhoneNumber)) {
-            throw new IllegalArgumentException("Phone number already registered");
-        }
-
-        if (normalizedEmail != null && userService.existsByEmail(normalizedEmail)) {
-            throw new IllegalArgumentException("Email already registered");
-        }
-
-        User user = new User();
-        user.setUsername(normalizedPhoneNumber);
-        user.setPhoneNumber(normalizedPhoneNumber);
-        user.setEmail(normalizedEmail);
-        user.setAddress(normalizedAddress);
-        user.setPassword(securityConfig.passwordEncoder().encode(request.password()));
-        user.setRole(Role.USER);
-
-        userService.save(user);
-
-        return startSession(user, Role.USER, null, request.userAgent());
+    public Optional<AuthResponse> verifyStoreSignup(SignupVerificationRequest request) {
+        return signups.activate(request.verificationId(), request.code())
+                .map(user -> startSession(user, Role.USER, null, request.userAgent()));
     }
 
     private User authenticate(String identifier, String password, Role role) {
@@ -147,16 +101,6 @@ public class AuthenticationService {
         );
     }
 
-    private String normalizePhoneNumber(String phoneNumber) {
-        String normalized = User.normalizePhone(normalizeIdentifier(phoneNumber));
-
-        if (normalized.isBlank()) {
-            throw new IllegalArgumentException("Phone number is required");
-        }
-
-        return normalized;
-    }
-
     private String normalizeIdentifier(String identifier) {
         if (identifier == null) {
             throw new IllegalArgumentException("Identifier is required");
@@ -165,12 +109,4 @@ public class AuthenticationService {
         return identifier.trim();
     }
 
-    private String normalizeOptional(String value) {
-        if (value == null) {
-            return null;
-        }
-
-        String trimmed = value.trim();
-        return Objects.equals(trimmed, "") ? null : trimmed;
-    }
 }

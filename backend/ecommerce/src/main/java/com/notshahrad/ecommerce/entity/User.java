@@ -51,4 +51,17 @@ public class User extends BaseEntity {
         return value == null ? null : value.trim().replace(" ", "").replace("-", "").replace("(", "").replace(")", "");
     }
 
+    public static String normalizeMobile(String value) {
+        String phone = normalizePhone(value);
+        StringBuilder digits = new StringBuilder(phone.length());
+        for (char character : phone.toCharArray()) {
+            int digit = Character.digit(character, 10);
+            digits.append(digit < 0 ? character : (char) ('0' + digit));
+        }
+        phone = digits.toString();
+        if (phone.startsWith("00")) phone = "+" + phone.substring(2);
+        if (phone.matches("\\+989[0-9]{9}")) phone = "0" + phone.substring(3);
+        return phone;
+    }
+
 }

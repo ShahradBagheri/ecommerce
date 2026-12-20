@@ -4,7 +4,7 @@ import { CanActivateFn, Router } from '@angular/router';
 import { map } from 'rxjs';
 import { API_BASE } from '@shared/api-base';
 import { BrowserSession } from '@shared/browser-session';
-import { AuthResponse, LoginRequest, SignupRequest, User } from '../api-models';
+import { AuthResponse, LoginRequest, SignupRequest, SignupVerificationRequest, User } from '../api-models';
 
 @Injectable({ providedIn: 'root' })
 export class CustomerSession extends BrowserSession<AuthResponse> {
@@ -15,7 +15,11 @@ export class CustomerSession extends BrowserSession<AuthResponse> {
   }
 
   signup(request: SignupRequest) {
-    return this.signIn('/signup', request, response => this.storeCustomer(response, request.phoneNumber));
+    return this.http.post<{ verificationId: string }>(this.base + '/auth/store/signup', request);
+  }
+
+  verifySignup(request: SignupVerificationRequest, phoneNumber: string) {
+    return this.signIn('/signup/verify', request, response => this.storeCustomer(response, phoneNumber));
   }
 
   available() { return this.checkExpiry(); }
