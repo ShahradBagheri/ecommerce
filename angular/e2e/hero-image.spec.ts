@@ -1,5 +1,26 @@
 import { expect, test } from '@playwright/test';
 
+test.use({ launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] } });
+
+test('the full-width hero fits the storefront scroll area', async ({ page }, testInfo) => {
+  await page.route('**/store-settings/load', route => route.fulfill({ json: {} }));
+  await page.route('**/category/all', route => route.fulfill({ json: [] }));
+  await page.route('**/subcategory/all', route => route.fulfill({ json: [] }));
+  await page.route('**/showcase/all', route => route.fulfill({ json: [] }));
+  await page.route('**/product/card**', route => route.fulfill({ json: { content: [] } }));
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('http://127.0.0.1:4300/');
+  const scrollArea = testInfo.project.name === 'desktop' ? 'html' : '.pet-home';
+  await page.addStyleTag({ content: `
+    ${scrollArea} { overflow-y: scroll; }
+    ${scrollArea}::-webkit-scrollbar { width: 17px; height: 17px; }
+  ` });
+  await expect.poll(() => page.locator(scrollArea).evaluate(el => el.clientWidth)).toBeLessThan(page.viewportSize()!.width);
+  await expect.poll(() => page.locator(scrollArea).evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0);
+  expect(await page.locator('.pet-hero').evaluate(el => el.getBoundingClientRect().width))
+    .toBe(await page.locator(scrollArea).evaluate(el => el.clientWidth));
+});
+
 test('store settings replace the homepage hero and restore the bundled default', async ({ context, page }) => {
   const defaultImage = 'projects/storefront/public/home/pet-hero.jpg';
   const customImage = '/uploads/custom-hero.jpg';

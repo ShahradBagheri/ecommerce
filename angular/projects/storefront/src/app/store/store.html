@@ -76,7 +76,7 @@
     <a class="pet-category-browse" routerLink="/products" (click)="closeCategoryMenu(dialog)">{{ words.search.allCategories }}</a>
   </ng-template>
 
-  <main class="pet-container">
+  <main [class.pet-home-main]="mode === 'home'" [class.pet-container]="mode !== 'home'">
     @if (mode === 'home') {
       <section class="pet-hero" aria-labelledby="pet-hero-title">
         <div class="pet-hero-image" [style.--hero-image-ratio]="heroImageRatio()">
