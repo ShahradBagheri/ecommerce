@@ -1,0 +1,41 @@
+# Local environment files (commit only sanitized templates).
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.env
+*.env.local
+!.envrc.example
+
+# Credentials and private key material.
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa
+id_ed25519
+.netrc
+.pgpass
+
+# Local database contents, backups, logs and IDE credential storage.
+*.dump
+*.bak
+*.backup
+*.sql.gz
+*.sqlite
+*.sqlite3
+*.db
+*.log
+.idea/dataSources.local.xml
+.idea/dataSources/
+.idea/workspace.xml
+.idea/httpRequests/
+
+# Build artifacts and dependencies.
+node_modules/
+target/
+dist/
+coverage/
+.angular/
