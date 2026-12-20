@@ -1,4 +1,5 @@
 import { rialFormatter } from '../money';
+import { NgTemplateOutlet } from '@angular/common';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { AfterViewInit, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, signal, ViewChild } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
@@ -37,13 +38,14 @@ interface ProductShelf {
 
 @Component({
   selector: 'app-store',
-  imports: [RouterLink, StoreIcon, StoreSelect, RichDescriptionPipe],
+  imports: [RouterLink, NgTemplateOutlet, StoreIcon, StoreSelect, RichDescriptionPipe],
   templateUrl: './store.html',
   styleUrl: './store.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Store implements AfterViewInit {
   @ViewChild('cartDialog') private cartDialog?: ElementRef<HTMLDialogElement>;
+  @ViewChild('categoryDialog') private categoryDialog?: ElementRef<HTMLDialogElement>;
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly currentUrl = toSignal(this.router.events.pipe(
@@ -53,6 +55,7 @@ export class Store implements AfterViewInit {
   private readonly http = inject(HttpClient);
   private readonly base = inject(API_BASE);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly desktopLayout = matchMedia('(min-width: 900px)');
   private readonly language = document.documentElement.lang;
   private readonly numbers = new Intl.NumberFormat(this.language, { maximumFractionDigits: 2 });
 
@@ -85,6 +88,14 @@ export class Store implements AfterViewInit {
   readonly signedIn = computed(() => !!this.session.token());
   readonly settings = signal<StoreSettings | null>(null);
   readonly categories = signal<CategoryResponse[]>([]);
+  readonly categoryMenu = signal<'hover' | 'open' | null>(null);
+  private readonly menuCategoryId = signal<number | null>(null);
+  readonly menuCategory = computed(() => {
+    const categories = this.categories();
+    return categories.find(item => item.id === this.menuCategoryId()) ?? categories[0];
+  });
+  readonly menuSubcategories = computed(() =>
+    [...(this.menuCategory()?.subcategories ?? [])].sort((a, b) => a.priority - b.priority));
   readonly subcategories = signal<SubcategoryResponse[]>([]);
   readonly brands = signal<BrandResponse[]>([]);
   readonly selectedBrands = signal<number[]>([]);
@@ -242,11 +253,16 @@ export class Store implements AfterViewInit {
   readonly cartSubtotal = computed(() => this.cart()?.items.reduce((total, item) => total + (item.pricePerUnit ?? 0) * item.quantity, 0) ?? 0);
 
   constructor() {
+    const closeCategoryDrawerOnDesktop = (event: MediaQueryListEvent) => {
+      if (event.matches) this.categoryDialog?.nativeElement.close();
+    };
+    this.desktopLayout.addEventListener('change', closeCategoryDrawerOnDesktop);
+    this.destroyRef.onDestroy(() => this.desktopLayout.removeEventListener('change', closeCategoryDrawerOnDesktop));
     this.loadCart();
     this.read<StoreSettings>('/store-settings/load').subscribe(settings => this.settings.set(settings));
+    this.read<CategoryResponse[]>('/category/all').subscribe(items =>
+      this.categories.set([...items].sort((a, b) => a.priority - b.priority)));
     if (this.mode === 'home') {
-      this.read<CategoryResponse[]>('/category/all').subscribe(items =>
-        this.categories.set([...items].sort((a, b) => a.priority - b.priority)));
       this.read<Page<ProductCardResponse>>('/product/card/topSellers', { size: 10 }).pipe(
         finalize(() => this.bestLoading.set(false)),
       ).subscribe(page => this.best.set(page.content));
@@ -266,7 +282,6 @@ export class Store implements AfterViewInit {
       ).subscribe(shelves => this.subcategoryShelves.set(shelves));
     } else if (this.mode === 'catalog') {
       this.read<BrandResponse[]>('/brand/all').subscribe(items => this.brands.set(items));
-      this.read<CategoryResponse[]>('/category/all').subscribe(items => this.categories.set(items));
       this.read<SubcategoryResponse[]>('/subcategory/all').subscribe(items => this.subcategories.set(items));
       this.route.queryParamMap.pipe(
         switchMap(params => this.loadCatalog(params)),
@@ -284,6 +299,57 @@ export class Store implements AfterViewInit {
         this.selectedVariantId.set(requested?.id ?? firstAvailable?.id ?? product.productVariantDetails[0]?.id ?? null);
       });
     }
+  }
+
+  hoverCategoryMenu(event: PointerEvent): void {
+    if (event.pointerType === 'mouse' && this.desktopLayout.matches && !this.categoryMenu()) {
+      this.categoryMenu.set('hover');
+    }
+  }
+
+  leaveCategoryMenu(panel: HTMLElement): void {
+    if (this.categoryMenu() === 'hover' && !panel.contains(document.activeElement)) {
+      this.closeCategoryMenu();
+    }
+  }
+
+  toggleCategoryMenu(): void {
+    if (this.categoryMenu() === 'open') {
+      this.closeCategoryMenu();
+    } else {
+      this.categoryMenu.set('open');
+    }
+  }
+
+  selectMenuCategory(id: number): void {
+    this.menuCategoryId.set(id);
+  }
+
+  dismissCategoryMenu(event: Event, menu: HTMLElement): void {
+    const destination = event instanceof FocusEvent ? event.relatedTarget : event.target;
+    if (this.categoryMenu() && !(destination instanceof Node && menu.contains(destination))) {
+      this.closeCategoryMenu();
+    }
+  }
+
+  escapeCategoryMenu(event: Event, menu: HTMLElement, trigger: HTMLButtonElement): void {
+    if (!this.categoryMenu() || event.defaultPrevented) return;
+    if (menu.contains(document.activeElement)) trigger.focus();
+    this.closeCategoryMenu();
+  }
+
+  openCategoryDrawer(dialog: HTMLDialogElement, trigger: HTMLButtonElement): void {
+    if (dialog.open || this.desktopLayout.matches) return;
+    this.closeCategoryMenu();
+    dialog.classList.remove('closing');
+    trigger.focus({ preventScroll: true });
+    dialog.showModal();
+  }
+
+  closeCategoryMenu(dialog?: HTMLDialogElement): void {
+    dialog?.close();
+    this.categoryMenu.set(null);
+    this.menuCategoryId.set(null);
   }
 
   ngAfterViewInit(): void {
@@ -556,8 +622,13 @@ export class Store implements AfterViewInit {
   closeCart(dialog: HTMLDialogElement): void {
     if (!dialog.open || dialog.classList.contains('closing')) return;
     try { sessionStorage.setItem('storefrontNavIndex', String(this.navIndex)); } catch { /* Storage is optional. */ }
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) this.cartNavIndex.set(this.navIndex);
+    this.closeDrawer(dialog);
+  }
+
+  closeDrawer(dialog: HTMLDialogElement): void {
+    if (!dialog.open || dialog.classList.contains('closing')) return;
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { dialog.close(); return; }
-    this.cartNavIndex.set(this.navIndex);
     dialog.classList.add('closing');
     const animations = dialog.getAnimations({ subtree: true });
     void Promise.allSettled(animations.map(animation => animation.finished)).then(() => {

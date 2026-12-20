@@ -17,6 +17,69 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
+test('category menu reveals subcategories and opens filtered results', async ({ page }, testInfo) => {
+  const dryFood = { id: 8, name: 'Dry food', categoryId: 2, priority: 1 };
+  await page.addInitScript(() => localStorage.setItem('language', 'en'));
+  await page.route('**/category/all', route => route.fulfill({ json: [
+    { id: 1, name: 'Cats', priority: 1, subcategories: [] },
+    { id: 2, name: 'Dogs', priority: 2, subcategories: [dryFood] },
+  ] }));
+  await page.route('**/subcategory/all', route => route.fulfill({ json: [dryFood] }));
+  await page.goto('http://127.0.0.1:4300/');
+
+  const trigger = page.getByRole('button', { name: 'Categories', exact: true });
+  const desktop = testInfo.project.name === 'desktop';
+  const panel = desktop
+    ? page.locator('#pet-category-panel')
+    : page.getByRole('dialog', { name: 'Categories', exact: true });
+  await expect(panel).toBeHidden();
+  await trigger.focus();
+  await page.keyboard.press('Enter');
+  if (desktop) await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  await expect(panel).toBeVisible();
+  await panel.getByRole('button', { name: 'Cats' }).focus();
+  await page.keyboard.press('Escape');
+  await expect(panel).toBeHidden();
+  await expect(trigger).toBeFocused();
+
+  const dogs = panel.getByRole('button', { name: 'Dogs' });
+  if (desktop) {
+    const header = page.getByRole('banner');
+    const top = (await header.boundingBox())!.y;
+    expect(top).toBeGreaterThan(0);
+    await page.evaluate(() => window.scrollTo(0, 360));
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+    expect((await header.boundingBox())?.y).toBe(top);
+    await trigger.hover();
+    await expect(panel).toBeVisible();
+    await page.getByRole('banner').getByRole('link', { name: 'Products', exact: true }).hover();
+    await expect(panel).toBeHidden();
+    await trigger.hover();
+    await dogs.hover();
+  } else {
+    const scrollArea = page.locator('.pet-home');
+    await scrollArea.evaluate(el => el.scrollTo(0, 360));
+    await expect(page.getByRole('banner')).not.toBeInViewport();
+    await scrollArea.evaluate(el => el.scrollTo(0, 0));
+    await trigger.click();
+    await expect(panel.getByRole('button', { name: 'Close', exact: true })).toBeFocused();
+    await panel.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(panel).toBeHidden();
+    await expect(trigger).toBeFocused();
+    await trigger.click();
+    await dogs.click();
+  }
+  await expect(dogs).toHaveAttribute('aria-pressed', 'true');
+  const products = page.waitForRequest(request => {
+    const params = new URL(request.url()).searchParams;
+    return params.get('categoryId') === '2' && params.get('subcategoryId') === '8';
+  });
+  await panel.getByRole('link', { name: 'Dry food' }).click();
+  await expect(page).toHaveURL(/\/products\?category=2&subcategory=8$/);
+  await products;
+  await expect(panel).toBeHidden();
+});
+
 test('filter changes retain unrelated choices and reset pagination', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('language', 'en'));
   await page.goto('http://127.0.0.1:4300/products?category=1&sort=new&brand=2,3&page=2');
@@ -105,6 +168,7 @@ test('footer shows store details, uses the four Persian feature labels and retur
   await expect(footer.locator('a[href^="mailto:"]')).toHaveAttribute('href', 'mailto:shop@example.com');
   await footer.getByRole('button').click();
   await expect(page.locator('.pet-header')).toBeInViewport();
+  await expect.poll(() => page.evaluate(() => window.scrollY + document.querySelector('.pet-home')!.scrollTop)).toBe(0);
   await page.evaluate(() => document.fonts.ready);
   await footer.scrollIntoViewIfNeeded();
   expect(await footer.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);

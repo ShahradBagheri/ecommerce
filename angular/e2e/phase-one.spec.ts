@@ -135,7 +135,7 @@ for (const language of ['en', 'fa']) {
     await page.route('**/brand/all', route => route.fulfill({ json: [] }));
     await page.route('**/product/card?*', route => route.fulfill({ json: { content: [], totalElements: 0 } }));
     await page.goto('http://127.0.0.1:4300/products');
-    const trigger = page.locator('.pet-header button');
+    const trigger = page.locator('.pet-header-actions button').last();
     const dialog = page.locator('.pet-cart');
     await trigger.click();
     await expect(dialog).toBeVisible();
@@ -167,7 +167,7 @@ for (const language of ['en', 'fa']) {
     await expect(dialog).toBeHidden();
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await trigger.click();
-    await page.locator('.pet-cart-header button').click();
+    await dialog.locator('.pet-cart-header button').click();
     await expect(dialog).toBeHidden();
 
     await trigger.click();

@@ -1,4 +1,4 @@
-<div class="pet-home" [attr.dir]="rtl ? 'rtl' : 'ltr'" [style.--hero-background]="heroColor()" [style.--hero-ink]="heroInk()">
+<div #storePage class="pet-home" [attr.dir]="rtl ? 'rtl' : 'ltr'" [style.--hero-background]="heroColor()" [style.--hero-ink]="heroInk()">
   <header #pageTop tabindex="-1" class="pet-header pet-container">
     <a class="pet-brand" routerLink="/">
       <span class="pet-brand-mark">
@@ -11,11 +11,28 @@
       <span>{{ storeName() }}</span>
     </a>
     <nav class="pet-desktop-nav" [attr.aria-label]="copy.navigation">
-      <a routerLink="/" [attr.aria-current]="mode === 'home' ? 'page' : null">{{ words.navbar.home }}</a>
-      <a routerLink="/products" [attr.aria-current]="mode === 'catalog' ? 'page' : null">{{ words.navbar.products }}</a>
-      <a routerLink="/" fragment="pet-categories">{{ copy.categories }}</a>
+      <a class="pet-desktop-link" routerLink="/products" [attr.aria-current]="mode === 'catalog' ? 'page' : null">{{ words.navbar.products }}</a>
+      <div #categoryMenuRoot class="pet-category-menu"
+        (pointerleave)="leaveCategoryMenu(categoryPanel)"
+        (focusout)="dismissCategoryMenu($event, categoryMenuRoot)"
+        (document:pointerdown)="dismissCategoryMenu($event, categoryMenuRoot)"
+        (document:keydown.escape)="escapeCategoryMenu($event, categoryMenuRoot, categoryTrigger)">
+        <button #categoryTrigger type="button" class="pet-category-trigger" [attr.aria-label]="copy.categories"
+          [attr.aria-expanded]="!!categoryMenu()" aria-controls="pet-category-panel"
+          (pointerenter)="hoverCategoryMenu($event)" (click)="toggleCategoryMenu()">
+          <app-store-icon name="grid" [size]="20" />
+          <span>{{ copy.categories }}</span>
+        </button>
+        <div #categoryPanel class="pet-category-panel" id="pet-category-panel" [hidden]="!categoryMenu()">
+          <ng-container *ngTemplateOutlet="categoryLinks" />
+        </div>
+      </div>
     </nav>
     <div class="pet-header-actions">
+      <button #mobileCategories type="button" class="pet-icon-button pet-mobile-categories" [attr.aria-label]="copy.categories"
+        aria-haspopup="dialog" aria-controls="pet-category-dialog" (click)="openCategoryDrawer(categoryDialog, mobileCategories)">
+        <app-store-icon name="grid" [size]="21" />
+      </button>
       <a class="pet-icon-button pet-desktop-account" [routerLink]="accountLink()" [attr.aria-label]="copy.account">
         <app-store-icon name="account" [size]="21" />
       </a>
@@ -27,6 +44,37 @@
       </button>
     </div>
   </header>
+
+  <ng-template #categoryLinks let-dialog="dialog">
+    @if (menuCategory(); as active) {
+      <ul class="pet-category-list" [attr.aria-label]="copy.categories">
+        @for (category of categories(); track category.id) {
+          <li>
+            <button type="button" [attr.aria-pressed]="category.id === active.id"
+              (pointerenter)="$event.pointerType === 'mouse' && selectMenuCategory(category.id)"
+              (click)="selectMenuCategory(category.id)">
+              <bdi>{{ category.name }}</bdi>
+            </button>
+          </li>
+        }
+      </ul>
+      <div class="pet-category-detail">
+        <a class="pet-category-all" routerLink="/products" [queryParams]="{ category: active.id }"
+          (click)="closeCategoryMenu(dialog)"><bdi>{{ active.name }}</bdi> <app-store-icon [name]="arrow" [size]="17" /></a>
+        @if (menuSubcategories().length) {
+          <ul class="pet-subcategory-list" [attr.aria-label]="words.search.subcategory">
+            @for (subcategory of menuSubcategories(); track subcategory.id) {
+              <li>
+                <a routerLink="/products" [queryParams]="{ category: active.id, subcategory: subcategory.id }"
+                  (click)="closeCategoryMenu(dialog)"><bdi>{{ subcategory.name }}</bdi></a>
+              </li>
+            }
+          </ul>
+        }
+      </div>
+    }
+    <a class="pet-category-browse" routerLink="/products" (click)="closeCategoryMenu(dialog)">{{ words.search.allCategories }}</a>
+  </ng-template>
 
   <main class="pet-container">
     @if (mode === 'home') {
@@ -340,7 +388,7 @@
       </div>
       <div class="pet-footer-base">
         <small>{{ copyright() }}</small>
-        <button type="button" (click)="pageTop.focus(); pageTop.scrollIntoView()">{{ footer.backToTop }} <app-store-icon name="up" [size]="16" /></button>
+        <button type="button" (click)="storePage.scrollTo(0, 0); storePage.scrollIntoView(); pageTop.focus({ preventScroll: true })">{{ footer.backToTop }} <app-store-icon name="up" [size]="16" /></button>
       </div>
     </div>
   </footer>
@@ -351,6 +399,24 @@
     <button type="button" (click)="openCart(cartDialog)"><app-store-icon name="bag" /><span>{{ words.cart.title }}</span>@if (cartCount() > 0) { <span class="pet-cart-count">{{ number(cartCount()) }}</span> }</button>
     <a [routerLink]="accountLink()"><app-store-icon name="account" /><span>{{ copy.account }}</span></a>
   </nav>
+
+  <dialog #categoryDialog class="pet-category-dialog" id="pet-category-dialog" aria-labelledby="pet-category-dialog-title"
+    (click)="$event.target === categoryDialog && closeDrawer(categoryDialog)"
+    (cancel)="$event.preventDefault(); closeDrawer(categoryDialog)">
+    <div class="pet-category-sheet">
+      <header class="pet-cart-header">
+        <div class="pet-cart-heading">
+          <span class="pet-cart-heading-icon"><app-store-icon name="grid" [size]="22" /></span>
+          <h2 id="pet-category-dialog-title">{{ copy.categories }}</h2>
+        </div>
+        <button type="button" class="pet-icon-button" (click)="closeDrawer(categoryDialog)"
+          [attr.aria-label]="copy.close" autofocus><app-store-icon name="close" /></button>
+      </header>
+      <div class="pet-category-sheet-links">
+        <ng-container *ngTemplateOutlet="categoryLinks; context: { dialog: categoryDialog }" />
+      </div>
+    </div>
+  </dialog>
 
   <dialog #cartDialog class="pet-cart" aria-labelledby="pet-cart-title"
     (click)="$event.target === cartDialog && closeCart(cartDialog)"
