@@ -1,110 +1,155 @@
 <main class="management reference-page">
-  <header>
-    <div><h1>{{ i18n.t('Showcases') }}</h1></div>
-    <a class="home-link" routerLink="/">{{ i18n.t('Home') }}</a>
-  </header>
-  <section class="card reference-card">
-    <header>
-      <button class="primary" (click)="edit()" [disabled]="busy()">+ {{ i18n.t('Add new') }}</button>
+  @if (open()) {
+    <header class="showcase-heading">
+      <button class="back-to-list" type="button" (click)="cancelEdit()" [disabled]="busy()">
+        <span class="back-chevron" aria-hidden="true"></span>{{ i18n.t('Showcases') }}
+      </button>
+      <h1 #editorHeading tabindex="-1">{{ i18n.t(editing ? 'Edit showcase' : 'Add showcase') }}</h1>
     </header>
-    @if (error()) { <p role="alert">{{ i18n.t(error()) }}</p> }
-    @if (optionsError()) {
-      <p role="alert">{{ i18n.t(optionsError()) }} <button class="secondary" (click)="loadOptions()">{{ i18n.t('Retry') }}</button></p>
-    }
-    @if (open()) {
-      <form class="editor" (ngSubmit)="save()" ngNativeValidate>
-        <h3>{{ i18n.t(editing ? 'Edit showcase' : 'Add showcase') }}</h3>
-        @if (validation()) { <p role="alert">{{ i18n.t(validation()) }}</p> }
-        <div class="settings-grid">
-          @for (group of groups; track group.type) {
-            <div>
-              <label>
-                {{ i18n.t(group.label) }}
-                <app-dropdown #picker [label]="i18n.t(group.label)" [name]="group.endpoint" [ngModel]="0"
-                  (ngModelChange)="addTarget(group.type, $event); picker.writeValue(0)">
-                  <app-dropdown-option [value]="0" [label]="i18n.t('Select a record')" />
-                  @for (option of options()[group.type]; track option.id) {
-                    <app-dropdown-option [value]="option.id" [label]="option.name"
-                      [disabled]="selected()[group.type].includes(option.id)" />
-                  }
-                </app-dropdown>
-              </label>
-              @if (selected()[group.type].length) {
-                <ul>
-                  @for (id of selected()[group.type]; track id) {
-                    <li>
-                      {{ targetName(group.type, id) }}
-                      <button class="secondary" type="button" [disabled]="busy()"
-                        [attr.aria-label]="i18n.t('Remove') + ' ' + targetName(group.type, id)"
-                        (click)="removeTarget(group.type, id)">×</button>
-                    </li>
-                  }
-                </ul>
+    <form class="editor showcase-editor" (ngSubmit)="save()">
+      <fieldset class="editor-fields" [disabled]="busy()">
+        <section class="card reference-card appearance" aria-labelledby="appearance-heading">
+          <h2 id="appearance-heading">{{ i18n.t('Storefront preview') }}</h2>
+          <div class="banner-preview" [class.mini]="form.mini">
+            <div class="banner-art">
+              @let existingImage = editing?.imageUrl;
+              @if (imagePreview() || (existingImage ? imageUrl(existingImage) : ''); as preview) {
+                <img [src]="preview" [alt]="i18n.t('Showcase banner')">
+              } @else {
+                <span class="empty-art">{{ i18n.t('No image selected') }}</span>
+              }
+              @if (form.caption.trim(); as caption) {
+                <bdi class="banner-caption">{{ caption }}</bdi>
               }
             </div>
-          }
-          <label>{{ i18n.t('Caption') }}<input type="text" name="caption" dir="auto" maxlength="255" [(ngModel)]="form.caption"></label>
-          <label>{{ i18n.t('Priority') }}<input type="number" name="priority" [(ngModel)]="form.priority" required></label>
-          <label>{{ i18n.t('Image') }}
-            @if (editing?.imageUrl; as image) { <img class="settings-image" [src]="imageUrl(image)" [alt]="i18n.t('Image')"> }
-            <input type="file" accept="image/*" (change)="chooseFile($event)">
+            @if (form.mini) { <div class="mini-neighbor" aria-hidden="true"></div> }
+          </div>
+          <label class="image-picker">
+            <span class="image-action">{{ i18n.t(file || editing?.imageUrl ? 'Replace image' : 'Upload image') }}</span>
+            <input type="file" [attr.aria-label]="i18n.t('Image')" accept=".jpg,.jpeg,.png,.gif,.webp" (change)="chooseFile($event)">
+            <span class="image-filename" dir="auto">{{ file?.name || 'JPG, PNG, GIF, WebP' }}</span>
           </label>
-        </div>
-        <label class="settings-checkbox">
-          <input type="checkbox" name="mini" [(ngModel)]="form.mini"> {{ i18n.t('Mini showcase') }}
-        </label>
-        <button class="primary" [disabled]="busy()">{{ i18n.t(busy() ? 'Saving...' : editing ? 'Update' : 'Create') }}</button>
-        <button class="secondary" type="button" (click)="open.set(false)" [disabled]="busy()">{{ i18n.t('Cancel') }}</button>
-      </form>
-    }
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>{{ i18n.t('Image') }}</th>
-            @for (group of groups; track group.type) {
-              <th [attr.aria-sort]="ariaSort(group.endpoint + '.name')">
-                <app-sort-header [label]="i18n.t(group.label)" [direction]="sortState(group.endpoint + '.name')"
-                  (sortRequested)="sortBy(group.endpoint + '.name')" />
-              </th>
-            }
-            <th [attr.aria-sort]="ariaSort('mini')"><app-sort-header [label]="i18n.t('Mini showcase')" [direction]="sortState('mini')" (sortRequested)="sortBy('mini')" /></th>
-            <th [attr.aria-sort]="ariaSort('priority')"><app-sort-header [label]="i18n.t('Priority')" [direction]="sortState('priority')" (sortRequested)="sortBy('priority')" /></th>
-            <th>{{ i18n.t('Actions') }}</th>
-          </tr>
-          <tr class="table-filter-row">
-            <th></th>
-            @for (group of groups; track group.type) {
-              <th><app-table-filter [label]="i18n.t(group.label)" [value]="filters[group.filter]" (valueChange)="filterChanged(group.filter, $event)" /></th>
-            }
-            <th><app-table-filter type="select" [label]="i18n.t('Mini showcase')" [allLabel]="i18n.t('All')" [options]="miniOptions()" [value]="filters.mini" (valueChange)="filterChanged('mini', $event)" /></th>
-            <th></th><th></th>
-          </tr>
-        </thead>
-        <tbody>
-          @if (!loading()) {
-            @for (row of rows(); track row.id) {
-              <tr>
-                <td>@if (row.imageUrl) { <img class="product-thumb" [src]="imageUrl(row.imageUrl)" alt=""> }</td>
-                @for (group of groups; track group.type) { <td>{{ targetNames(row, group.type) || '—' }}</td> }
-                <td>{{ i18n.t(row.mini ? 'Yes' : 'No') }}</td>
-                <td>{{ row.priority ?? '—' }}</td>
-                <td><app-row-actions [disabled]="busy()" (editRequested)="edit(row)" (deleteRequested)="remove(row.id)" /></td>
-              </tr>
-            }
+          <label>{{ i18n.t('Caption') }}
+            <input type="text" name="caption" dir="auto" maxlength="255" [(ngModel)]="form.caption">
+          </label>
+          <fieldset class="banner-size">
+            <legend>{{ i18n.t('Banner size') }}</legend>
+            <label><input type="radio" name="mini" [value]="false" [(ngModel)]="form.mini"> {{ i18n.t('Standard') }}</label>
+            <label><input type="radio" name="mini" [value]="true" [(ngModel)]="form.mini"> {{ i18n.t('Mini showcase') }}</label>
+          </fieldset>
+        </section>
+        <section class="card reference-card destinations" aria-labelledby="destinations-heading">
+          <h2 id="destinations-heading">{{ i18n.t('Linked catalog items') }}</h2>
+          <p>{{ i18n.t('Choose where shoppers go when they select this banner.') }}</p>
+          @if (optionsError()) {
+            <p class="options-error" role="status">{{ i18n.t(optionsError()) }}
+              <button class="secondary" type="button" (click)="loadOptions()">{{ i18n.t('Retry') }}</button>
+            </p>
           }
-        </tbody>
-      </table>
-    </div>
-    @if (loading()) {
-      <app-table-skeleton [label]="i18n.t('Loading...')" />
-    } @else {
-      @if (!rows().length && !error()) { <p class="empty">{{ i18n.t('No records yet.') }}</p> }
-      <div class="pagination">
-        <button class="secondary" (click)="changePage(-1)" [disabled]="page() === 0">{{ i18n.t('Previous') }}</button>
-        <span>{{ page() + 1 }} / {{ totalPages() || 1 }} · {{ total() }}</span>
-        <button class="secondary" (click)="changePage(1)" [disabled]="page() + 1 >= totalPages()">{{ i18n.t('Next') }}</button>
+          <div class="destination-grid">
+            @for (group of groups; track group.type) {
+              <div>
+                <label>{{ i18n.t(group.label) }}
+                  <app-dropdown #picker [label]="i18n.t(group.label)" [name]="group.endpoint" [ngModel]="0" [disabled]="busy()"
+                    (ngModelChange)="addTarget(group.type, $event); picker.writeValue(0)">
+                    <app-dropdown-option [value]="0" [label]="i18n.t('Select a record')" />
+                    @for (option of options()[group.type]; track option.id) {
+                      <app-dropdown-option [value]="option.id" [label]="option.name"
+                        [disabled]="selected()[group.type].includes(option.id)" />
+                    }
+                  </app-dropdown>
+                </label>
+                @if (selected()[group.type].length) {
+                  <ul class="destination-chips">
+                    @for (id of selected()[group.type]; track id) {
+                      <li>
+                        <bdi>{{ targetName(group.type, id) }}</bdi>
+                        <button type="button" [attr.aria-label]="i18n.t('Remove') + ' ' + targetName(group.type, id)"
+                          (click)="removeTarget(group.type, id)">×</button>
+                      </li>
+                    }
+                  </ul>
+                }
+              </div>
+            }
+          </div>
+          <label class="priority">{{ i18n.t('Priority') }}
+            <input type="number" name="priority" [(ngModel)]="form.priority" required aria-describedby="priority-hint">
+          </label>
+          <p id="priority-hint">{{ i18n.t('Lower numbers appear first on the storefront.') }}</p>
+        </section>
+      </fieldset>
+      <footer class="save-bar">
+        @if (validation()) { <p class="save-error" role="alert">{{ i18n.t(validation()) }}</p> }
+        <div class="save-actions">
+          <button class="secondary" type="button" (click)="cancelEdit()" [disabled]="busy()">{{ i18n.t('Cancel') }}</button>
+          <button class="primary" type="submit" [disabled]="busy()">{{ i18n.t(busy() ? 'Saving...' : 'Save showcase') }}</button>
+        </div>
+      </footer>
+    </form>
+  } @else {
+    <header>
+      <div><h1>{{ i18n.t('Showcases') }}</h1></div>
+      <button #addButton class="primary add-showcase" type="button" (click)="edit()" [disabled]="busy()">
+        <span aria-hidden="true">+</span> {{ i18n.t('Add showcase') }}
+      </button>
+    </header>
+    <section class="card reference-card">
+      @if (error()) { <p role="alert">{{ i18n.t(error()) }}</p> }
+      @if (saved()) { <p class="saved-message" role="status">{{ i18n.t('Showcase saved.') }}</p> }
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>{{ i18n.t('Image') }}</th>
+              @for (group of groups; track group.type) {
+                <th [attr.aria-sort]="ariaSort(group.endpoint + '.name')">
+                  <app-sort-header [label]="i18n.t(group.label)" [direction]="sortState(group.endpoint + '.name')"
+                    (sortRequested)="sortBy(group.endpoint + '.name')" />
+                </th>
+              }
+              <th [attr.aria-sort]="ariaSort('mini')"><app-sort-header [label]="i18n.t('Mini showcase')" [direction]="sortState('mini')" (sortRequested)="sortBy('mini')" /></th>
+              <th [attr.aria-sort]="ariaSort('priority')"><app-sort-header [label]="i18n.t('Priority')" [direction]="sortState('priority')" (sortRequested)="sortBy('priority')" /></th>
+              <th>{{ i18n.t('Actions') }}</th>
+            </tr>
+            <tr class="table-filter-row">
+              <th></th>
+              @for (group of groups; track group.type) {
+                <th><app-table-filter [label]="i18n.t(group.label)" [value]="filters[group.filter]" (valueChange)="filterChanged(group.filter, $event)" /></th>
+              }
+              <th><app-table-filter type="select" [label]="i18n.t('Mini showcase')" [allLabel]="i18n.t('All')" [options]="miniOptions()" [value]="filters.mini" (valueChange)="filterChanged('mini', $event)" /></th>
+              <th></th><th></th>
+            </tr>
+          </thead>
+          <tbody>
+            @if (!loading()) {
+              @for (row of rows(); track row.id) {
+                <tr>
+                  <td>
+                    @if (row.imageUrl) { <img class="list-banner" [src]="imageUrl(row.imageUrl)" alt=""> }
+                    @if (row.caption) { <bdi class="list-caption">{{ row.caption }}</bdi> }
+                    @if (!row.imageUrl && !row.caption) { — }
+                  </td>
+                  @for (group of groups; track group.type) { <td>{{ targetNames(row, group.type) || '—' }}</td> }
+                  <td>{{ i18n.t(row.mini ? 'Yes' : 'No') }}</td>
+                  <td>{{ row.priority ?? '—' }}</td>
+                  <td><app-row-actions [disabled]="busy()" (editRequested)="edit(row)" (deleteRequested)="remove(row.id)" /></td>
+                </tr>
+              }
+            }
+          </tbody>
+        </table>
       </div>
-    }
-  </section>
+      @if (loading()) {
+        <app-table-skeleton [label]="i18n.t('Loading...')" />
+      } @else {
+        @if (!rows().length && !error()) { <p class="empty">{{ i18n.t('No records yet.') }}</p> }
+        <div class="pagination">
+          <button class="secondary" (click)="changePage(-1)" [disabled]="page() === 0">{{ i18n.t('Previous') }}</button>
+          <span>{{ page() + 1 }} / {{ totalPages() || 1 }} · {{ total() }}</span>
+          <button class="secondary" (click)="changePage(1)" [disabled]="page() + 1 >= totalPages()">{{ i18n.t('Next') }}</button>
+        </div>
+      }
+    </section>
+  }
 </main>

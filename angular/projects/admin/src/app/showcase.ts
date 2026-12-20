@@ -1,8 +1,7 @@
-import { HttpClient, HttpParams } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
+import { afterNextRender, ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject, Injector, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
 import { API_BASE } from '@shared/api-base';
 import { ShowcaseItemType, ShowcaseResponse } from '@shared/showcase';
 import { Subject, debounceTime, firstValueFrom } from 'rxjs';
@@ -19,14 +18,16 @@ interface Page<T> { content: T[]; totalElements: number; totalPages: number }
 
 @Component({
   selector: 'app-showcase',
-  imports: [AdminDropdown, DropdownOption, FormsModule, RouterLink, RowActions, SortHeader, TableFilter, TableSkeleton],
+  imports: [AdminDropdown, DropdownOption, FormsModule, RowActions, SortHeader, TableFilter, TableSkeleton],
   templateUrl: './showcase.html',
+  styleUrl: './showcase.css',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Showcase {
   readonly i18n = inject(LanguageService);
   private readonly http = inject(HttpClient);
   private readonly base = inject(API_BASE);
+  private readonly injector = inject(Injector);
 
   readonly groups = [
     { type: 'PRODUCT', label: 'Product', endpoint: 'product', field: 'productIds', filter: 'productName' },
@@ -43,6 +44,8 @@ export class Showcase {
   readonly error = signal('');
   readonly optionsError = signal('');
   readonly validation = signal('');
+  readonly saved = signal(false);
+  readonly imagePreview = signal('');
   readonly page = signal(0);
   readonly total = signal(0);
   readonly totalPages = signal(0);
@@ -51,12 +54,15 @@ export class Showcase {
 
   filters = { brandName: '', productName: '', categoryName: '', subcategoryName: '', mini: '' };
   editing: ShowcaseResponse | null = null;
-  form = { mini: false, caption: '', priority: 0 };
+  form: { mini: boolean; caption: string; priority: number | null } = { mini: false, caption: '', priority: 0 };
   file: File | null = null;
+  private readonly editorHeading = viewChild<ElementRef<HTMLElement>>('editorHeading');
+  private readonly addButton = viewChild<ElementRef<HTMLButtonElement>>('addButton');
   private requestId = 0;
   private readonly changes = new Subject<void>();
 
   constructor() {
+    inject(DestroyRef).onDestroy(() => this.setFile(null));
     this.changes.pipe(debounceTime(400), takeUntilDestroyed()).subscribe(() => { void this.load(); });
     void this.loadOptions();
     void this.load();
@@ -64,14 +70,14 @@ export class Showcase {
 
   async loadOptions(): Promise<void> {
     this.optionsError.set('');
-    try {
-      const entries = await Promise.all(this.groups.map(async group => [
-        group.type, await firstValueFrom(this.http.get<Option[]>(this.base + '/' + group.endpoint + '/all')),
-      ] as const));
-      this.options.set(Object.fromEntries(entries) as Record<ShowcaseItemType, Option[]>);
-    } catch (error) {
-      this.optionsError.set(requestError(error, 'Could not load showcase options.'));
-    }
+    await Promise.all(this.groups.map(async group => {
+      try {
+        const options = await firstValueFrom(this.http.get<Option[]>(this.base + '/' + group.endpoint + '/all'));
+        this.options.update(current => ({ ...current, [group.type]: options }));
+      } catch (error) {
+        this.optionsError.set(requestError(error, 'Could not load showcase options.'));
+      }
+    }));
   }
 
   async load(): Promise<void> {
@@ -145,9 +151,21 @@ export class Showcase {
     const selected: Record<ShowcaseItemType, number[]> = { PRODUCT: [], BRAND: [], CATEGORY: [], SUBCATEGORY: [] };
     for (const item of row?.items ?? []) selected[item.type].push(item.targetId);
     this.selected.set(selected);
-    this.file = null;
+    this.setFile(null);
+    this.saved.set(false);
     this.validation.set('');
     this.open.set(true);
+    afterNextRender(() => this.editorHeading()?.nativeElement.focus(), { injector: this.injector });
+  }
+
+  cancelEdit(): void {
+    if (!this.busy()) this.closeEditor();
+  }
+
+  private closeEditor(): void {
+    this.setFile(null);
+    this.open.set(false);
+    afterNextRender(() => this.addButton()?.nativeElement.focus(), { injector: this.injector });
   }
 
   addTarget(type: ShowcaseItemType, id: number): void {
@@ -169,24 +187,43 @@ export class Showcase {
   }
 
   chooseFile(event: Event): void {
-    this.file = (event.target as HTMLInputElement).files?.[0] ?? null;
+    this.setFile((event.target as HTMLInputElement).files?.[0] ?? null);
+  }
+
+  private setFile(file: File | null): void {
+    const previous = this.imagePreview();
+    if (previous) URL.revokeObjectURL(previous);
+    this.file = file;
+    this.imagePreview.set(file ? URL.createObjectURL(file) : '');
   }
 
   async save(): Promise<void> {
     if (this.busy()) return;
-    const body = new FormData();
-    for (const group of this.groups) {
-      const ids = this.selected()[group.type];
-      if (ids.length) body.append(group.field, ids.join(','));
-    }
-    if (!this.groups.some(group => body.has(group.field))) {
+    const selection = this.selected();
+    const needsDestination = !this.editing || this.editing.items.length > 0;
+    if (needsDestination && !this.groups.some(group => selection[group.type].length)) {
       this.validation.set('Select a showcase destination.');
       return;
+    }
+    const priority = this.form.priority;
+    if (priority === null || !Number.isSafeInteger(priority)) {
+      this.validation.set('Enter a whole number for priority.');
+      return;
+    }
+    if (this.file && !/\.(jpe?g|png|gif|webp)$/i.test(this.file.name)) {
+      this.validation.set('Choose a JPG, PNG, GIF or WebP image.');
+      return;
+    }
+
+    const body = new FormData();
+    for (const group of this.groups) {
+      const ids = selection[group.type];
+      if (ids.length) body.append(group.field, ids.join(','));
     }
 
     body.append('caption', this.form.caption.trim());
     body.append('mini', String(this.form.mini));
-    body.append('priority', String(this.form.priority));
+    body.append('priority', String(priority));
     if (this.file) body.append('image', this.file);
     if (this.editing) body.append('id', String(this.editing.id));
     this.busy.set(true);
@@ -196,10 +233,13 @@ export class Showcase {
       const request = this.editing ? this.http.put(this.base + '/admin/showcase/update', body)
         : this.http.post(this.base + '/admin/showcase/save', body);
       await firstValueFrom(request);
-      this.open.set(false);
       await this.load();
+      this.closeEditor();
+      this.saved.set(true);
     } catch (error) {
-      this.error.set(requestError(error, 'Could not save showcase.'));
+      this.validation.set(error instanceof HttpErrorResponse && error.status === 413
+        ? 'The image is too large. Choose a smaller file.'
+        : requestError(error, 'Could not save showcase.'));
     } finally {
       this.busy.set(false);
     }
@@ -207,6 +247,7 @@ export class Showcase {
 
   async remove(id: number): Promise<void> {
     if (this.busy() || !confirm(this.i18n.t('Delete this showcase?'))) return;
+    this.saved.set(false);
     this.busy.set(true);
     this.error.set('');
     try {

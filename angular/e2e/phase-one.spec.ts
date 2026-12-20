@@ -9,7 +9,7 @@ test('admin can add multiple destinations to a showcase', async ({ page }) => {
   await page.route('**/store-settings/load', route => route.fulfill({ json: {} }));
   await page.route('**/brand/all', route => route.fulfill({ json: [{ id: 2, name: 'Acme' }, { id: 3, name: 'Zest' }] }));
   await page.route('**/product/all', route => route.fulfill({ json: [{ id: 5, name: 'Kibble' }] }));
-  await page.route('**/category/all', route => route.fulfill({ json: [] }));
+  await page.route('**/category/all', route => route.fulfill({ status: 503 }));
   await page.route('**/subcategory/all', route => route.fulfill({ json: [] }));
   const showcase = {
     id: 1, imageUrl: null, mini: false, caption: 'Featured food', priority: 0,
@@ -17,16 +17,19 @@ test('admin can add multiple destinations to a showcase', async ({ page }) => {
       { id: 13, type: 'PRODUCT', targetId: 5, name: 'Kibble' }],
   };
   let saved = false;
+  let saveAttempts = 0;
   await page.route('**/showcase/search?*', route => route.fulfill({
     json: { content: saved ? [showcase] : [], totalPages: saved ? 1 : 0, totalElements: saved ? 1 : 0 },
   }));
   await page.route('**/admin/showcase/save', route => {
+    if (++saveAttempts === 1) return route.fulfill({ status: 413 });
     saved = true;
     return route.fulfill({ json: showcase });
   });
   await page.goto('http://127.0.0.1:4301/showcase');
-  await page.getByRole('button', { name: 'Add new' }).click();
+  await page.getByRole('button', { name: 'Add showcase' }).click();
   const editor = page.locator('form.editor');
+  await expect(page.getByRole('heading', { name: 'Add showcase' })).toBeFocused();
   await editor.getByRole('button', { name: 'Brand', exact: true }).click();
   await page.getByRole('option', { name: 'Acme' }).click();
   await editor.getByRole('button', { name: 'Brand', exact: true }).click();
@@ -34,12 +37,30 @@ test('admin can add multiple destinations to a showcase', async ({ page }) => {
   await editor.getByRole('button', { name: 'Product', exact: true }).click();
   await page.getByRole('option', { name: 'Kibble' }).click();
   await page.getByLabel('Caption').fill('Featured food');
+  await expect(editor.locator('.banner-caption')).toHaveText('Featured food');
+  await editor.getByRole('radio', { name: 'Mini showcase' }).check();
+  await expect(editor.locator('.mini-neighbor')).toBeVisible();
+  await editor.getByRole('radio', { name: 'Standard' }).check();
+  await editor.getByLabel('Priority').fill('1.5');
+  await editor.getByRole('button', { name: 'Save showcase' }).click();
+  await expect(editor.getByRole('alert')).toHaveText('Enter a whole number for priority.');
+  await editor.getByLabel('Priority').fill('0');
+  await editor.getByLabel('Image').setInputFiles({ name: 'large.png', mimeType: 'image/png', buffer: Buffer.from('large') });
+  await editor.getByRole('button', { name: 'Save showcase' }).click();
+  await expect(editor.getByRole('alert')).toHaveText('The image is too large. Choose a smaller file.');
+  await expect(editor.getByLabel('Caption')).toHaveValue('Featured food');
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR42mMAAQAABQABoKWKfQAAAABJRU5ErkJggg==', 'base64');
+  await editor.getByLabel('Image').setInputFiles({ name: 'cover.png', mimeType: 'image/png', buffer: png });
+  await expect(editor.getByRole('img', { name: 'Showcase banner' })).toHaveAttribute('src', /^blob:/);
   const request = page.waitForRequest(request => request.url().endsWith('/admin/showcase/save'));
-  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await editor.getByRole('button', { name: 'Save showcase' }).click();
   const body = (await request).postData();
   expect(body).toMatch(/name="brandIds"\r?\n\r?\n2,3/);
   expect(body).toMatch(/name="productIds"\r?\n\r?\n5/);
+  expect(body).toContain('filename="cover.png"');
   await expect(page.getByRole('cell', { name: 'Acme, Zest' })).toBeVisible();
+  await expect(page.getByText('Showcase saved.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Add showcase' })).toBeFocused();
 });
 
 test('cart quantity and showcase sizing on the storefront', async ({ page }) => {
