@@ -28,9 +28,12 @@ BEGIN
     DELETE FROM refresh_token
     WHERE user_id IN (SELECT row_id FROM petshop_mock_rows WHERE table_name = 'users');
 
+    DELETE FROM showcase_link
+    WHERE showcase_id IN (SELECT row_id FROM petshop_mock_rows WHERE table_name = 'showcase');
+
     FOREACH target_table IN ARRAY ARRAY[
         'invoice_item', 'invoice', 'order_item', 'orders', 'cart_item', 'cart',
-        'showcase_item', 'stock_movement', 'product_stock', 'product_price',
+        'showcase', 'stock_movement', 'product_stock', 'product_price',
         'product_variant', 'product', 'subcategory', 'category', 'movement_type',
         'unit', 'users', 'store_settings'
     ] LOOP

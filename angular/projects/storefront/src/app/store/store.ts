@@ -5,9 +5,10 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, NavigationEnd, ParamMap, Router, RouterLink, UrlTree } from '@angular/router';
 import { catchError, defaultIfEmpty, EMPTY, filter, finalize, forkJoin, map, of, switchMap } from 'rxjs';
 import { API_BASE } from '@shared/api-base';
+import { ShowcaseResponse } from '@shared/showcase';
 import {
   BrandResponse, CartResponse, CategoryResponse, Page, ProductCardResponse, ProductDetailsResponse, ProductSortType,
-  ProductStockType, ProductVariantDetailsResponse, ShowcaseItemResponse, StoreSettings, SubcategoryResponse,
+  ProductStockType, ProductVariantDetailsResponse, StoreSettings, SubcategoryResponse,
 } from '../api-models';
 import en from '../locales/en/translation.json';
 import es from '../locales/es/translation.json';
@@ -87,6 +88,7 @@ export class Store implements AfterViewInit {
   readonly subcategories = signal<SubcategoryResponse[]>([]);
   readonly brands = signal<BrandResponse[]>([]);
   readonly selectedBrands = signal<number[]>([]);
+  readonly selectedProducts = signal<number[]>([]);
   readonly draftBrands = signal<number[]>([]);
   readonly related = signal<ProductCardResponse[]>([]);
   readonly selectedCategory = signal('');
@@ -96,17 +98,17 @@ export class Store implements AfterViewInit {
   readonly draftSubcategory = signal('');
   readonly draftSort = signal('');
   readonly visibleSubcategories = computed(() => {
-    const category = Number(this.draftCategory());
-    return this.subcategories().filter(item => !category || item.categoryId === category);
+    const categories = this.draftCategory().split(',').filter(Boolean).map(Number);
+    return this.subcategories().filter(item => !categories.length || categories.includes(item.categoryId));
   });
   readonly best = signal<ProductCardResponse[]>([]);
   readonly newest = signal<ProductCardResponse[]>([]);
   readonly subcategoryShelves = signal<ProductShelf[]>([]);
-  readonly showcases = signal<ShowcaseItemResponse[]>([]);
+  readonly showcases = signal<ShowcaseResponse[]>([]);
   readonly showcasesLoading = signal(true);
   readonly showcaseSlots = computed(() => {
-    const slots: ShowcaseItemResponse[][] = [];
-    let pendingMiniSlot: ShowcaseItemResponse[] | undefined;
+    const slots: ShowcaseResponse[][] = [];
+    let pendingMiniSlot: ShowcaseResponse[] | undefined;
     for (const item of this.showcases()) {
       if (item.mini && pendingMiniSlot) {
         pendingMiniSlot.push(item);
@@ -171,7 +173,11 @@ export class Store implements AfterViewInit {
       label: this.copy[pet.label], params: { q: this.copy[pet.query] }, icon: pet.icon, tone: pet.tone,
     }));
   });
-  readonly categoryOptions = computed(() => [{ value: '', label: this.words.search.allCategories }, ...this.categories().map(item => ({ value: String(item.id), label: item.name }))]);
+  readonly categoryOptions = computed(() => [{ value: '', label: this.words.search.allCategories },
+    ...(this.draftCategory().includes(',') ? [{
+      value: this.draftCategory(), label: this.words.search.category + ' (' + this.number(this.draftCategory().split(',').length) + ')',
+    }] : []),
+    ...this.categories().map(item => ({ value: String(item.id), label: item.name }))]);
   readonly subcategoryOptions = computed(() => [{ value: '', label: this.words.search.allSubcategories }, ...(this.draftSubcategory().includes(',') ? [{
     value: this.draftSubcategory(), label: this.words.search.subcategory + ' (' + this.number(this.draftSubcategory().split(',').length) + ')',
   }] : []), ...this.visibleSubcategories().map(item => ({ value: String(item.id), label: item.name }))]);
@@ -184,10 +190,17 @@ export class Store implements AfterViewInit {
     const sort = this.sortOptions.find(option => option.value === this.selectedSort());
     const brands = this.selectedBrands();
     if (this.searchText()) chips.push({ key: 'q', label: this.searchText(), remove: { q: null } });
-    if (category) chips.push({
-      key: 'category', label: this.categories().find(item => String(item.id) === category)?.name ?? this.words.search.category,
-      remove: { category: null },
-    });
+    const categoryIds = category.split(',').filter(Boolean).map(Number);
+    for (const id of categoryIds) {
+      const remaining = categoryIds.filter(other => other !== id);
+      chips.push({
+        key: 'category-' + id, label: this.categories().find(item => item.id === id)?.name ?? this.words.search.category,
+        remove: { category: remaining.length ? remaining : null },
+      });
+    }
+    if (this.selectedProducts().length) {
+      chips.push({ key: 'product', label: this.copy.showcase, remove: { product: null } });
+    }
     const ids = subcategory.split(',').filter(Boolean).map(Number);
     for (const id of ids) {
       const remaining = ids.filter(other => other !== id);
@@ -238,9 +251,9 @@ export class Store implements AfterViewInit {
         finalize(() => this.bestLoading.set(false)),
       ).subscribe(page => this.best.set(page.content));
       this.read<Page<ProductCardResponse>>('/product/card/new', { size: 10 }).subscribe(page => this.newest.set(page.content));
-      this.read<ShowcaseItemResponse[]>('/showcase-item/all').pipe(
+      this.read<ShowcaseResponse[]>('/showcase/all').pipe(
         finalize(() => this.showcasesLoading.set(false)),
-      ).subscribe(items => this.showcases.set([...items].sort((a, b) => a.priority - b.priority)));
+      ).subscribe(items => this.showcases.set(items));
       this.read<SubcategoryResponse[]>('/subcategory/all').pipe(
         switchMap(items => items.length ? forkJoin(items.slice(0, 3).map(item =>
           this.read<Page<ProductCardResponse>>('/product/card', { subcategoryId: item.id, size: 10 }).pipe(
@@ -300,32 +313,52 @@ export class Store implements AfterViewInit {
     );
   }
 
-  showcaseLabel(item: ShowcaseItemResponse): string {
-    return item.caption || item.productName || item.brandName || item.subcategoryName || item.categoryName || this.words.navbar.products;
+  showcaseLabel(showcase: ShowcaseResponse): string {
+    return showcase.caption || showcase.items.map(item => item.name).filter(Boolean).join(', ') || this.words.navbar.products;
+  }
+
+  showcaseLink(showcase: ShowcaseResponse): UrlTree {
+    const [item] = showcase.items;
+    if (showcase.items.length === 1 && item.type === 'PRODUCT') {
+      return this.router.createUrlTree(['/product', item.targetId]);
+    }
+    const queryParams: Record<string, string> = {};
+    for (const key of ['brand', 'product', 'category', 'subcategory']) {
+      const ids = showcase.items.filter(item => item.type === key.toUpperCase()).map(item => item.targetId);
+      if (ids.length) queryParams[key] = ids.join(',');
+    }
+    return this.router.createUrlTree(['/products'], { queryParams });
+  }
+
+  private catalogIds(query: ParamMap, key: string): number[] {
+    return [...new Set(query.getAll(key).flatMap(value => value.split(',')).map(Number)
+      .filter(id => Number.isSafeInteger(id) && id > 0))];
   }
 
   private loadCatalog(query: ParamMap) {
     const name = query.get('q')?.trim() ?? '';
     this.searchText.set(name);
-    this.selectedCategory.set(query.get('category') ?? '');
-    const subcategories = query.getAll('subcategory').flatMap(value => value.split(',')).map(Number)
-      .filter(id => Number.isSafeInteger(id) && id > 0);
+    const categories = this.catalogIds(query, 'category');
+    this.selectedCategory.set(categories.join(','));
+    const subcategories = this.catalogIds(query, 'subcategory');
     this.selectedSubcategory.set(subcategories.join(','));
     this.selectedSort.set(query.get('sort') ?? '');
-    const brands = query.getAll('brand').flatMap(value => value.split(',')).map(Number)
-      .filter(id => Number.isSafeInteger(id) && id > 0);
-    this.selectedBrands.set([...new Set(brands)]);
+    const brands = this.catalogIds(query, 'brand');
+    const products = this.catalogIds(query, 'product');
+    this.selectedBrands.set(brands);
+    this.selectedProducts.set(products);
     this.catalogLoading.set(true);
     this.catalogError.set(false);
     this.catalog.set(null);
     const page = Number(query.get('page') ?? 1);
     let params = new HttpParams().set('size', 16).set('page', Number.isSafeInteger(page) && page > 0 ? page - 1 : 0);
     if (name) params = params.set('name', name);
-    const category = Number(query.get('category'));
-    if (Number.isSafeInteger(category) && category > 0) params = params.set('categoryId', category);
+    if (categories.length === 1) params = params.set('categoryId', categories[0]);
+    if (categories.length > 1) params = params.set('categoryIds', categories.join(','));
     if (subcategories.length === 1) params = params.set('subcategoryId', subcategories[0]);
     if (subcategories.length > 1) params = params.set('subcategoryIds', subcategories.join(','));
     if (brands.length) params = params.set('brandIds', brands.join(','));
+    if (products.length) params = params.set('productIds', products.join(','));
     const sort = query.get('sort');
     if (sort === 'new') params = params.set('productSortType', ProductSortType.NEW);
     if (sort === 'popular') params = params.set('productSortType', ProductSortType.TOP_SELLERS);

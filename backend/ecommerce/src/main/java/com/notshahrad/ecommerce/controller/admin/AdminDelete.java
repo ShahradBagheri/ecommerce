@@ -14,17 +14,17 @@ import java.util.List;
 public class AdminDelete {
     public enum RecordType {
         CATEGORY("category", new Reference("subcategory", "category_id", "subcategory", "name"),
-                new Reference("showcase_item", "category_id", "showcase item", "caption")),
+                Reference.showcase("category_id")),
         SUBCATEGORY("subcategory", new Reference("product", "subcategory_id", "product", "name"),
-                new Reference("showcase_item", "subcategory_id", "showcase item", "caption")),
+                Reference.showcase("subcategory_id")),
         BRAND("brand", new Reference("product", "brand_id", "product", "name"),
-                new Reference("showcase_item", "brand_id", "showcase item", "caption")),
+                Reference.showcase("brand_id")),
         UNIT("unit", new Reference("product", "base_unit_id", "product", "name"),
                 new Reference("product_variant", "unit_id", "product variant", "name")),
         PRODUCT("product", new Reference("product_variant", "product_id", "product variant", "name"),
                 new Reference("product_stock", "product_id", "stock record", null),
                 new Reference("stock_movement", "product_id", "stock movement", null),
-                new Reference("showcase_item", "product_id", "showcase item", "caption")),
+                Reference.showcase("product_id")),
         VARIANT("product variant", new Reference("product_price", "variant_id", "price", null),
                 new Reference("product_stock", "product_variant_id", "stock record", null),
                 new Reference("stock_movement", "variant_id", "stock movement", null),
@@ -43,7 +43,23 @@ public class AdminDelete {
         }
     }
 
-    private record Reference(String table, String foreignKey, String label, String nameColumn) {}
+    private record Reference(String table, String foreignKey, String label, String nameColumn) {
+        static Reference showcase(String foreignKey) {
+            return new Reference("showcase_link", foreignKey, "showcase", "caption");
+        }
+
+        String query() {
+            if (table.equals("showcase_link")) {
+                return """
+                        select s.id, s.caption as display_name from showcase_link l
+                        join showcase s on s.id = l.showcase_id where l.%s = ? order by s.id limit ?
+                        """.formatted(foreignKey);
+            }
+            return """
+                    select id, %s as display_name from %s where %s = ? order by id limit ?
+                    """.formatted(nameColumn == null ? "null" : nameColumn, table, foreignKey);
+        }
+    }
 
     static class Blocked extends RuntimeException {
         Blocked(String message, Throwable cause) {
@@ -70,10 +86,7 @@ public class AdminDelete {
             // The delete transaction has rolled back. Look up references in the current data.
             List<String> blockers = new ArrayList<>();
             for (Reference reference : type.references) {
-                String nameColumn = reference.nameColumn() == null ? "null" : reference.nameColumn();
-                List<String> matches = jdbc.query("""
-                        select id, %s as display_name from %s where %s = ? order by id limit ?
-                        """.formatted(nameColumn, reference.table(), reference.foreignKey()), (row, index) -> {
+                List<String> matches = jdbc.query(reference.query(), (row, index) -> {
                     String record = reference.label() + " #" + row.getLong("id");
                     String name = row.getString("display_name");
                     return name == null || name.isBlank() ? record : record + " (" + name.strip() + ")";

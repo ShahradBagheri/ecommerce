@@ -33,7 +33,7 @@ activate() {
 activate "$release"
 if sudo -n /usr/bin/systemctl restart "$service" &&
    curl --fail --silent --show-error --retry 30 --retry-connrefused \
-     --retry-delay 2 --max-time 5 http://127.0.0.1:8080/showcase-item/all >/dev/null; then
+     --retry-delay 2 --max-time 5 http://127.0.0.1:8080/showcase/all >/dev/null; then
   printf 'Deployed %s\n' "$commit"
   exit 0
 fi

@@ -70,8 +70,7 @@
               <div class="pet-showcase-slot" [class.mini]="slot[0].mini">
               @for (item of slot; track item.id) {
                 <a class="pet-showcase-banner" [attr.aria-label]="showcaseLabel(item)"
-                   [routerLink]="item.productId ? ['/product', item.productId] : ['/products']"
-                   [queryParams]="item.productId ? null : { brand: item.brandId, category: item.categoryId, subcategory: item.subcategoryIds?.join(',') || item.subcategoryId }">
+                   [routerLink]="showcaseLink(item)">
                   <span class="pet-product-open" aria-hidden="true"><app-store-icon [name]="arrow" [size]="18" /></span>
                   <img [src]="imageUrl(item.imageUrl)" alt="" loading="lazy">
                   @if (item.caption) {

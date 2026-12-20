@@ -29,7 +29,7 @@ export class AdminRail {
  readonly logoutFailed=signal(false);
  readonly collapsed=signal(false); readonly mobileOpen=signal(false); readonly openGroup=signal('');
  readonly groups:NavGroup[]=[
-  {key:'catalog',label:'Catalog',icon:'◇',items:[{label:'Products',path:'/product',icon:''},{label:'Brands',path:'/brand',icon:''},{label:'Product variants',path:'/product-variant',icon:''},{label:'Product prices',path:'/product-price',icon:''},{label:'Categories',path:'/category',icon:''},{label:'Subcategories',path:'/subcategory',icon:''},{label:'Units',path:'/unit',icon:''},{label:'Showcase items',path:'/showcase-item',icon:''}]},
+  {key:'catalog',label:'Catalog',icon:'◇',items:[{label:'Products',path:'/product',icon:''},{label:'Brands',path:'/brand',icon:''},{label:'Product variants',path:'/product-variant',icon:''},{label:'Product prices',path:'/product-price',icon:''},{label:'Categories',path:'/category',icon:''},{label:'Subcategories',path:'/subcategory',icon:''},{label:'Units',path:'/unit',icon:''},{label:'Showcases',path:'/showcase',icon:''}]},
   {key:'inventory',label:'Inventory',icon:'▣',items:[{label:'Product stock',path:'/product-stock',icon:''},{label:'Stock movements',path:'/stock-movement',icon:''},{label:'Movement types',path:'/movement-type',icon:''}]},
   {key:'sales',label:'Sales',icon:'▥',items:[{label:'Orders',path:'/order',icon:''},{label:'Invoices',path:'/invoice',icon:''},{label:'Sales settings',path:'/sale-settings',icon:''},{label:'Delivery schedule',path:'/delivery-schedule',icon:''}]},
  ];

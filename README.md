@@ -102,7 +102,9 @@ cd backend/ecommerce
 
 On Linux or macOS, run `./mvnw spring-boot:run`. Alternatively, use the IntelliJ **Backend** run configuration (main class `com.notshahrad.ecommerce.EcommerceApplication`, working directory `backend/ecommerce`). Keep Lombok and MapStruct annotation processing enabled.
 
-Check that the API and database are responding at <http://localhost:8080/showcase-item/all>. An empty JSON array is valid for a fresh database.
+Check that the API and database are responding at <http://localhost:8080/showcase/all>. An empty JSON array is valid for a fresh database.
+
+On its first PostgreSQL startup after upgrading, the API preserves showcase IDs and banner details, converts catalog selections into individual links, and keeps the original rows in `showcase_item_legacy`. Deploy the API and both Angular applications together. Use a pre-upgrade database backup if you need to restore the previous application version after the migration completes.
 
 ### 3. Start the Angular applications
 

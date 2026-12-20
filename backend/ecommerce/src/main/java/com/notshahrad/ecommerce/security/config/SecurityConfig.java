@@ -67,7 +67,7 @@ public class SecurityConfig {
                                 "/product-stock/**",
                                 "/stock-movement/**",
                                 "/store-settings/**",
-                                "/showcase-item/**"
+                                "/showcase/**", "/showcase-item/all", "/showcase-item/images/**"
                         ).permitAll()
                         .requestMatchers("/admin/**").hasRole("ADMIN")
                         .anyRequest().authenticated()

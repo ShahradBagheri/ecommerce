@@ -1,6 +1,10 @@
 import { Injectable, signal } from '@angular/core';
 
 const fa: Record<string, string> = {
+  'Showcases':'ویترین‌ها', 'Add showcase':'افزودن ویترین', 'Edit showcase':'ویرایش ویترین',
+  'Select a record':'انتخاب مورد', 'Remove':'حذف', 'Delete this showcase?':'آیا از حذف این ویترین مطمئن هستید؟',
+  'Could not load showcases.':'بارگذاری ویترین‌ها ناموفق بود.', 'Could not save showcase.':'ذخیره ویترین ناموفق بود.',
+  'Could not delete showcase.':'حذف ویترین ناموفق بود.',
   'The server connection was lost.':'ارتباط با سرور قطع شد.',
   'The change conflicts with existing data. Check for duplicate values or linked records.':'این تغییر با داده‌های موجود تداخل دارد. مقادیر تکراری یا رکوردهای مرتبط را بررسی کنید.',
   'Awaiting test payment':'در انتظار پرداخت آزمایشی', 'Test payment failed':'پرداخت آزمایشی ناموفق', 'Test payment cancelled':'پرداخت آزمایشی لغو شد',

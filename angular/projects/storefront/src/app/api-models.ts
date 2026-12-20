@@ -196,32 +196,6 @@ export interface SubcategoryResponse {
   priority: number;
 }
 
-// Showcase Item Types
-export interface ShowcaseItemResponse {
-  id: number;
-  brandId: number | null;
-  brandName: string | null;
-  productId: number | null;
-  productName: string | null;
-  categoryId: number | null;
-  categoryName: string | null;
-  subcategoryId: number | null;
-  subcategoryName: string | null;
-  imageUrl: string | null;
-  mini: boolean | null;
-  caption?: string | null;
-  subcategoryIds?: number[] | null;
-  priority: number;
-}
-
-export interface ShowcaseItemSearchCriteria {
-  brandName?: string;
-  productName?: string;
-  categoryName?: string;
-  subcategoryName?: string;
-  mini?: boolean;
-}
-
 // Store Settings Types
 export interface StoreSettings {
   id: number;

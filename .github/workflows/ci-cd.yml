@@ -58,7 +58,7 @@ jobs:
           api_pid=$!
           trap 'kill "$api_pid" 2>/dev/null || true' EXIT
           if ! curl --fail --silent --show-error --retry 30 --retry-connrefused \
-            --retry-delay 2 --max-time 5 http://127.0.0.1:8080/showcase-item/all; then
+            --retry-delay 2 --max-time 5 http://127.0.0.1:8080/showcase/all; then
             cat "$RUNNER_TEMP/ecommerce.log"
             exit 1
           fi
@@ -141,8 +141,8 @@ jobs:
         run: |
           set -euo pipefail
           for url in https://46.249.111.55:2083/ https://46.249.111.55:8443/ \
-            https://46.249.111.55:2083/api/showcase-item/all \
-            https://46.249.111.55:8443/admin-api/showcase-item/all; do
+            https://46.249.111.55:2083/api/showcase/all \
+            https://46.249.111.55:8443/admin-api/showcase/all; do
             curl --fail --silent --show-error --retry 3 --max-time 10 "$url" >/dev/null
           done
 

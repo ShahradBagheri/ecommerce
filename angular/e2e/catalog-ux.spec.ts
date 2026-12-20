@@ -10,7 +10,7 @@ test.beforeEach(async ({ page }) => {
   await page.route('**/category/all', route => route.fulfill({ json: [{ id: 1, name: 'Food' }] }));
   await page.route('**/subcategory/all', route => route.fulfill({ json: [] }));
   await page.route('**/brand/all', route => route.fulfill({ json: [{ id: 2, name: 'Paws' }, { id: 3, name: 'Acme' }] }));
-  await page.route('**/showcase-item/all', route => route.fulfill({ json: [] }));
+  await page.route('**/showcase/all', route => route.fulfill({ json: [] }));
   await page.route('**/product/card**', route => {
     const content = new URL(route.request().url()).searchParams.get('name') === 'missing' ? [] : cards;
     return route.fulfill({ json: { content, totalElements: content.length, totalPages: 1, number: 0 } });

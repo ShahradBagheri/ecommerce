@@ -1,5 +1,47 @@
 import { expect, test } from '@playwright/test';
 
+test('admin can add multiple destinations to a showcase', async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('adminAuthToken', 'admin-test');
+    localStorage.setItem('adminLanguage', 'en');
+  });
+  await page.route('**/auth/validate', route => route.fulfill({ status: 204 }));
+  await page.route('**/store-settings/load', route => route.fulfill({ json: {} }));
+  await page.route('**/brand/all', route => route.fulfill({ json: [{ id: 2, name: 'Acme' }, { id: 3, name: 'Zest' }] }));
+  await page.route('**/product/all', route => route.fulfill({ json: [{ id: 5, name: 'Kibble' }] }));
+  await page.route('**/category/all', route => route.fulfill({ json: [] }));
+  await page.route('**/subcategory/all', route => route.fulfill({ json: [] }));
+  const showcase = {
+    id: 1, imageUrl: null, mini: false, caption: 'Featured food', priority: 0,
+    items: [{ id: 11, type: 'BRAND', targetId: 2, name: 'Acme' }, { id: 12, type: 'BRAND', targetId: 3, name: 'Zest' },
+      { id: 13, type: 'PRODUCT', targetId: 5, name: 'Kibble' }],
+  };
+  let saved = false;
+  await page.route('**/showcase/search?*', route => route.fulfill({
+    json: { content: saved ? [showcase] : [], totalPages: saved ? 1 : 0, totalElements: saved ? 1 : 0 },
+  }));
+  await page.route('**/admin/showcase/save', route => {
+    saved = true;
+    return route.fulfill({ json: showcase });
+  });
+  await page.goto('http://127.0.0.1:4301/showcase');
+  await page.getByRole('button', { name: 'Add new' }).click();
+  const editor = page.locator('form.editor');
+  await editor.getByRole('button', { name: 'Brand', exact: true }).click();
+  await page.getByRole('option', { name: 'Acme' }).click();
+  await editor.getByRole('button', { name: 'Brand', exact: true }).click();
+  await page.getByRole('option', { name: 'Zest' }).click();
+  await editor.getByRole('button', { name: 'Product', exact: true }).click();
+  await page.getByRole('option', { name: 'Kibble' }).click();
+  await page.getByLabel('Caption').fill('Featured food');
+  const request = page.waitForRequest(request => request.url().endsWith('/admin/showcase/save'));
+  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  const body = (await request).postData();
+  expect(body).toMatch(/name="brandIds"\r?\n\r?\n2,3/);
+  expect(body).toMatch(/name="productIds"\r?\n\r?\n5/);
+  await expect(page.getByRole('cell', { name: 'Acme, Zest' })).toBeVisible();
+});
+
 test('cart quantity and showcase sizing on the storefront', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.setItem('language', 'en');
@@ -13,10 +55,18 @@ test('cart quantity and showcase sizing on the storefront', async ({ page }) => 
   await page.route('**/category/all', route => route.fulfill({ json: [] }));
   await page.route('**/subcategory/all', route => route.fulfill({ json: [] }));
   await page.route('**/product/card/**', route => route.fulfill({ json: { content: [] } }));
-  await page.route('**/showcase-item/all', route => route.fulfill({ json: [false, true, false, true, true].map((mini, index) => ({
+  const targets = [
+    [['BRAND', 31, 'Royal Canin']],
+    [['SUBCATEGORY', 10, 'Cat Food']],
+    [['PRODUCT', 42, 'Kibble']],
+    [['CATEGORY', 2, 'Dogs'], ['SUBCATEGORY', 10, 'Cat Food'], ['SUBCATEGORY', 11, 'Dog Food']],
+    [['PRODUCT', 42, 'Kibble'], ['PRODUCT', 43, 'Treats'], ['BRAND', 31, 'Royal Canin'],
+      ['BRAND', 32, 'Acme'], ['CATEGORY', 2, 'Dogs'], ['CATEGORY', 3, 'Cats']],
+  ];
+  await page.route('**/showcase/all', route => route.fulfill({ json: [false, true, false, true, true].map((mini, index) => ({
     id: index + 1, priority: index, mini, imageUrl: '/home/pet-food.jpg',
-    ...[{ brandId: 31, brandName: 'Royal Canin' }, { subcategoryId: 10, subcategoryName: 'Cat Food' },
-        { productId: 42, productName: 'Kibble', categoryId: 6 }, { categoryId: 2, categoryName: 'Dogs', caption: 'New arrivals', subcategoryIds: [10, 11] }][index],
+    caption: index === 3 ? 'New arrivals' : index === 4 ? 'Featured food' : null,
+    items: targets[index].map(([type, targetId, name], id) => ({ id: id + 1, type, targetId, name })),
   })) }));
   await page.route('**/cart/me', route => route.fulfill({ json: cart }));
   await page.route('**/cart/item/*', route => {
@@ -39,8 +89,10 @@ test('cart quantity and showcase sizing on the storefront', async ({ page }) => 
   await expect(page.getByRole('link', { name: 'Royal Canin' })).toHaveAttribute('href', '/products?brand=31');
   await expect(page.getByRole('link', { name: 'Cat Food' })).toHaveAttribute('href', '/products?subcategory=10');
   await expect(page.getByRole('link', { name: 'New arrivals' })).toHaveAttribute('href', '/products?category=2&subcategory=10,11');
-  await expect(page.locator('.showcase-caption')).toHaveText('New arrivals');
+  await expect(page.locator('.showcase-caption')).toHaveText(['New arrivals', 'Featured food']);
   await expect(page.getByRole('link', { name: 'Kibble' })).toHaveAttribute('href', '/product/42');
+  await expect(page.getByRole('link', { name: 'Featured food' }))
+    .toHaveAttribute('href', '/products?brand=31,32&product=42,43&category=2,3');
   const normal = (await slots.nth(0).locator('a').boundingBox())!;
   const pair = (await slots.nth(1).boundingBox())!;
   const mini = (await slots.nth(1).locator('a').first().boundingBox())!;
@@ -64,6 +116,14 @@ test('cart quantity and showcase sizing on the storefront', async ({ page }) => 
   await expect(badge).toHaveText('2');
   await page.getByRole('button', { name: 'Remove Toy' }).click();
   await expect(badge).toHaveCount(0);
+  const cardQuery = page.waitForRequest(request => new URL(request.url()).pathname.endsWith('/product/card'));
+  await page.getByRole('button', { name: 'Close cart' }).click();
+  await page.route('**/product/card?*', route => route.fulfill({ json: { content: [], totalPages: 0, totalElements: 0 } }));
+  await page.getByRole('link', { name: 'Featured food' }).click();
+  const filters = new URL((await cardQuery).url()).searchParams;
+  expect(filters.get('productIds')).toBe('42,43');
+  expect(filters.get('categoryIds')).toBe('2,3');
+  expect(filters.get('brandIds')).toBe('31,32');
 });
 
 for (const language of ['en', 'fa']) {

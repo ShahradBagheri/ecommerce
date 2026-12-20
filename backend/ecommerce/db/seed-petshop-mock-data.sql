@@ -144,12 +144,12 @@ BEGIN
                 outbound_id, 2, now() - interval '1 day', now());
         -- The two movements above are the only movements using these newly inserted types.
         IF item.priority IN (1, 4, 8, 10, 12, 13) THEN
-            INSERT INTO showcase_item (product_id, category_id, subcategory_id, image_url, mini, priority, created_at, updated_at)
-            SELECT product_id_value, s.category_id, s.id, image_url_value, item.priority IN (8, 10, 12, 13),
-                   item.priority, now(), now()
-            FROM subcategory s WHERE s.id = sub_ids[item.sub_slot]
+            INSERT INTO showcase (image_url, mini, priority, created_at, updated_at)
+            VALUES (image_url_value, item.priority IN (8, 10, 12, 13), item.priority, now(), now())
             RETURNING id INTO inserted_id;
-            INSERT INTO petshop_mock_rows VALUES ('showcase_item', inserted_id);
+            INSERT INTO showcase_link (showcase_id, product_id, created_at)
+            VALUES (inserted_id, product_id_value, now());
+            INSERT INTO petshop_mock_rows VALUES ('showcase', inserted_id);
         END IF;
     END LOOP;
     INSERT INTO petshop_mock_rows

@@ -5,6 +5,8 @@ DECLARE
     cats bigint;
     dogs bigint;
     first_priority bigint;
+    banner record;
+    showcase_id_value bigint;
 BEGIN
     -- Require unambiguous matches so a different catalog cannot get incorrect links.
     SELECT id INTO STRICT cats FROM subcategory
@@ -17,13 +19,18 @@ BEGIN
     ON CONFLICT (normalized_name) DO NOTHING;
     SELECT id INTO STRICT royal FROM brand WHERE normalized_name = 'royal canin';
 
-    SELECT coalesce(min(priority), 3) - 3 INTO first_priority FROM showcase_item;
-    INSERT INTO showcase_item (created_at, updated_at, image_url, mini, priority, brand_id, subcategory_id)
-    SELECT now(), now(), banner.url, banner.mini, first_priority + banner.position, banner.brand, banner.food
-    FROM (VALUES
-        ('/showcase-item/images/royal-canin.jpg', false, 0, royal, NULL),
-        ('/showcase-item/images/cat-food.jpg', true, 1, NULL, cats),
-        ('/showcase-item/images/dog-food.jpg', true, 2, NULL, dogs)
-    ) AS banner(url, mini, position, brand, food)
-    WHERE NOT EXISTS (SELECT FROM showcase_item WHERE image_url = banner.url);
+    SELECT coalesce(min(priority), 3) - 3 INTO first_priority FROM showcase;
+    FOR banner IN SELECT * FROM (VALUES
+            ('/showcase-item/images/royal-canin.jpg', false, 0, royal, NULL),
+            ('/showcase-item/images/cat-food.jpg', true, 1, NULL, cats),
+            ('/showcase-item/images/dog-food.jpg', true, 2, NULL, dogs)
+        ) AS seed(url, mini, position, brand, food)
+        WHERE NOT EXISTS (SELECT FROM showcase WHERE image_url = seed.url)
+    LOOP
+        INSERT INTO showcase (created_at, updated_at, image_url, mini, priority)
+        VALUES (now(), now(), banner.url, banner.mini, first_priority + banner.position)
+        RETURNING id INTO showcase_id_value;
+        INSERT INTO showcase_link (showcase_id, created_at, brand_id, subcategory_id)
+        VALUES (showcase_id_value, now(), banner.brand, banner.food);
+    END LOOP;
 END $$;

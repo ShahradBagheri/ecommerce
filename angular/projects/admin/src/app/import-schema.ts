@@ -36,6 +36,15 @@ function amount(key: string, example: number, min = 0, whole = false, optional =
   }, optional);
 }
 const id = (key: string, optional = false) => amount(key, 1, 1, true, optional);
+function ids(key: string): Field {
+  return field(key, '1,2', 'Comma-separated positive IDs', value => {
+    const parts = value.split(',').map(part => part.trim());
+    if (parts.some(part => !/^[1-9]\d*$/.test(part) || !Number.isSafeInteger(Number(part)))) {
+      throw new Error('Use comma-separated positive IDs');
+    }
+    return parts.join(',');
+  }, true);
+}
 const positive = (key: string) => amount(key, 1, Number.MIN_VALUE);
 const priority = () => amount('priority', 0, 0, true);
 function choice(key: string, ...choices: string[]): Field {
@@ -108,9 +117,16 @@ export const destinations: Record<string, Destination> = {
   category: { label: 'Categories', fields: [text('name', 'Pet food'), priority()] },
   subcategory: { label: 'Subcategories', fields: [text('name', 'Dry food'), priority(), id('categoryId')] },
   unit: { label: 'Units', fields: [text('name', 'Kilogram'), text('shortName', 'kg')] },
-  'showcase-item': {
-    label: 'Showcase items', multipart: true, images: ['image'],
-    fields: [id('productId'), id('categoryId', true), id('subcategoryId', true), flag('mini'), priority()],
+  showcase: {
+    label: 'Showcases', multipart: true, images: ['image'],
+    fields: [ids('productIds'), ids('brandIds'), ids('categoryIds'), ids('subcategoryIds'),
+      text('caption', 'Featured products', true), flag('mini'), priority()],
+    convert: values => {
+      if (!['productIds', 'brandIds', 'categoryIds', 'subcategoryIds'].some(key => values[key])) {
+        throw new Error('Select at least one showcase destination');
+      }
+      return values;
+    },
   },
   'product-stock': {
     label: 'Product stock', method: 'PUT', fields: [id('id'), choice('action', 'increase', 'decrease'), positive('amount')],
