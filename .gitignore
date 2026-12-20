@@ -39,3 +39,7 @@ target/
 dist/
 coverage/
 .angular/
+
+# Keep Markdown files local except for the root README.
+*.[mM][dD]
+!/README.md
