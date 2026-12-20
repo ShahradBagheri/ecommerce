@@ -176,8 +176,8 @@ class CommerceIntegrityTest {
         assertThat(response.delivery().deliveryLatitude()).isEqualByComparingTo("35.689");
         assertThat(response.delivery().deliveryLongitude()).isEqualByComparingTo("51.389");
         assertThat(response.adjustments()).singleElement().satisfies(adjustment -> {
-            assertThat(adjustment.getType()).isEqualTo(PriceAdjustment.Type.DELIVERY_FEE);
-            assertThat(adjustment.getAmount()).isEqualByComparingTo("4.00");
+            assertThat(adjustment.type()).isEqualTo(PriceAdjustment.Type.DELIVERY_FEE);
+            assertThat(adjustment.amount()).isEqualByComparingTo("4.00");
         });
     }
 

@@ -1,6 +1,8 @@
 package com.notshahrad.ecommerce.dto.sale;
 
 import com.notshahrad.ecommerce.entity.Order;
+import com.notshahrad.ecommerce.entity.Invoice;
+import com.notshahrad.ecommerce.entity.InvoiceItem;
 import com.notshahrad.ecommerce.entity.OrderItem;
 import com.notshahrad.ecommerce.entity.PriceAdjustment;
 import com.notshahrad.ecommerce.entity.PriceAdjustment.Type;
@@ -12,6 +14,7 @@ import java.util.Objects;
 
 public record SaleTotals(BigDecimal subtotal, BigDecimal shippingAmount, BigDecimal taxPercentage,
                          BigDecimal taxAmount, BigDecimal totalPrice, List<PriceAdjustment> adjustments) {
+    static final BigDecimal MAX_AMOUNT = new BigDecimal("99999999999999999.99");
     public static BigDecimal money(BigDecimal value) {
         return Objects.requireNonNullElse(value, BigDecimal.ZERO).setScale(2, RoundingMode.HALF_UP);
     }
@@ -43,6 +46,40 @@ public record SaleTotals(BigDecimal subtotal, BigDecimal shippingAmount, BigDeci
         var percentage = adjustments.stream().anyMatch(line -> line.getType() == Type.TAX)
                 ? money(order.getTaxPercentage()) : null;
         return calculate(subtotal(order), shipping, percentage, adjustments);
+    }
+
+    public static SaleTotals fixed(Order order) {
+        var adjustments = List.copyOf(order.getAdjustments());
+        var subtotal = subtotal(order);
+        var shipping = sumOfType(adjustments, Type.DELIVERY_FEE);
+        var tax = sumOfType(adjustments, Type.TAX);
+        if (shipping.compareTo(MAX_AMOUNT) > 0 || tax.compareTo(MAX_AMOUNT) > 0) {
+            throw new IllegalArgumentException("Combined shipping or tax exceeds the maximum amount.");
+        }
+        return new SaleTotals(subtotal, shipping, money(null), tax, nonNegativeTotal(subtotal, adjustments), adjustments);
+    }
+
+    private static BigDecimal sumOfType(List<PriceAdjustment> adjustments, Type type) {
+        return adjustments.stream().filter(line -> line.getType() == type)
+                .map(PriceAdjustment::getAmount).reduce(money(null), BigDecimal::add);
+    }
+
+    public static List<PriceAdjustment> invoiceAdjustments(Invoice invoice) {
+        return Boolean.TRUE.equals(invoice.getAdjustmentsRecorded())
+                ? List.copyOf(invoice.getAdjustments()) : adjustmentsFor(invoice.getOrder());
+    }
+
+    public static BigDecimal invoiceSubtotal(Invoice invoice) {
+        return money(invoice.getItems().stream().map(InvoiceItem::getTotalPrice)
+                .filter(Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add));
+    }
+
+    public static BigDecimal nonNegativeTotal(BigDecimal subtotal, List<PriceAdjustment> adjustments) {
+        BigDecimal total = total(subtotal, adjustments);
+        if (total.signum() < 0) {
+            throw new IllegalArgumentException("Discounts cannot reduce the total below zero.");
+        }
+        return total;
     }
 
     public static List<PriceAdjustment> adjustmentsFor(Order order) {

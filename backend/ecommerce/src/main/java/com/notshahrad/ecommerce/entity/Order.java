@@ -57,6 +57,8 @@ public class Order extends BaseEntity {
     @OrderColumn(name = "position")
     private List<PriceAdjustment> adjustments = new ArrayList<>();
 
+    private Boolean fixedAdjustments;
+
     @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<OrderItem> items = new ArrayList<>();
 

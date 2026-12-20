@@ -3,13 +3,16 @@ package com.notshahrad.ecommerce.controller.admin;
 import com.notshahrad.ecommerce.dto.order.OrderItemRequest;
 import com.notshahrad.ecommerce.dto.order.OrderMapper;
 import com.notshahrad.ecommerce.dto.order.OrderRequest;
-import com.notshahrad.ecommerce.dto.order.OrderResponse;
+import com.notshahrad.ecommerce.dto.order.AdminOrderResponse;
+import com.notshahrad.ecommerce.dto.admin.CustomerContact;
+import com.notshahrad.ecommerce.dto.sale.PriceAdjustmentRequest;
 import com.notshahrad.ecommerce.entity.Order;
 import com.notshahrad.ecommerce.entity.OrderItem;
 import com.notshahrad.ecommerce.entity.ProductVariant;
 import com.notshahrad.ecommerce.entity.User;
 import com.notshahrad.ecommerce.enums.OrderStatus;
 import com.notshahrad.ecommerce.service.OrderItemService;
+import com.notshahrad.ecommerce.service.InvoiceService;
 import com.notshahrad.ecommerce.service.OrderService;
 import com.notshahrad.ecommerce.service.ProductVariantService;
 import com.notshahrad.ecommerce.service.UserService;
@@ -43,13 +46,15 @@ public class AdminOrderController {
     private final BetaPaymentService payments;
     private final OrderRepository orders;
     private final AdminDelete adminDelete;
+    private final InvoiceService invoiceService;
 
     @Autowired
     public AdminOrderController(OrderService orderService,
                                 OrderItemService orderItemService,
                                 UserService userService,
                                 ProductVariantService productVariantService,
-                                OrderMapper orderMapper, BetaPaymentService payments, OrderRepository orders, AdminDelete adminDelete) {
+                                OrderMapper orderMapper, BetaPaymentService payments, OrderRepository orders,
+                                AdminDelete adminDelete, InvoiceService invoiceService) {
         this.adminDelete = adminDelete;
         this.payments = payments;
         this.orders = orders;
@@ -58,24 +63,26 @@ public class AdminOrderController {
         this.userService = userService;
         this.productVariantService = productVariantService;
         this.orderMapper = orderMapper;
+        this.invoiceService = invoiceService;
     }
 
     @GetMapping("/all")
-    public ResponseEntity<List<OrderResponse>> findAll() {
-        List<OrderResponse> orders = orderService.findAll().stream()
-                .map(orderMapper::toOrderResponse)
+    public ResponseEntity<List<AdminOrderResponse>> findAll() {
+        List<AdminOrderResponse> orders = orderService.findAll().stream()
+                .map(this::response)
                 .collect(Collectors.toList());
         return ResponseEntity.ok().body(orders);
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<OrderResponse> getById(@PathVariable Long id) {
+    public ResponseEntity<AdminOrderResponse> getById(@PathVariable Long id) {
         Order order = orderService.findById(id).orElseThrow(() -> new IllegalArgumentException("Order not found"));
-        return ResponseEntity.ok().body(orderMapper.toOrderResponse(order));
+        return ResponseEntity.ok(response(order));
     }
 
     @PostMapping("/save")
-    public ResponseEntity<OrderResponse> saveOrder(@RequestBody OrderRequest request) {
+    @Transactional
+    public ResponseEntity<AdminOrderResponse> saveOrder(@RequestBody OrderRequest request) {
         Long userId = request.userId();
         if (userId == null) {
             userId = getCurrentUserId();
@@ -100,16 +107,18 @@ public class AdminOrderController {
             order.getItems().add(item);
         }
 
+        applyAdjustments(order, request);
         Order saved = orderService.save(order);
         saved.getItems().forEach(orderItemService::save);
 
-        return ResponseEntity.ok().body(orderMapper.toOrderResponse(saved));
+        return ResponseEntity.ok(response(saved));
     }
 
     @PutMapping("/update")
-    public ResponseEntity<OrderResponse> updateOrder(@RequestBody OrderRequest request,
+    @Transactional
+    public ResponseEntity<AdminOrderResponse> updateOrder(@RequestBody OrderRequest request,
                                                      @RequestParam Long id) {
-        Order existing = orderService.findById(id)
+        Order existing = orders.findLockedById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Order not found"));
 
         Long userId = request.userId();
@@ -120,6 +129,7 @@ public class AdminOrderController {
         User user = userService.findById(userId)
                 .orElseThrow(() -> new IllegalArgumentException("User not found"));
         if (existing.getPaymentStatus() != null) throw new IllegalArgumentException("Checkout orders cannot be edited");
+        invoiceService.preserveLegacyAdjustments(existing);
         existing.setUser(user);
         existing.setStatus(request.status());
 
@@ -138,10 +148,11 @@ public class AdminOrderController {
             existing.getItems().add(item);
         }
 
+        applyAdjustments(existing, request);
         Order updated = orderService.update(existing);
         existing.getItems().forEach(orderItemService::save);
 
-        return ResponseEntity.ok().body(orderMapper.toOrderResponse(updated));
+        return ResponseEntity.ok(response(updated));
     }
 
     @DeleteMapping("/{id}")
@@ -153,13 +164,13 @@ public class AdminOrderController {
     }
 
     @PutMapping("/{id}/cancel")
-    public ResponseEntity<OrderResponse> cancelOrder(@PathVariable Long id) {
-        return ResponseEntity.ok(orderMapper.toOrderResponse(payments.cancelByAdmin(id)));
+    public ResponseEntity<AdminOrderResponse> cancelOrder(@PathVariable Long id) {
+        return ResponseEntity.ok(response(payments.cancelByAdmin(id)));
     }
 
     @Transactional
     @PutMapping("/{id}/next-status")
-    public ResponseEntity<OrderResponse> nextOrderStatus(@PathVariable Long id) {
+    public ResponseEntity<AdminOrderResponse> nextOrderStatus(@PathVariable Long id) {
         Order order = orders.findLockedById(id).orElseThrow(() -> new IllegalArgumentException("Order not found"));
         if (order.getPaymentStatus() != null && order.getPaymentStatus() != PaymentStatus.PAID) {
             throw new IllegalArgumentException("Payment is required before fulfillment");
@@ -176,10 +187,23 @@ public class AdminOrderController {
         if (nextStatus != currentStatus) {
             order.setStatus(nextStatus);
             Order updated = orderService.save(order);
-            return ResponseEntity.ok().body(orderMapper.toOrderResponse(updated));
+            return ResponseEntity.ok(response(updated));
         } else {
             return ResponseEntity.badRequest().build(); // No next status available
         }
+    }
+
+    private void applyAdjustments(Order order, OrderRequest request) {
+        if (request.adjustments() != null) {
+            var adjustments = PriceAdjustmentRequest.toAdjustments(request.adjustments());
+            order.getAdjustments().clear();
+            order.getAdjustments().addAll(adjustments);
+            order.setFixedAdjustments(true);
+        }
+    }
+
+    private AdminOrderResponse response(Order order) {
+        return new AdminOrderResponse(orderMapper.toOrderResponse(order), CustomerContact.from(order.getUser()));
     }
 
     private Long getCurrentUserId() {

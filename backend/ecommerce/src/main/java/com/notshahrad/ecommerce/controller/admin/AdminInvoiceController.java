@@ -4,11 +4,14 @@ import com.notshahrad.ecommerce.dto.invoice.InvoiceItemRequest;
 import com.notshahrad.ecommerce.dto.invoice.InvoiceMapper;
 import com.notshahrad.ecommerce.dto.invoice.InvoiceRequest;
 import com.notshahrad.ecommerce.dto.invoice.InvoiceResponse;
+import com.notshahrad.ecommerce.dto.sale.PriceAdjustmentRequest;
+import com.notshahrad.ecommerce.dto.sale.SaleTotals;
 import com.notshahrad.ecommerce.entity.Invoice;
 import com.notshahrad.ecommerce.entity.InvoiceItem;
 import com.notshahrad.ecommerce.entity.Order;
 import com.notshahrad.ecommerce.entity.ProductVariant;
 import com.notshahrad.ecommerce.enums.InvoiceStatus;
+import com.notshahrad.ecommerce.repository.InvoiceRepository;
 import com.notshahrad.ecommerce.service.InvoiceItemService;
 import com.notshahrad.ecommerce.service.InvoiceService;
 import com.notshahrad.ecommerce.service.OrderService;
@@ -17,6 +20,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
@@ -35,18 +39,20 @@ public class AdminInvoiceController {
     private final OrderService orderService;
     private final ProductVariantService productVariantService;
     private final InvoiceMapper invoiceMapper;
+    private final InvoiceRepository invoices;
 
     @Autowired
     public AdminInvoiceController(InvoiceService invoiceService,
                                   InvoiceItemService invoiceItemService,
                                   OrderService orderService,
                                   ProductVariantService productVariantService,
-                                  InvoiceMapper invoiceMapper) {
+                                  InvoiceMapper invoiceMapper, InvoiceRepository invoices) {
         this.invoiceService = invoiceService;
         this.invoiceItemService = invoiceItemService;
         this.orderService = orderService;
         this.productVariantService = productVariantService;
         this.invoiceMapper = invoiceMapper;
+        this.invoices = invoices;
     }
 
     @GetMapping("/all")
@@ -64,6 +70,7 @@ public class AdminInvoiceController {
     }
 
     @PostMapping("/save")
+    @Transactional
     public ResponseEntity<InvoiceResponse> saveInvoice(@RequestBody InvoiceRequest request) {
         Order order = invoiceOrder(request.orderId());
 
@@ -87,6 +94,7 @@ public class AdminInvoiceController {
         }
 
 
+        applyAdjustments(invoice, request);
         Invoice saved = invoiceService.save(invoice);
         saved.getItems().forEach(invoiceItemService::save);
 
@@ -94,9 +102,10 @@ public class AdminInvoiceController {
     }
 
     @PutMapping("/update")
+    @Transactional
     public ResponseEntity<InvoiceResponse> updateInvoice(@RequestBody InvoiceRequest request,
                                                          @RequestParam Long id) {
-        Invoice existing = invoiceService.findById(id)
+        Invoice existing = invoices.findLockedById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Invoice not found"));
 
         Order order = invoiceOrder(request.orderId());
@@ -121,6 +130,7 @@ public class AdminInvoiceController {
             existing.getItems().add(item);
         }
 
+        applyAdjustments(existing, request);
         Invoice updated = invoiceService.update(existing);
         existing.getItems().forEach(invoiceItemService::save);
 
@@ -134,14 +144,24 @@ public class AdminInvoiceController {
     }
 
     @PutMapping("/{id}/cancel")
+    @Transactional
     public ResponseEntity<InvoiceResponse> cancelInvoice(@PathVariable Long id) {
-        Invoice invoice = invoiceService.findById(id)
+        Invoice invoice = invoices.findLockedById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Invoice not found"));
 
         invoice.setStatus(InvoiceStatus.CANCELLED);
         Invoice updated = invoiceService.save(invoice);
 
         return ResponseEntity.ok().body(invoiceMapper.toInvoiceResponse(updated));
+    }
+
+    private void applyAdjustments(Invoice invoice, InvoiceRequest request) {
+        if (request.adjustments() != null || !Boolean.TRUE.equals(invoice.getAdjustmentsRecorded())) {
+            var adjustments = request.adjustments() == null ? SaleTotals.adjustmentsFor(invoice.getOrder())
+                    : PriceAdjustmentRequest.toAdjustments(request.adjustments());
+            invoice.recordAdjustments(adjustments);
+        }
+        SaleTotals.nonNegativeTotal(SaleTotals.invoiceSubtotal(invoice), invoice.getAdjustments());
     }
 
     private Order invoiceOrder(Long id) {

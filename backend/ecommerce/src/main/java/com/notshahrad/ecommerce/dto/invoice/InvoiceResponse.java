@@ -2,8 +2,10 @@ package com.notshahrad.ecommerce.dto.invoice;
 
 import com.notshahrad.ecommerce.enums.InvoiceStatus;
 import com.notshahrad.ecommerce.dto.delivery.OrderDeliveryResponse;
-import com.notshahrad.ecommerce.entity.PriceAdjustment;
+import com.notshahrad.ecommerce.dto.sale.PriceAdjustmentResponse;
+import com.notshahrad.ecommerce.dto.admin.CustomerContact;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -14,8 +16,12 @@ public record InvoiceResponse(
         LocalDateTime invoiceDate,
         LocalDateTime dueDate,
         InvoiceStatus status,
+        CustomerContact customer,
         OrderDeliveryResponse delivery,
-        List<PriceAdjustment> adjustments,
+        BigDecimal subtotal,
+        BigDecimal totalPrice,
+        Boolean adjustmentsRecorded,
+        List<PriceAdjustmentResponse> adjustments,
         List<InvoiceItemResponse> items
 ) {
 }

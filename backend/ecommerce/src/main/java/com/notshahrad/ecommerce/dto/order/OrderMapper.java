@@ -20,6 +20,7 @@ public interface OrderMapper {
     @Mapping(target = "taxPercentage", ignore = true)
     @Mapping(target = "taxAmount", ignore = true)
     @Mapping(target = "adjustments", ignore = true)
+    @Mapping(target = "fixedAdjustments", ignore = true)
     @Mapping(target = "deliveryLatitude", ignore = true)
     @Mapping(target = "deliveryLongitude", ignore = true)
     @Mapping(target = "deliveryDate", ignore = true)

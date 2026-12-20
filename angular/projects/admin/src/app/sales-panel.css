@@ -1,0 +1,70 @@
+.sales-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  gap: 1rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.sales-column { display: grid; align-content: start; gap: 1rem; min-width: 0; }
+.sales-column .card { padding: clamp(1rem, 2.4vw, 1.5rem); }
+.sales-column h2 { margin: 0 0 .85rem; }
+.sales-column p { margin-block: .6rem 0; }
+.sales-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; align-items: start; }
+.sales-grid :is(input, app-dropdown) { margin-bottom: 0; }
+.linked-order { grid-column: 1 / -1; }
+.record-number { color: var(--muted); font-size: .9rem; }
+.payment-state { font-weight: 600; }
+.record-contact { margin-top: 1rem; padding-top: .75rem; border-top: 1px solid var(--line); }
+.record-contact h3 { margin: 0 0 .2rem; font-size: .875rem; }
+.record-list-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.sales-column .saved-total {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .45rem;
+  margin-top: .85rem;
+  padding-top: .65rem;
+  border-top: 1px solid var(--line);
+}
+.saved-total strong { color: var(--ink); }
+.reset-adjustments { margin-inline-start: .45rem; margin-block-start: .4rem; }
+.sales-list table { text-align: start; }
+
+@media (max-width: 930px) {
+  .sales-fields { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 700px) {
+  .sales-list { padding: .85rem; }
+  .sales-list .mobile-tables .responsive-table { display: block; min-width: 0; }
+  .sales-list .mobile-tables .responsive-table thead { display: none; }
+  .sales-list .mobile-tables .responsive-table tbody { display: grid; gap: .65rem; }
+  .sales-list .mobile-tables .responsive-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .55rem;
+    padding: .8rem;
+    border: 1px solid var(--line);
+    border-radius: .85rem;
+  }
+  .sales-list .mobile-tables .responsive-table tbody td {
+    display: block;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    overflow-wrap: anywhere;
+  }
+  .sales-list .mobile-tables .responsive-table tbody td::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--muted);
+  }
+  .sales-list .mobile-tables .responsive-table tbody td:last-child {
+    grid-column: 1 / -1;
+    padding-top: .5rem;
+    border-top: 1px solid var(--line);
+  }
+}

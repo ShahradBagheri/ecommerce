@@ -26,7 +26,8 @@ public class OrderServiceImpl extends BaseServiceImpl<Order, Long> implements Or
     @Override
     public Order save(Order order) {
         if (order.getId() == null) {
-            saleSettings.calculate(order).applyTo(order);
+            (Boolean.TRUE.equals(order.getFixedAdjustments()) ? SaleTotals.fixed(order) : saleSettings.calculate(order))
+                    .applyTo(order);
         }
         return orderRepository.save(order);
     }
@@ -39,7 +40,8 @@ public class OrderServiceImpl extends BaseServiceImpl<Order, Long> implements Or
         }
         orderRepository.findById(order.getId())
                 .orElseThrow(() -> new IllegalArgumentException("Order not found"));
-        SaleTotals.recalculate(order).applyTo(order);
+        (Boolean.TRUE.equals(order.getFixedAdjustments()) ? SaleTotals.fixed(order) : SaleTotals.recalculate(order))
+                .applyTo(order);
         return orderRepository.save(order);
     }
 

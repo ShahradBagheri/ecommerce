@@ -10,8 +10,8 @@ import { LanguageService } from './language';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (subtotal() !== null || adjustments()?.length) {
-      <section>
-        <h3>{{ i18n.t(pricingTitle()) }}</h3>
+      <section class="card reference-card">
+        <h2>{{ i18n.t(pricingTitle()) }}</h2>
         <dl>
           @if (subtotal() !== null) {
             <dt>{{ i18n.t('Subtotal') }}</dt><dd><bdi>{{ amount(subtotal()) }}</bdi></dd>
@@ -28,8 +28,8 @@ import { LanguageService } from './language';
     }
     @if (delivery(); as details) {
       @if (details.deliveryName || details.deliveryEmail || address() || details.deliveryDate || point()) {
-        <section>
-          <h3>{{ i18n.t('Delivery details') }}</h3>
+        <section class="card reference-card">
+          <h2>{{ i18n.t('Delivery details') }}</h2>
           @if (details.deliveryName) { <p>{{ details.deliveryName }}</p> }
           @if (address(); as addressText) { <p>{{ addressText }}</p> }
           @if (details.deliveryEmail) { <p><bdi>{{ details.deliveryEmail }}</bdi></p> }
@@ -50,8 +50,10 @@ import { LanguageService } from './language';
     }
   `,
   styles: `
-    :host { display: block; }
-    section { margin-block: 1rem; }
+    :host { display: grid; gap: 1rem; min-width: 0; }
+    :host(:empty) { display: none; }
+    section { padding: clamp(1rem, 2.4vw, 1.5rem); }
+    h2 { margin: 0 0 .65rem; }
     dl { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem 1rem; max-width: 24rem; }
     dd { margin: 0; text-align: end; }
     p { overflow-wrap: anywhere; }

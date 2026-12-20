@@ -103,11 +103,11 @@ test('checkout requires a movable map marker and available delivery slot', async
   await expect(page.getByRole('heading', { name: 'Order placed successfully' })).toBeVisible();
 });
 
-test('staff can view order adjustments and delivery details on orders and invoices', async ({ page }) => {
+test('staff can see customer contact and change order and invoice adjustments independently', async ({ page }) => {
   await page.addInitScript(() => { localStorage.setItem('adminAuthToken', 'admin-test'); localStorage.setItem('adminLanguage', 'en'); });
   await page.route('**/auth/validate', route => route.fulfill({ body: 'OK' }));
   await page.route('**/store-settings/load', route => route.fulfill({ json: {} }));
-  await page.route('**/product-variant/all', route => route.fulfill({ json: [] }));
+  await page.route('**/product-variant/all', route => route.fulfill({ json: [{ id: 8, name: 'Large', productName: 'Pet food' }] }));
   await page.route('https://tile.openstreetmap.org/**', route => route.fulfill({ contentType: 'image/png', body: pixel }));
   const delivery = {
     deliveryName:'Ava', deliveryEmail:'ava@example.test', deliveryAddress:'Main Street', deliveryCity:'Tehran',
@@ -117,16 +117,28 @@ test('staff can view order adjustments and delivery details on orders and invoic
   const adjustments = [
     { type:'DELIVERY_FEE', amount:4 }, { type:'TAX', amount:1 }, { type:'DISCOUNT', amount:-2 },
   ];
+  const customer = { username: 'ava-shopper', phoneNumber: '09123456789' };
+  const items = [{ productVariantId: 8, quantity: 1, unitPrice: '10.00' }];
+  const manualOrder = { id: 3, orderNumber: 'ORD-3', userId: 1, orderDate: '2026-12-17T10:00:00',
+    status: 'PENDING', subtotal: 10, totalPrice: 13, items, adjustments, customer };
+  const invoice = { id:2, orderId:1, userId:1, invoiceDate:'2026-12-17T10:00:00', dueDate:'2026-12-31T10:00:00',
+    status:'PENDING', items, adjustments, delivery, customer, adjustmentsRecorded: true };
   await page.route('**/admin/order/all', route => route.fulfill({ json: [{
     id:1, orderNumber:'ORD-1', userId:1, orderDate:'2026-12-17T10:00:00', status:'CONFIRMED',
-    subtotal:10, totalPrice:13, simulatedPaymentTotal:13, paymentStatus:'PAID', items:[], adjustments, ...delivery,
-  }] }));
-  await page.route('**/admin/invoice/all', route => route.fulfill({ json: [{
-    id:2, orderId:1, userId:1, invoiceDate:'2026-12-17T10:00:00', dueDate:'2026-12-31T10:00:00',
-    status:'PENDING', items:[], adjustments, delivery,
-  }] }));
+    subtotal:10, totalPrice:13, simulatedPaymentTotal:13, paymentStatus:'PAID', items, adjustments, customer, ...delivery,
+  }, manualOrder] }));
+  await page.route('**/admin/invoice/all', route => route.fulfill({ json: [invoice] }));
+  await page.route('**/admin/order/update?id=3', route => {
+    manualOrder.adjustments = route.request().postDataJSON().adjustments;
+    return route.fulfill({ json: manualOrder });
+  });
+  await page.route('**/admin/invoice/update?id=2', route => {
+    invoice.adjustments = route.request().postDataJSON().adjustments;
+    return route.fulfill({ json: invoice });
+  });
   await page.goto('http://127.0.0.1:4301/order');
   await expect(page.getByText('Test payment approved').filter({visible:true})).toBeVisible();
+  await expect(page.getByText(customer.username, { exact: true }).filter({ visible: true })).toHaveCount(2);
   await page.getByRole('button', { name:'View order', exact:true }).click();
   await expect(page.getByRole('heading', { name:'Delivery details' })).toBeVisible();
   await expect(page.getByText('Main Street', { exact:false })).toBeVisible();
@@ -137,13 +149,42 @@ test('staff can view order adjustments and delivery details on orders and invoic
   await expect(page.getByText('Shipping fee', { exact:true })).toBeVisible();
   await expect(page.getByText('Tax', { exact:true })).toBeVisible();
   await expect(page.getByText('-2', { exact:true })).toBeVisible();
+  await expect(page.getByText(customer.phoneNumber, { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Add adjustment' })).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Back to orders', exact: true }).click();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  const editor = page.locator('form.editor');
+  await editor.getByRole('button', { name: /Remove Tax/ }).click();
+  await editor.getByRole('button', { name: 'Add adjustment' }).click();
+  await editor.getByRole('textbox', { name: 'Amount · 3' }).fill('3.25');
+  const orderSave = page.waitForRequest(request => request.url().endsWith('/admin/order/update?id=3'));
+  await editor.getByRole('button', { name: 'Save order' }).click();
+  expect((await orderSave).postDataJSON().adjustments).toEqual([
+    { type: 'DELIVERY_FEE', amount: '4' }, { type: 'DISCOUNT', amount: '-2' }, { type: 'DISCOUNT', amount: '-3.25' },
+  ]);
+  await expect(page.getByText('Order saved.')).toBeVisible();
 
   await page.goto('http://127.0.0.1:4301/invoice');
+  await expect(page.getByText(customer.username, { exact: true }).filter({ visible: true })).toBeVisible();
+  await expect(page.getByText(customer.phoneNumber, { exact: true }).filter({ visible: true })).toBeVisible();
   await page.getByRole('button', { name:'Edit', exact:true }).click();
-  await expect(page.getByRole('heading', { name:'Order adjustments' })).toBeVisible();
-  await expect(page.getByText('Discount', { exact:true })).toBeVisible();
+  await expect(page.getByRole('heading', { name:'Invoice adjustments' })).toBeVisible();
+  await expect(editor.getByRole('textbox', { name: 'Amount · 2' })).toHaveValue('1');
   await expect(page.getByText('ava@example.test')).toBeVisible();
   await expect(page.locator('.map-marker')).toBeVisible();
+  await editor.getByRole('button', { name: /Remove Shipping fee/ }).click();
+  await editor.getByRole('button', { name: 'Add adjustment' }).click();
+  await editor.getByRole('combobox', { name: 'Adjustment type · 3' }).selectOption('TAX');
+  await editor.getByRole('textbox', { name: 'Amount · 3' }).fill('2.04');
+  const invoiceSave = page.waitForRequest(request => request.url().endsWith('/admin/invoice/update?id=2'));
+  await editor.getByRole('button', { name: 'Save invoice' }).click();
+  expect((await invoiceSave).postDataJSON().adjustments).toEqual([
+    { type: 'TAX', amount: '1' }, { type: 'DISCOUNT', amount: '-2' }, { type: 'TAX', amount: '2.04' },
+  ]);
+  await expect(page.getByText('Invoice saved.')).toBeVisible();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await expect(editor.getByRole('textbox', { name: 'Amount · 3' })).toHaveValue('2.04');
 });
 
 test('customer resumes a failed payment from history and cancels the existing order', async ({ page }) => {

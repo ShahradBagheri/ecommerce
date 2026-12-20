@@ -1,9 +1,12 @@
 package com.notshahrad.ecommerce.security.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.notshahrad.ecommerce.dto.auth.StoreSignupRequest;
 import com.notshahrad.ecommerce.dto.delivery.DeliveryScheduleDto;
 import com.notshahrad.ecommerce.entity.Product;
+import com.notshahrad.ecommerce.entity.Invoice;
+import com.notshahrad.ecommerce.entity.Order;
 import com.notshahrad.ecommerce.entity.ProductPrice;
 import com.notshahrad.ecommerce.entity.ProductStock;
 import com.notshahrad.ecommerce.entity.ProductVariant;
@@ -305,6 +308,85 @@ class SessionIntegrationTest {
         http.perform(get("/cart/me").header(HttpHeaders.AUTHORIZATION, token))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
         assertEquals(Role.ADMIN, users.findByUsername("operator").orElseThrow().getRole());
+    }
+
+    @Test
+    @Transactional
+    void staffCanReplaceOrderAndInvoiceAdjustmentsAndReadCustomerContact() throws Exception {
+        var customer = users.findByUsername("customer").orElseThrow();
+        var variant = new ProductVariant();
+        variant.setName("Adjustment test variant");
+        em.persist(variant);
+        String admin = bearer(login("/auth/login", ADMIN_LOGIN, "AdminRefreshToken", "/auth"));
+        String items = """
+                "items":[{"productVariantId":%d,"quantity":1,"unitPrice":"20.25"}]
+                """.formatted(variant.getId()).strip();
+        String orderBody = """
+                {"userId":%d,"status":"PENDING",%s,"adjustments":[
+                    {"type":"DELIVERY_FEE","amount":"4.25"},{"type":"TAX","amount":"1.51"},
+                    {"type":"DISCOUNT","amount":"-2.50"}]}
+                """.formatted(customer.getId(), items);
+        var createdOrder = http.perform(post("/admin/order/save").header(HttpHeaders.AUTHORIZATION, admin)
+                        .contentType(MediaType.APPLICATION_JSON).content(orderBody))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.customer.username").value("customer"))
+                .andExpect(jsonPath("$.customer.phoneNumber").value("2222222222"))
+                .andExpect(jsonPath("$.adjustments[2].amount").value("-2.50"))
+                .andExpect(jsonPath("$.totalPrice").value(23.51))
+                .andReturn();
+        long orderId = json.reader().with(DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY)
+                .readTree(createdOrder.getResponse().getContentAsString()).get("id").asLong();
+        em.flush();
+        em.clear();
+
+        String invoiceFields = "\"orderId\":" + orderId + ",\"status\":\"PENDING\",\"dueDate\":\"2099-01-03T00:00:00\"," + items;
+        var createdInvoice = http.perform(post("/admin/invoice/save").header(HttpHeaders.AUTHORIZATION, admin)
+                        .contentType(MediaType.APPLICATION_JSON).content("{" + invoiceFields + "}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.customer.username").value("customer"))
+                .andExpect(jsonPath("$.customer.phoneNumber").value("2222222222"))
+                .andExpect(jsonPath("$.adjustments[0].amount").value("4.25"))
+                .andExpect(jsonPath("$.totalPrice").value(23.51))
+                .andReturn();
+        long invoiceId = json.readTree(createdInvoice.getResponse().getContentAsString()).get("id").asLong();
+        var legacyInvoice = new Invoice();
+        legacyInvoice.setOrder(em.getReference(Order.class, orderId));
+        em.persist(legacyInvoice);
+        long legacyInvoiceId = legacyInvoice.getId();
+        em.flush();
+        em.clear();
+
+        http.perform(put("/admin/order/update").param("id", Long.toString(orderId)).header(HttpHeaders.AUTHORIZATION, admin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"userId\":" + customer.getId() + ",\"status\":\"PENDING\"," + items + ",\"adjustments\":[]}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.adjustments").isEmpty())
+                .andExpect(jsonPath("$.shippingAmount").value(0)).andExpect(jsonPath("$.taxAmount").value(0))
+                .andExpect(jsonPath("$.totalPrice").value(20.25));
+        em.flush();
+        em.clear();
+        http.perform(get("/admin/invoice/{id}", invoiceId).header(HttpHeaders.AUTHORIZATION, admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.adjustments.length()").value(3));
+        http.perform(get("/admin/invoice/{id}", legacyInvoiceId).header(HttpHeaders.AUTHORIZATION, admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.adjustments.length()").value(3))
+                .andExpect(jsonPath("$.adjustmentsRecorded").value(true));
+
+        http.perform(put("/admin/invoice/update").param("id", Long.toString(invoiceId)).header(HttpHeaders.AUTHORIZATION, admin)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{" + invoiceFields + ",\"adjustments\":[{\"type\":\"DISCOUNT\",\"amount\":\"-3.00\"}]}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalPrice").value(17.25));
+        em.flush();
+        em.clear();
+        http.perform(get("/admin/invoice/{id}", invoiceId).header(HttpHeaders.AUTHORIZATION, admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.adjustments.length()").value(1))
+                .andExpect(jsonPath("$.adjustments[0].amount").value("-3.00"));
+        http.perform(get("/admin/order/{id}", orderId).header(HttpHeaders.AUTHORIZATION, admin))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.adjustments").isEmpty());
+
+        String shopper = bearer(login("/auth/store/login", STORE_LOGIN, "StoreRefreshToken", "/auth/store"));
+        http.perform(get("/order/me").header(HttpHeaders.AUTHORIZATION, shopper))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].customer").doesNotExist());
+        http.perform(get("/admin/invoice/{id}", invoiceId).header(HttpHeaders.AUTHORIZATION, shopper))
+                .andExpect(status().isForbidden());
     }
 
     @Test
