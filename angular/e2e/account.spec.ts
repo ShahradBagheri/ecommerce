@@ -135,7 +135,31 @@ test('a customer signs in, refreshes the session, saves contact details and sign
   await expect(page).toHaveURL(/\/login$/);
   expect(signedOut).toBe(true);
   await page.goto('http://127.0.0.1:4300/profile');
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(page).toHaveURL(/\/login\?returnUrl=%2Fprofile$/);
+});
+
+test('storefront sign-in from the cart restores the filtered catalog and reopens the cart', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('language', 'en'));
+  await page.route('**/store-settings/load', route => route.fulfill({ json: {} }));
+  await page.route('**/category/all', route => route.fulfill({ json: [] }));
+  await page.route('**/subcategory/all', route => route.fulfill({ json: [] }));
+  await page.route('**/brand/all', route => route.fulfill({ json: [] }));
+  await page.route('**/product/card?*', route => route.fulfill({ json: { content: [], totalPages: 0 } }));
+  await page.route('**/auth/store/login', route => route.fulfill({ json: { accessToken: 'test-customer-token' } }));
+  await page.route('**/cart/me', route => route.fulfill({ json: { items: [] } }));
+
+  const catalog = 'http://127.0.0.1:4300/products?q=food&sort=new#pet-catalog-title';
+  await page.goto(catalog);
+  await page.getByRole('button', { name: 'Shopping cart', exact: true }).first().click();
+  await page.locator('.pet-cart a.pet-action').click();
+  await expect(page).toHaveURL(/\/login\?returnUrl=/);
+  await page.reload();
+  await page.locator('input[formControlName=identifier]').fill('customer');
+  await page.locator('input[formControlName=password]').fill('sample');
+  await page.locator('button[type=submit]').click();
+
+  await expect(page).toHaveURL(catalog);
+  await expect(page.locator('.pet-cart')).toHaveAttribute('open', '');
 });
 
 test('an admin signs in and refreshes the session, manages a unit and signs out', async ({ page }) => {

@@ -1,6 +1,6 @@
 import { HttpInterceptorFn } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
-import { CanActivateFn, Router } from '@angular/router';
+import { CanActivateFn, PRIMARY_OUTLET, Router, UrlTree } from '@angular/router';
 import { map } from 'rxjs';
 import { API_BASE } from '@shared/api-base';
 import { BrowserSession } from '@shared/browser-session';
@@ -35,14 +35,31 @@ export class CustomerSession extends BrowserSession<AuthResponse> {
   }
 }
 
-export const customerGuard: CanActivateFn = () => {
+const accountPaths = ['login', 'signin', 'signup'];
+
+function isAccountPage(url: UrlTree): boolean {
+  const firstSegment = url.root.children[PRIMARY_OUTLET]?.segments[0]?.path;
+  return firstSegment !== undefined && accountPaths.includes(firstSegment);
+}
+
+export function customerReturnUrl(router: Router, returnUrl: string | null): UrlTree | null {
+  if (!returnUrl?.startsWith('/') || /^\/[\\/]/.test(returnUrl)) return null;
+  const url = router.parseUrl(returnUrl);
+  return isAccountPage(url) ? null : url;
+}
+
+export const customerGuard: CanActivateFn = (_route, state) => {
   const router = inject(Router);
-  return inject(CustomerSession).available().pipe(map(valid => valid || router.createUrlTree(['/login'])));
+  return inject(CustomerSession).available().pipe(map(valid => valid || router.createUrlTree(['/login'], {
+    queryParams: { returnUrl: state.url },
+  })));
 };
 
-export const guestGuard: CanActivateFn = () => {
+export const guestGuard: CanActivateFn = route => {
   const router = inject(Router);
-  return inject(CustomerSession).available().pipe(map(valid => !valid || router.createUrlTree(['/profile'])));
+  return inject(CustomerSession).available().pipe(map(valid => !valid || (
+    customerReturnUrl(router, route.queryParamMap.get('returnUrl')) ?? router.createUrlTree(['/profile'])
+  )));
 };
 
 export const customerInterceptor: HttpInterceptorFn = (req, next) => {
@@ -52,8 +69,9 @@ export const customerInterceptor: HttpInterceptorFn = (req, next) => {
 
   const router = inject(Router);
   return inject(CustomerSession).send(req, next, () => {
-    if (!['/login', '/signin', '/signup'].includes(router.url)) {
-      void router.navigateByUrl('/login', { replaceUrl: true });
+    const returnUrl = router.url;
+    if (!isAccountPage(router.parseUrl(returnUrl))) {
+      void router.navigate(['/login'], { queryParams: { returnUrl }, replaceUrl: true });
     }
   });
 };

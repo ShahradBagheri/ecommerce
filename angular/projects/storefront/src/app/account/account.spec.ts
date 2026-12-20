@@ -31,9 +31,9 @@ it('resolves explicit, loopback and LAN API addresses', () => {
   expect(resolveApiBase('', '192.168.1.23')).toBe('http://192.168.1.23:8080');
 });
 
-it('redirects signed-out profile navigation to the customer login', async () => {
+it('preserves the profile destination when redirecting to sign-in', async () => {
   const harness = await RouterTestingHarness.create('/profile');
-  expect(TestBed.inject(Router).url).toBe('/login');
+  expect(TestBed.inject(Router).url).toBe('/login?returnUrl=%2Fprofile');
   expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toBe('Welcome back');
 });
 
@@ -85,10 +85,15 @@ it('loads profile and order history with the customer bearer', async () => {
   expect((await result).orders).toEqual([]);
 });
 
-it('shows the signed-in cart and checks stock only with a valid checkout form', async () => {
-  localStorage.setItem('authToken', 'issued');
+it('resumes checkout after sign-in and checks stock only with a valid checkout form', async () => {
   const harness = await RouterTestingHarness.create();
-  const checkout = await harness.navigateByUrl('/checkout', Checkout);
+  const login = await harness.navigateByUrl('/checkout', AccountForm);
+  login.form.patchValue({ identifier: 'customer', password: 'sample' });
+  const signedIn = login.submit();
+  http.expectOne(base + '/auth/store/login').flush({ accessToken: 'issued' });
+  await signedIn;
+  expect(TestBed.inject(Router).url).toBe('/checkout');
+  const checkout = harness.routeDebugElement?.componentInstance as Checkout;
   const cart = { userId: 1, items: [{ id: 1, productName: 'Pet food', quantity: 2, pricePerUnit: 5 }] };
   http.expectOne(base + '/delivery/availability').flush({ timezone: 'Asia/Tehran', dates: [{ date: '2099-01-01', slots: [{ start: '09:00:00', end: '10:00:00', expiresAt: '2099-01-01T05:30:00Z' }] }] });
   http.expectOne(base + '/profile/me').flush({ username: 'customer', email: 'customer@example.com', address: 'Main Street' });

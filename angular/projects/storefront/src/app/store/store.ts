@@ -1,9 +1,9 @@
 import { rialFormatter } from '../money';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { AfterViewInit, ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, signal, ViewChild } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
-import { catchError, defaultIfEmpty, EMPTY, finalize, forkJoin, map, of, switchMap } from 'rxjs';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { ActivatedRoute, NavigationEnd, ParamMap, Router, RouterLink, UrlTree } from '@angular/router';
+import { catchError, defaultIfEmpty, EMPTY, filter, finalize, forkJoin, map, of, switchMap } from 'rxjs';
 import { API_BASE } from '@shared/api-base';
 import {
   BrandResponse, CartResponse, CategoryResponse, Page, ProductCardResponse, ProductDetailsResponse, ProductSortType,
@@ -45,6 +45,10 @@ export class Store implements AfterViewInit {
   @ViewChild('cartDialog') private cartDialog?: ElementRef<HTMLDialogElement>;
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly currentUrl = toSignal(this.router.events.pipe(
+    filter(event => event instanceof NavigationEnd),
+    map(event => event.urlAfterRedirects),
+  ), { initialValue: this.router.url });
   private readonly http = inject(HttpClient);
   private readonly base = inject(API_BASE);
   private readonly destroyRef = inject(DestroyRef);
@@ -78,7 +82,6 @@ export class Store implements AfterViewInit {
   }
   private readonly session = inject(CustomerSession);
   readonly signedIn = computed(() => !!this.session.token());
-  readonly account = computed(() => this.signedIn() ? '/profile' : '/login');
   readonly settings = signal<StoreSettings | null>(null);
   readonly categories = signal<CategoryResponse[]>([]);
   readonly subcategories = signal<SubcategoryResponse[]>([]);
@@ -273,8 +276,21 @@ export class Store implements AfterViewInit {
   ngAfterViewInit(): void {
     if (this.route.snapshot.queryParamMap.get('cart') === 'open' && this.cartDialog) {
       this.openCart(this.cartDialog.nativeElement);
-      void this.router.navigate([], { relativeTo: this.route, queryParams: { cart: null }, queryParamsHandling: 'merge', replaceUrl: true });
+      void this.router.navigate([], { relativeTo: this.route, queryParams: { cart: null }, queryParamsHandling: 'merge',
+        preserveFragment: true, replaceUrl: true });
     }
+  }
+
+  accountLink(cartOpen = false): string | UrlTree {
+    return this.signedIn() ? '/profile' : this.signInLink(cartOpen);
+  }
+
+  signInLink(cartOpen = false): UrlTree {
+    const destination = this.router.parseUrl(this.currentUrl());
+    const variant = this.selectedVariantId();
+    if (this.mode === 'product' && variant !== null) destination.queryParams['variant'] = variant;
+    if (cartOpen) destination.queryParams['cart'] = 'open';
+    return this.router.createUrlTree(['/login'], { queryParams: { returnUrl: this.router.serializeUrl(destination) } });
   }
 
   private read<T>(path: string, params: Record<string, number> = {}) {

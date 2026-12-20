@@ -3,7 +3,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { CustomerSession } from './customer-session';
+import { CustomerSession, customerReturnUrl } from './customer-session';
 import { StoreIcon } from '../store/store-icon';
 import en from '../locales/en/translation.json';
 import fa from '../locales/fa/translation.json';
@@ -17,8 +17,8 @@ import es from '../locales/es/translation.json';
 export class AccountForm {
   private readonly session = inject(CustomerSession);
   private readonly router = inject(Router);
-  private readonly route = inject(ActivatedRoute).snapshot;
-  readonly signup = this.route.data['signup'] === true;
+  private readonly route = inject(ActivatedRoute);
+  readonly signup = this.route.snapshot.data['signup'] === true;
   readonly form = inject(FormBuilder).nonNullable.group({ identifier: '', password: '', confirmPassword: '', phoneNumber: '', email: '', code: '' });
   readonly verificationId = signal('');
   readonly error = signal('');
@@ -65,9 +65,13 @@ export class AccountForm {
       await firstValueFrom(verificationId
         ? this.session.verifySignup({ verificationId, code: normalizedCode, userAgent }, phoneNumber.trim())
         : this.session.login({ identifier: identifier.trim(), password, userAgent }));
-      const product = this.route.queryParamMap.get('product');
-      const variant = this.route.queryParamMap.get('variant');
-      if (product && /^[1-9]\d*$/.test(product)) {
+      const params = this.route.snapshot.queryParamMap;
+      const returnUrl = customerReturnUrl(this.router, params.get('returnUrl'));
+      const product = params.get('product');
+      const variant = params.get('variant');
+      if (returnUrl) {
+        await this.router.navigateByUrl(returnUrl, { replaceUrl: true });
+      } else if (product && /^[1-9]\d*$/.test(product)) {
         await this.router.navigate(['/product', product], { queryParams: { variant }, replaceUrl: true });
       } else {
         await this.router.navigateByUrl('/profile', { replaceUrl: true });
