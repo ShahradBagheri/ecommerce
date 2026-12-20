@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter } from '@angular/router';
 import { API_BASE } from '@shared/api-base';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { LanguageService } from '../language';
 import { ReferenceData } from './reference-data';
 
@@ -62,5 +62,35 @@ it.each(['category', 'subcategory'] as const)('sorts the %s table through its co
     clickHeader('Category');
     expect(rowIds()).toEqual(['10', '2', '3']);
   }
+  http.verify();
+});
+
+it('shows which dependent record blocked a category deletion', async () => {
+  TestBed.configureTestingModule({
+    providers: [
+      provideHttpClient(),
+      provideHttpClientTesting(),
+      provideRouter([]),
+      { provide: ActivatedRoute, useValue: { snapshot: { data: { kind: 'category' } } } },
+      { provide: API_BASE, useValue: 'http://api.test' },
+      { provide: LanguageService, useValue: { language: () => 'en', t: (label: string) => label } },
+    ],
+  });
+  const fixture = TestBed.createComponent(ReferenceData);
+  const http = TestBed.inject(HttpTestingController);
+  http.expectOne('http://api.test/category/all').flush([{ id: 2, name: 'Drinks', priority: 1 }]);
+  await fixture.whenStable();
+
+  const confirmation = vi.spyOn(window, 'confirm').mockReturnValue(true);
+  const deletion = fixture.componentInstance.remove(2);
+  confirmation.mockRestore();
+  const message = 'Cannot delete category #2 because it is used by subcategory #7 (Tea).';
+  const request = http.expectOne({ method: 'DELETE', url: 'http://api.test/admin/category/2' });
+  request.flush(JSON.stringify({ status: 409, message }), { status: 409, statusText: 'Conflict' });
+  await deletion;
+  fixture.detectChanges();
+
+  expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain(message);
+  expect(fixture.nativeElement.querySelector('tbody').textContent).toContain('Drinks');
   http.verify();
 });

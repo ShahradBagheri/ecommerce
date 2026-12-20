@@ -1,3 +1,4 @@
+import { requestError } from './request-error';
 import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -49,7 +50,7 @@ export class SaleSettings {
     try {
       this.settings.set(await firstValueFrom(this.http.put<Settings>(this.base + '/admin/sale-settings/update', settings)));
       this.saved.set(true);
-    } catch { this.error.set('Could not save sales settings.'); }
+    } catch (error) { this.error.set(requestError(error, 'Could not save sales settings.')); }
     finally { this.busy.set(false); }
   }
 }

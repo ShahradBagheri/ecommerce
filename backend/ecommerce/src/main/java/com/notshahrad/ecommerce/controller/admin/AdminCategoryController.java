@@ -18,9 +18,11 @@ public class AdminCategoryController {
 
     private final CategoryService categoryService;
     private final CategoryMapper categoryMapper;
+    private final AdminDelete adminDelete;
 
     @Autowired
-    public AdminCategoryController(CategoryService categoryService, CategoryMapper categoryMapper) {
+    public AdminCategoryController(CategoryService categoryService, CategoryMapper categoryMapper, AdminDelete adminDelete) {
+        this.adminDelete = adminDelete;
         this.categoryService = categoryService;
         this.categoryMapper = categoryMapper;
     }
@@ -39,7 +41,7 @@ public class AdminCategoryController {
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteCategory(@PathVariable Long id){
-        categoryService.deleteById(id);
+        adminDelete.run(AdminDelete.RecordType.CATEGORY, id, () -> categoryService.deleteById(id));
         return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
     }
 }

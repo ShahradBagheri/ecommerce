@@ -24,10 +24,12 @@ public class AdminUnitController {
 
     private final UnitService unitService;
     private final UnitMapper unitMapper;
+    private final AdminDelete adminDelete;
 
     @Autowired
     public AdminUnitController(UnitService unitService,
-                               UnitMapper unitMapper) {
+                               UnitMapper unitMapper, AdminDelete adminDelete) {
+        this.adminDelete = adminDelete;
         this.unitService = unitService;
         this.unitMapper = unitMapper;
     }
@@ -46,7 +48,7 @@ public class AdminUnitController {
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteUnit(@PathVariable Long id) {
-        unitService.deleteById(id);
+        adminDelete.run(AdminDelete.RecordType.UNIT, id, () -> unitService.deleteById(id));
         return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
     }
 }

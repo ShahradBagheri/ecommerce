@@ -13,7 +13,12 @@ import java.io.IOException;
 @RequestMapping("/admin/brand")
 public class AdminBrandController {
     private final BrandService brands;
-    public AdminBrandController(BrandService brands) { this.brands = brands; }
+    private final AdminDelete adminDelete;
+
+    public AdminBrandController(BrandService brands, AdminDelete adminDelete) {
+        this.brands = brands;
+        this.adminDelete = adminDelete;
+    }
 
     @PostMapping("/save")
     public BrandResponse save(@RequestParam String name, @RequestParam Long priority,
@@ -29,5 +34,7 @@ public class AdminBrandController {
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@PathVariable Long id) { brands.delete(id); }
+    public void delete(@PathVariable Long id) {
+        adminDelete.run(AdminDelete.RecordType.BRAND, id, () -> brands.delete(id));
+    }
 }

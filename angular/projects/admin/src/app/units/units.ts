@@ -1,3 +1,4 @@
+import { requestError } from '../request-error';
 import { RowActions } from '../row-actions';
 import { TableSkeleton } from '../table-skeleton';
 import { LanguageService } from '../language';
@@ -46,7 +47,7 @@ export class Units {
       await firstValueFrom(this.api.save({ name: name.trim(), shortName: shortName.trim() }, this.editing()));
       this.open.set(false);
       await this.load();
-    } catch { this.error.set('Failed to save unit'); }
+    } catch (error) { this.error.set(requestError(error, 'Failed to save unit')); }
     finally { this.busy.set(false); }
   }
 
@@ -54,7 +55,7 @@ export class Units {
     if (this.busy() || !confirm(this.i18n.t('Are you sure you want to delete this unit?'))) return;
     this.busy.set(true);
     try { await firstValueFrom(this.api.remove(id)); await this.load(); }
-    catch { this.error.set('Failed to delete unit'); }
+    catch (error) { this.error.set(requestError(error, 'Failed to delete unit')); }
     finally { this.busy.set(false); }
   }
 

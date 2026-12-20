@@ -1,3 +1,4 @@
+import { requestError } from './request-error';
 import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -44,8 +45,8 @@ export class StoreSettings {
       this.resetHeroImage = false;
       settingsForm.querySelectorAll<HTMLInputElement>('input[type=file]').forEach(input => { input.value = ''; });
       this.saved.set(true);
-    } catch {
-      this.error.set('Could not save store settings.');
+    } catch (error) {
+      this.error.set(requestError(error, 'Could not save store settings.'));
     } finally {
       this.busy.set(false);
     }

@@ -1,6 +1,8 @@
 import { Injectable, signal } from '@angular/core';
 
 const fa: Record<string, string> = {
+  'The server connection was lost.':'ارتباط با سرور قطع شد.',
+  'The change conflicts with existing data. Check for duplicate values or linked records.':'این تغییر با داده‌های موجود تداخل دارد. مقادیر تکراری یا رکوردهای مرتبط را بررسی کنید.',
   'Awaiting test payment':'در انتظار پرداخت آزمایشی', 'Test payment failed':'پرداخت آزمایشی ناموفق', 'Test payment cancelled':'پرداخت آزمایشی لغو شد',
   'Test payment expired':'مهلت پرداخت آزمایشی پایان یافت', 'Payment deadline':'مهلت پرداخت', 'Refresh orders':'به‌روزرسانی سفارش‌ها', 'View order':'مشاهده سفارش',
   'Test payment approved':'پرداخت آزمایشی تأیید شد',

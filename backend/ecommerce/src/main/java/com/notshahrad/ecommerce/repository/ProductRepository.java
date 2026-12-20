@@ -14,7 +14,6 @@ import java.util.List;
 @Repository
 public interface ProductRepository extends JpaRepository<Product,Long>, JpaSpecificationExecutor<Product>,ProductRepositoryCustom  {
 
-    boolean existsByBrandId(Long brandId);
 
     List<Product> findByProductStockType(ProductStockType productStockType);
 

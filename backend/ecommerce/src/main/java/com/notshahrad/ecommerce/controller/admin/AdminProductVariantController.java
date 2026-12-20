@@ -24,10 +24,12 @@ public class AdminProductVariantController {
 
     private final ProductVariantService productVariantService;
     private final ProductVariantMapper productVariantMapper;
+    private final AdminDelete adminDelete;
 
     @Autowired
     public AdminProductVariantController(ProductVariantService productVariantService,
-                                         ProductVariantMapper productVariantMapper) {
+                                         ProductVariantMapper productVariantMapper, AdminDelete adminDelete) {
+        this.adminDelete = adminDelete;
         this.productVariantService = productVariantService;
         this.productVariantMapper = productVariantMapper;
     }
@@ -48,7 +50,7 @@ public class AdminProductVariantController {
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteProductVariant(@PathVariable Long id) {
-        productVariantService.deleteById(id);
+        adminDelete.run(AdminDelete.RecordType.VARIANT, id, () -> productVariantService.deleteById(id));
         return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
     }
 }

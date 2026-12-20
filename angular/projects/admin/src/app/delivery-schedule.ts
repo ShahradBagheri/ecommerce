@@ -1,4 +1,5 @@
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { requestError } from './request-error';
+import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { NgTemplateOutlet } from '@angular/common';
@@ -65,7 +66,7 @@ export class DeliverySchedulePanel {
     try {
       this.setSettings(await firstValueFrom(this.http.put<DeliverySettings>(this.base + '/admin/delivery-schedule/update', settings.schedule)));
       this.saved.set(true);
-    } catch (error) { this.error.set(error instanceof HttpErrorResponse && error.error?.message || 'Could not save delivery schedule.'); }
+    } catch (error) { this.error.set(requestError(error, 'Could not save delivery schedule.')); }
     finally { this.busy.set(false); }
   }
 }

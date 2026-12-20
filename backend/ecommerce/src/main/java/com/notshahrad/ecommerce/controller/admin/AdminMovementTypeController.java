@@ -25,10 +25,12 @@ public class AdminMovementTypeController {
 
     private final MovementTypeService movementTypeService;
     private final MovementTypeMapper movementTypeMapper;
+    private final AdminDelete adminDelete;
 
     @Autowired
     public AdminMovementTypeController(MovementTypeService movementTypeService,
-                                       MovementTypeMapper movementTypeMapper) {
+                                       MovementTypeMapper movementTypeMapper, AdminDelete adminDelete) {
+        this.adminDelete = adminDelete;
         this.movementTypeService = movementTypeService;
         this.movementTypeMapper = movementTypeMapper;
     }
@@ -49,7 +51,7 @@ public class AdminMovementTypeController {
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteMovementType(@PathVariable Long id) {
-        movementTypeService.deleteById(id);
+        adminDelete.run(AdminDelete.RecordType.MOVEMENT_TYPE, id, () -> movementTypeService.deleteById(id));
         return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
     }
 }

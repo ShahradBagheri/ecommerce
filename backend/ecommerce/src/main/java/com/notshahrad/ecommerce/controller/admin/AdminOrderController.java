@@ -42,13 +42,15 @@ public class AdminOrderController {
 
     private final BetaPaymentService payments;
     private final OrderRepository orders;
+    private final AdminDelete adminDelete;
 
     @Autowired
     public AdminOrderController(OrderService orderService,
                                 OrderItemService orderItemService,
                                 UserService userService,
                                 ProductVariantService productVariantService,
-                                OrderMapper orderMapper, BetaPaymentService payments, OrderRepository orders) {
+                                OrderMapper orderMapper, BetaPaymentService payments, OrderRepository orders, AdminDelete adminDelete) {
+        this.adminDelete = adminDelete;
         this.payments = payments;
         this.orders = orders;
         this.orderService = orderService;
@@ -146,7 +148,7 @@ public class AdminOrderController {
     public ResponseEntity<Void> deleteOrder(@PathVariable Long id) {
         Order order = orderService.findById(id).orElseThrow(() -> new IllegalArgumentException("Order not found"));
         if (order.getPaymentStatus() != null) throw new IllegalArgumentException("Checkout orders cannot be deleted");
-        orderService.deleteById(id);
+        adminDelete.run(AdminDelete.RecordType.ORDER, id, () -> orderService.deleteById(id));
         return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
     }
 

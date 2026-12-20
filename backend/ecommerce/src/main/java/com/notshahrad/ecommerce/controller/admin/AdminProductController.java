@@ -31,11 +31,13 @@ public class AdminProductController {
     private final ProductService productService;
     private final ProductMapper productMapper;
     private final FileStorageService fileStorageService;
+    private final AdminDelete adminDelete;
 
     @Autowired
     public AdminProductController(ProductService productService,
                                   ProductMapper productMapper,
-                                  FileStorageService fileStorageService) {
+                                  FileStorageService fileStorageService, AdminDelete adminDelete) {
+        this.adminDelete = adminDelete;
         this.productService = productService;
         this.productMapper = productMapper;
         this.fileStorageService = fileStorageService;
@@ -109,7 +111,7 @@ public class AdminProductController {
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteProduct(@PathVariable Long id){
-        productService.deleteById(id);
+        adminDelete.run(AdminDelete.RecordType.PRODUCT, id, () -> productService.deleteById(id));
         return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
     }
 }

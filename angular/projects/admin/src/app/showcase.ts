@@ -1,5 +1,6 @@
+import { requestError } from './request-error';
 import { AdminDropdown, DropdownOption } from './dropdown';
-import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -43,6 +44,6 @@ export class Showcase {
     if (this.form[key]) body.append(key, String(this.form[key]));
   }
   body.append('caption',this.form.caption.trim());
-  body.append('mini',String(this.form.mini));body.append('priority',String(this.form.priority));if(this.file)body.append('image',this.file);if(this.editing)body.append('id',String(this.editing.id));this.busy.set(true);this.error.set('');this.validation.set('');try{await firstValueFrom(this.editing?this.http.put(`${this.base}/admin/showcase-item/update`,body):this.http.post(`${this.base}/admin/showcase-item/save`,body));this.open.set(false);await this.load();}catch(err){this.error.set(err instanceof HttpErrorResponse&&typeof err.error?.message==='string'?err.error.message:'Could not save showcase item.');}finally{this.busy.set(false);}}
- async remove(id:number):Promise<void>{if(this.busy()||!confirm(this.i18n.t('Delete this showcase item?')))return;this.busy.set(true);this.error.set('');try{await firstValueFrom(this.http.delete(`${this.base}/admin/showcase-item/${id}`,{responseType:'text'}));if(this.rows().length===1&&this.page()>0)this.page.update(value=>value-1);await this.load();}catch{this.error.set('Could not delete showcase item.');}finally{this.busy.set(false);}}
+  body.append('mini',String(this.form.mini));body.append('priority',String(this.form.priority));if(this.file)body.append('image',this.file);if(this.editing)body.append('id',String(this.editing.id));this.busy.set(true);this.error.set('');this.validation.set('');try{await firstValueFrom(this.editing?this.http.put(`${this.base}/admin/showcase-item/update`,body):this.http.post(`${this.base}/admin/showcase-item/save`,body));this.open.set(false);await this.load();}catch(err){this.error.set(requestError(err, 'Could not save showcase item.'));}finally{this.busy.set(false);}}
+ async remove(id:number):Promise<void>{if(this.busy()||!confirm(this.i18n.t('Delete this showcase item?')))return;this.busy.set(true);this.error.set('');try{await firstValueFrom(this.http.delete(`${this.base}/admin/showcase-item/${id}`,{responseType:'text'}));if(this.rows().length===1&&this.page()>0)this.page.update(value=>value-1);await this.load();}catch (error) {this.error.set(requestError(error, 'Could not delete showcase item.'));}finally{this.busy.set(false);}}
 }

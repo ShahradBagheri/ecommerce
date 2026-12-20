@@ -158,10 +158,10 @@ public class ProductServiceImpl extends BaseServiceImpl<Product,Long> implements
     public void deleteById(Long id) {
         Product product = repository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Product not found"));
+        repository.deleteById(id);
         if (product.getImageUrl() != null) {
             fileStorageService.deleteFile(product.getImageUrl());
         }
-        repository.deleteById(id);
     }
 
     @Override

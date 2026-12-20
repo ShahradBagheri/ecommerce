@@ -1,3 +1,4 @@
+import { requestError } from '../request-error';
 import { AdminDropdown, DropdownOption } from '../dropdown';
 import { RowActions } from '../row-actions';
 import { SortHeader } from '../sort-header';
@@ -68,13 +69,13 @@ export class ReferenceData {
     if (this.editing !== null) fields['id'] = this.editing;
     this.busy.set(true); this.error.set('');
     try { await firstValueFrom(this.editing === null ? this.http.post(`${this.base}/admin/${this.kind}/save`, fields) : this.http.put(`${this.base}/admin/${this.kind}/update`, fields)); this.open.set(false); await this.load(); }
-    catch { this.error.set('Could not save record.'); } finally { this.busy.set(false); }
+    catch (error) { this.error.set(requestError(error, 'Could not save record.')); } finally { this.busy.set(false); }
   }
   async remove(id: number): Promise<void> {
     if (this.busy() || !confirm(this.i18n.t('Delete this record?'))) return;
     this.busy.set(true); this.error.set('');
     try { await firstValueFrom(this.http.delete(`${this.base}/admin/${this.kind}/${id}`, { responseType: 'text' })); await this.load(); }
-    catch { this.error.set('Could not delete record.'); } finally { this.busy.set(false); }
+    catch (error) { this.error.set(requestError(error, 'Could not delete record.')); } finally { this.busy.set(false); }
   }
   categoryName(id?: number): string { return this.categories().find(category => category.id === id)?.name ?? '—'; }
 }

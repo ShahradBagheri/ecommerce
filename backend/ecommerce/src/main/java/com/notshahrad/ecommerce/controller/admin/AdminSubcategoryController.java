@@ -18,10 +18,12 @@ public class AdminSubcategoryController {
 
     private final SubcategoryService subcategoryService;
     private final SubcategoryMapper subcategoryMapper;
+    private final AdminDelete adminDelete;
 
     @Autowired
     public AdminSubcategoryController(SubcategoryService subCategoryService,
-                                      SubcategoryMapper subcategoryMapper) {
+                                      SubcategoryMapper subcategoryMapper, AdminDelete adminDelete) {
+        this.adminDelete = adminDelete;
         this.subcategoryService = subCategoryService;
         this.subcategoryMapper = subcategoryMapper;
     }
@@ -40,7 +42,7 @@ public class AdminSubcategoryController {
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteSubcategory(@PathVariable Long id){
-        subcategoryService.deleteById(id);
+        adminDelete.run(AdminDelete.RecordType.SUBCATEGORY, id, () -> subcategoryService.deleteById(id));
         return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
     }
 }

@@ -1,4 +1,5 @@
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { requestError } from './request-error';
+import { HttpClient } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -78,14 +79,14 @@ export class Brands {
     try {
       await firstValueFrom(this.editing ? this.http.put(this.base + '/admin/brand/update', body) : this.http.post(this.base + '/admin/brand/save', body));
       this.open.set(false); await this.load();
-    } catch (error) { this.error.set(error instanceof HttpErrorResponse && error.error?.message || 'Could not save brand.'); }
+    } catch (error) { this.error.set(requestError(error, 'Could not save brand.')); }
     finally { this.busy.set(false); }
   }
   async remove(id: number): Promise<void> {
     if (this.busy() || !confirm(this.i18n.t('Delete this brand?'))) return;
     this.busy.set(true); this.error.set('');
     try { await firstValueFrom(this.http.delete(this.base + '/admin/brand/' + id)); await this.load(); }
-    catch (error) { this.error.set(error instanceof HttpErrorResponse && error.error?.message || 'Could not delete brand.'); }
+    catch (error) { this.error.set(requestError(error, 'Could not delete brand.')); }
     finally { this.busy.set(false); }
   }
 }

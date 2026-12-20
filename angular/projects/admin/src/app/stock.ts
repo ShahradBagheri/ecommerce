@@ -1,5 +1,6 @@
+import { requestError } from './request-error';
 import { AdminDropdown, DropdownOption } from './dropdown';
-import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -28,5 +29,5 @@ export class StockPanel {
   changePage(delta:number):void {const next=this.page()+delta; if(next>=0&&next<this.totalPages()){this.page.set(next); void this.load();}}
   adjust(row:Stock):void {this.selected.set(row); this.amount=''; this.action='increase'; this.validation.set(''); this.error.set('');}
   async save():Promise<void> {const row=this.selected(); if(!row||this.busy()) return; if(!/^\d+(?:\.\d+)?$/.test(this.amount)||!(Number(this.amount)>0)){this.validation.set('Enter a positive adjustment amount.'); return;} this.busy.set(true); this.error.set(''); this.validation.set('');
-    try {await firstValueFrom(this.http.put(`${this.base}/admin/product-stock/${this.action}`,{id:row.id,amount:this.amount})); this.selected.set(null); await this.load();} catch(err){this.error.set(err instanceof HttpErrorResponse&&typeof err.error?.message==='string'?err.error.message:'Could not adjust stock.');} finally {this.busy.set(false);} }
+    try {await firstValueFrom(this.http.put(`${this.base}/admin/product-stock/${this.action}`,{id:row.id,amount:this.amount})); this.selected.set(null); await this.load();} catch(err){this.error.set(requestError(err, 'Could not adjust stock.'));} finally {this.busy.set(false);} }
 }

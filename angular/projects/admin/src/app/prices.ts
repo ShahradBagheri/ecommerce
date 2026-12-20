@@ -1,7 +1,8 @@
+import { requestError } from './request-error';
 import { AdminDropdown, DropdownOption } from './dropdown';
 import { DatePicker } from './date-picker';
 import { RowActions } from './row-actions';
-import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
@@ -35,7 +36,7 @@ export class Prices {
   edit(row?:Price):void { this.editing=row??null; this.validation.set(''); this.form=row?{variantId:row.variantId,basePrice:String(row.basePrice),salePrice:row.salePrice===null?'':String(row.salePrice),startDate:row.startDate,endDate:row.endDate??''}:{variantId:0,basePrice:'',salePrice:'',startDate:'',endDate:''}; this.open.set(true); }
   async save():Promise<void> { if(this.busy()) return; this.validation.set(''); if(!this.form.variantId || !(Number(this.form.basePrice)>0) || !this.form.startDate || (this.form.salePrice!=='' && !(Number(this.form.salePrice)>=0))) { this.validation.set('Enter a variant, a positive base price, and a start date.'); return; } if(this.form.endDate && this.form.endDate<this.form.startDate) { this.validation.set('End date must be on or after start date.'); return; }
     const body={variantId:this.form.variantId,basePrice:this.form.basePrice,salePrice:this.form.salePrice===''?null:this.form.salePrice,startDate:this.form.startDate,endDate:this.form.endDate||null,...(this.editing?{id:this.editing.id}:{})}; this.busy.set(true); this.error.set('');
-    try { await firstValueFrom(this.editing?this.http.put(`${this.base}/admin/product-price/update`,body):this.http.post(`${this.base}/admin/product-price/save`,body)); this.open.set(false); await this.load(); } catch(err) { this.error.set(err instanceof HttpErrorResponse && typeof err.error?.message==='string'?err.error.message:'Could not save price.'); } finally { this.busy.set(false); }
+    try { await firstValueFrom(this.editing?this.http.put(`${this.base}/admin/product-price/update`,body):this.http.post(`${this.base}/admin/product-price/save`,body)); this.open.set(false); await this.load(); } catch(err) { this.error.set(requestError(err, 'Could not save price.')); } finally { this.busy.set(false); }
   }
-  async remove(id:number):Promise<void> { if(this.busy()||!confirm(this.i18n.t('Delete this price?'))) return; this.busy.set(true); this.error.set(''); try { await firstValueFrom(this.http.delete(`${this.base}/admin/product-price/${id}`,{responseType:'text'})); if(this.rows().length===1&&this.page()>0) this.page.update(value=>value-1); await this.load(); } catch { this.error.set('Could not delete price.'); } finally { this.busy.set(false); } }
+  async remove(id:number):Promise<void> { if(this.busy()||!confirm(this.i18n.t('Delete this price?'))) return; this.busy.set(true); this.error.set(''); try { await firstValueFrom(this.http.delete(`${this.base}/admin/product-price/${id}`,{responseType:'text'})); if(this.rows().length===1&&this.page()>0) this.page.update(value=>value-1); await this.load(); } catch (error) { this.error.set(requestError(error, 'Could not delete price.')); } finally { this.busy.set(false); } }
 }

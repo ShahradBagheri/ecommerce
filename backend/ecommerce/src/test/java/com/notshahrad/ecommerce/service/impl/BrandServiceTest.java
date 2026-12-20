@@ -2,9 +2,9 @@ package com.notshahrad.ecommerce.service.impl;
 
 import com.notshahrad.ecommerce.entity.Brand;
 import com.notshahrad.ecommerce.repository.BrandRepository;
-import com.notshahrad.ecommerce.repository.ProductRepository;
 import com.notshahrad.ecommerce.util.FileStorageService;
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.mock.web.MockMultipartFile;
 
 import java.util.Optional;
@@ -14,9 +14,8 @@ import static org.mockito.Mockito.*;
 
 class BrandServiceTest {
     final BrandRepository brands = mock(BrandRepository.class);
-    final ProductRepository products = mock(ProductRepository.class);
     final FileStorageService files = mock(FileStorageService.class);
-    final BrandService service = new BrandService(brands, products, files);
+    final BrandService service = new BrandService(brands, files);
 
     @Test
     void createsNormalizedBrandAndRejectsDuplicate() throws Exception {
@@ -34,12 +33,11 @@ class BrandServiceTest {
     }
 
     @Test
-    void assignedBrandCannotBeDeleted() {
+    void preservesImageWhenBrandDeletionFails() {
         Brand brand = new Brand(); brand.setId(1L); brand.setImageUrl("/uploads/logo.png");
         when(brands.findById(1L)).thenReturn(Optional.of(brand));
-        when(products.existsByBrandId(1L)).thenReturn(true);
-        assertThatThrownBy(() -> service.delete(1L)).hasMessageContaining("products");
-        verify(brands, never()).delete(any());
+        doThrow(new DataIntegrityViolationException("Brand is referenced")).when(brands).delete(brand);
+        assertThatThrownBy(() -> service.delete(1L)).isInstanceOf(DataIntegrityViolationException.class);
         verifyNoInteractions(files);
     }
 }

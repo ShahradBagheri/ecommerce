@@ -2,7 +2,6 @@ package com.notshahrad.ecommerce.service.impl;
 
 import com.notshahrad.ecommerce.entity.Brand;
 import com.notshahrad.ecommerce.repository.BrandRepository;
-import com.notshahrad.ecommerce.repository.ProductRepository;
 import com.notshahrad.ecommerce.util.FileStorageService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,12 +14,10 @@ import java.util.Locale;
 @Service
 public class BrandService {
     private final BrandRepository brands;
-    private final ProductRepository products;
     private final FileStorageService files;
 
-    public BrandService(BrandRepository brands, ProductRepository products, FileStorageService files) {
+    public BrandService(BrandRepository brands, FileStorageService files) {
         this.brands = brands;
-        this.products = products;
         this.files = files;
     }
 
@@ -55,12 +52,9 @@ public class BrandService {
         }
     }
 
-    @Transactional
     public void delete(Long id) {
         Brand brand = brands.findById(id).orElseThrow(() -> new IllegalArgumentException("Brand not found"));
-        if (products.existsByBrandId(id)) throw new IllegalArgumentException("Remove the brand from its products before deleting it");
         brands.delete(brand);
-        brands.flush();
         files.deleteFile(brand.getImageUrl());
     }
 }

@@ -9,6 +9,7 @@ import { API_BASE } from '@shared/api-base';
 import { destinations } from './import-schema';
 import { makeTemplate, readImport, type ImportRow } from './import-workbook';
 import { LanguageService } from './language';
+import { requestError } from './request-error';
 import { type Batch, planCatalog, saveCatalog } from './catalog-import';
 
 type RowResult = { state: 'Saved' | 'Failed' | 'Unconfirmed'; detail?: string };
@@ -90,7 +91,7 @@ export class ImportExcel {
       }
     } catch (e) {
       this.error.set(this.replacements()[this.replaced()].file.name + ' — ' +
-        (e instanceof HttpErrorResponse ? e.error?.message || this.requestError(e) : (e as Error).message));
+        (e instanceof HttpErrorResponse ? this.requestError(e) : (e as Error).message));
     } finally { this.busy.set(false); }
   }
 
@@ -131,7 +132,7 @@ export class ImportExcel {
       });
       this.complete.set(true);
     } catch (error) {
-      const message = error instanceof HttpErrorResponse ? error.error?.message || this.requestError(error) : (error as Error).message;
+      const message = error instanceof HttpErrorResponse ? this.requestError(error) : (error as Error).message;
       this.error.set(message);
     } finally { this.busy.set(false); }
   }
@@ -217,14 +218,7 @@ export class ImportExcel {
   }
 
   private requestError(error: unknown): string {
-    if (!(error instanceof HttpErrorResponse)) return 'Could not save this row.';
-    if (!error.status) return 'The server connection was lost.';
-    if (typeof error.error === 'string') {
-      try {
-        const response = JSON.parse(error.error);
-        if (typeof response?.message === 'string') return response.message;
-      } catch { /* The server returned a non-JSON response. */ }
-    }
-    return 'Request failed (' + error.status + ').';
+    const fallback = error instanceof HttpErrorResponse ? 'Request failed (' + error.status + ').' : 'Could not save this row.';
+    return requestError(error, fallback);
   }
 }

@@ -1,3 +1,4 @@
+import { requestError } from './request-error';
 import { AdminDropdown, DropdownOption } from './dropdown';
 import { RowActions } from './row-actions';
 import { HttpClient, HttpParams } from '@angular/common/http';
@@ -36,7 +37,7 @@ export class Variants {
   changePage(delta: number): void { const next = this.page() + delta; if (next >= 0 && next < this.totalPages()) { this.page.set(next); void this.load(); } }
   edit(row?: Variant): void { this.editing = row ?? null; this.form = row ? { name:row.name ?? '', productId:row.productId, amount:String(row.amount), unitId:row.unitId, baseUnitAmount:String(row.baseUnitAmount) } : { name:'',productId:0,amount:'',unitId:0,baseUnitAmount:'' }; this.open.set(true); }
   async save(): Promise<void> { if (this.busy() || !this.form.productId || !this.form.unitId || !(Number(this.form.amount) > 0) || !(Number(this.form.baseUnitAmount) > 0)) return; const body = { ...this.form, name:this.form.name.trim(), ...(this.editing ? {id:this.editing.id} : {}) }; this.busy.set(true); this.error.set('');
-    try { await firstValueFrom(this.editing ? this.http.put(`${this.base}/admin/product-variant/update`,body) : this.http.post(`${this.base}/admin/product-variant/save`,body)); this.open.set(false); await this.load(); } catch { this.error.set('Could not save variant.'); } finally { this.busy.set(false); }
+    try { await firstValueFrom(this.editing ? this.http.put(`${this.base}/admin/product-variant/update`,body) : this.http.post(`${this.base}/admin/product-variant/save`,body)); this.open.set(false); await this.load(); } catch (error) { this.error.set(requestError(error, 'Could not save variant.')); } finally { this.busy.set(false); }
   }
-  async remove(id: number): Promise<void> { if (this.busy() || !confirm(this.i18n.t('Delete this variant?'))) return; this.busy.set(true); this.error.set(''); try { await firstValueFrom(this.http.delete(`${this.base}/admin/product-variant/${id}`,{responseType:'text'})); if (this.rows().length === 1 && this.page() > 0) this.page.update(value => value - 1); await this.load(); } catch { this.error.set('Could not delete variant.'); } finally { this.busy.set(false); } }
+  async remove(id: number): Promise<void> { if (this.busy() || !confirm(this.i18n.t('Delete this variant?'))) return; this.busy.set(true); this.error.set(''); try { await firstValueFrom(this.http.delete(`${this.base}/admin/product-variant/${id}`,{responseType:'text'})); if (this.rows().length === 1 && this.page() > 0) this.page.update(value => value - 1); await this.load(); } catch (error) { this.error.set(requestError(error, 'Could not delete variant.')); } finally { this.busy.set(false); } }
 }
