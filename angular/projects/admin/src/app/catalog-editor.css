@@ -1,0 +1,116 @@
+.catalog-editor-heading {
+  display: grid;
+  justify-items: start;
+  gap: .35rem;
+  margin-bottom: 1.25rem;
+}
+
+.back-to-list {
+  display: inline-flex;
+  align-items: center;
+  gap: .55rem;
+  border: 0;
+  padding: .35rem 0;
+  background: transparent;
+  color: inherit;
+  font-size: .875rem;
+}
+
+.back-chevron {
+  inline-size: .5rem;
+  block-size: .5rem;
+  border-block-end: 1.5px solid;
+  border-inline-start: 1.5px solid;
+  rotate: 45deg;
+}
+
+.back-chevron:dir(rtl) { rotate: -45deg; }
+.catalog-editor-heading h1:focus { outline: none; }
+
+.catalog-editor {
+  max-inline-size: 72rem;
+  margin: 0 0 4.5rem;
+  padding: 0;
+  background: transparent;
+}
+
+.image-picker {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  margin-bottom: 1.25rem;
+  cursor: pointer;
+}
+
+.image-picker input[type=file] {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.image-action {
+  flex: none;
+  padding: .5rem .75rem;
+  border: 1px solid var(--line);
+  border-radius: .65rem;
+  background: var(--surface);
+}
+
+.image-picker:focus-within .image-action { outline: 2px solid #bc9c1d; }
+
+.image-filename {
+  min-inline-size: 0;
+  overflow: hidden;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.save-bar {
+  position: sticky;
+  z-index: 4;
+  inset-block-end: calc(4.5rem + env(safe-area-inset-bottom));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .65rem 1rem;
+  margin-top: 1rem;
+  padding: .75rem .95rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--surface);
+  box-shadow: 0 -4px 22px #241d0912;
+}
+
+.save-error { margin: 0; flex: 1 1 15rem; font-size: .875rem; }
+:host-context(.dark) .save-error { color: #ffaba4; }
+.save-actions { display: flex; gap: .5rem; margin-inline-start: auto; }
+.save-actions button + button { margin: 0; }
+
+.save-actions .primary, .catalog-add {
+  border-radius: .7rem;
+  background: #202327;
+  color: #fff;
+  font-weight: 600;
+}
+
+:host-context(.dark) :is(.save-actions .primary, .catalog-add) { background: #f7d453; color: #242225; }
+
+.card .saved-message {
+  margin: 0 0 .85rem;
+  padding: .65rem .85rem;
+  border-radius: .65rem;
+  background: #20754b17;
+  color: inherit;
+}
+
+@media (max-width: 480px) {
+  .save-actions { width: 100%; }
+  .save-actions .primary { flex: 1; }
+}

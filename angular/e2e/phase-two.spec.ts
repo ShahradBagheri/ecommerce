@@ -14,19 +14,37 @@ test('brand assignment and formatted product description in admin', async ({ pag
   await page.route('**/category/all', route => route.fulfill({ json: [{ id: 1, name: 'Food' }] }));
   await page.route('**/subcategory/all', route => route.fulfill({ json: [{ id: 1, name: 'Dry food', categoryId: 1 }] }));
   await page.route('**/unit/all', route => route.fulfill({ json: [{ id: 1, name: 'Pack' }] }));
-  await page.route('**/product/search?*', route => route.fulfill({ json: { content: [], totalPages: 0, totalElements: 0 } }));
-  await page.route('**/admin/product/save', route => route.fulfill({ json: { id: 1 } }));
+  const product = { id: 1, name: 'Good food', descriptionHtml: '<b>Delicious food</b>',
+    brandId: 2, baseUnitId: 1, subCategoryId: 1, productStockType: 'SHARED', imageUrl: '', priority: 0 };
+  let saved = false;
+  let attempts = 0;
+  await page.route('**/product/search?*', route => route.fulfill({
+    json: { content: saved ? [product] : [], totalPages: saved ? 1 : 0, totalElements: saved ? 1 : 0 },
+  }));
+  await page.route('**/admin/product/save', route => {
+    if (++attempts === 1) return route.fulfill({ status: 413 });
+    saved = true;
+    return route.fulfill({ json: product });
+  });
+  await page.route('**/admin/product/update', route => {
+    product.name = 'Everyday food';
+    return route.fulfill({ json: product });
+  });
   await page.goto('http://127.0.0.1:4301/brand');
   await expect(page.getByText('Acme', { exact: true })).toBeVisible();
   await page.goto('http://127.0.0.1:4301/product');
-  await expect(page.getByRole('button', { name: 'Add new' })).toBeVisible();
-  const desktop = await page.locator('.desktop-tables').isVisible();
-  if (!desktop) await page.locator('.mobile-tables .table-filters summary').click();
-  const filters = page.locator(desktop ? '.desktop-tables .table-filter-row' : '.mobile-tables .table-filter-controls');
+  await expect(page.getByRole('searchbox', { name: 'Search products' })).toBeVisible();
+  await page.getByText('Filters', { exact: true }).click();
+  const filters = page.locator('.product-filters-panel');
   await filters.getByRole('button', { name: 'Category', exact: true }).click();
   await filters.getByRole('option', { name: 'Food', exact: true }).click();
   await expect(filters.getByRole('button', { name: 'Category', exact: true })).toContainText('Food');
-  await page.getByRole('button', { name: 'Add new' }).click();
+  await page.getByRole('button', { name: 'Add product' }).click();
+  await expect(page.getByRole('heading', { name: 'Add product' })).toBeFocused();
+  const save = page.getByRole('button', { name: 'Save product', exact: true });
+  await expect(save).toBeInViewport();
+  await save.click();
+  await expect(page.getByRole('alert')).toHaveText('Enter a product name.');
   await page.locator('input[name=name]').fill('Good food');
   const form = page.locator('form.editor');
   await form.getByRole('button', { name: 'Brand', exact: true }).click();
@@ -39,17 +57,41 @@ test('brand assignment and formatted product description in admin', async ({ pag
   await form.getByRole('option', { name: 'Pack' }).click();
   await form.getByRole('button', { name: 'Subcategory', exact: true }).click();
   await page.getByRole('option', { name: /Dry food/ }).click();
+  await form.getByText('More formatting', { exact: true }).click();
+  await expect(form.getByRole('button', { name: 'Remove formatting' })).toBeVisible();
+  await form.getByText('More formatting', { exact: true }).click();
   const editor = page.locator('.rich-editor');
   await editor.fill('Delicious food');
   await editor.press('Control+a');
   await page.getByRole('button', { name: 'Bold', exact: true }).click();
   await expect(editor.locator('b, strong')).toHaveText('Delicious food');
-  await page.locator('input[type=file]').setInputFiles({ name: 'food.png', mimeType: 'image/png', buffer: Buffer.from('mock') });
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR42mMAAQAABQABoKWKfQAAAABJRU5ErkJggg==', 'base64');
+  const imageInput = form.getByRole('button', { name: 'Product image', exact: true });
+  await imageInput.setInputFiles({ name: 'food.png', mimeType: 'image/png', buffer: png });
+  await expect(form.getByRole('img', { name: 'Product image preview' })).toHaveAttribute('src', /^blob:/);
+  await save.click();
+  await expect(form.getByRole('alert')).toHaveText('The image is too large. Choose a smaller file.');
+  await expect(page.locator('input[name=name]')).toHaveValue('Good food');
+  await imageInput.setInputFiles({ name: 'resized.png', mimeType: 'image/png', buffer: png });
   const sent = page.waitForRequest(request => request.url().endsWith('/admin/product/save') && request.method() === 'POST');
-  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await save.click();
   const body = (await sent).postData() ?? '';
   expect(body).toContain('name="brandId"');
   expect(body).toContain('<b>Delicious food</b>');
+  expect(body).toContain('filename="resized.png"');
+  await expect(page.getByText('Product saved.', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Add product' })).toBeFocused();
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Edit product' })).toBeFocused();
+  await expect(editor.locator('b, strong')).toHaveText('Delicious food');
+  await form.getByRole('textbox', { name: 'Name', exact: true }).fill('Everyday food');
+  const updated = page.waitForRequest(request => request.url().endsWith('/admin/product/update') && request.method() === 'PUT');
+  await save.click();
+  const updateBody = (await updated).postData() ?? '';
+  expect(updateBody).toContain('name="id"');
+  expect(updateBody).not.toContain('name="image"');
+  await expect(page.getByText('Everyday food', { exact: true }).filter({ visible: true })).toBeVisible();
+  await expect(filters.getByRole('button', { name: 'Category', exact: true })).toContainText('Food');
 });
 
 test('multiple brand filtering and safe related-product detail', async ({ page }) => {

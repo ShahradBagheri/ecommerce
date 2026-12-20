@@ -1,12 +1,12 @@
 <main class="management reference-page">
   @if (open()) {
-    <header class="showcase-heading">
+    <header class="catalog-editor-heading">
       <button class="back-to-list" type="button" (click)="cancelEdit()" [disabled]="busy()">
         <span class="back-chevron" aria-hidden="true"></span>{{ i18n.t('Showcases') }}
       </button>
       <h1 #editorHeading tabindex="-1">{{ i18n.t(editing ? 'Edit showcase' : 'Add showcase') }}</h1>
     </header>
-    <form class="editor showcase-editor" (ngSubmit)="save()">
+    <form class="editor catalog-editor" (ngSubmit)="save()">
       <fieldset class="editor-fields" [disabled]="busy()">
         <section class="card reference-card appearance" aria-labelledby="appearance-heading">
           <h2 id="appearance-heading">{{ i18n.t('Storefront preview') }}</h2>
@@ -90,7 +90,7 @@
   } @else {
     <header>
       <div><h1>{{ i18n.t('Showcases') }}</h1></div>
-      <button #addButton class="primary add-showcase" type="button" (click)="edit()" [disabled]="busy()">
+      <button #addButton class="primary catalog-add" type="button" (click)="edit()" [disabled]="busy()">
         <span aria-hidden="true">+</span> {{ i18n.t('Add showcase') }}
       </button>
     </header>

@@ -1,14 +1,230 @@
-<main class="management reference-page"><header><div><span class="eyebrow">{{ i18n.t('YOUR WORKSPACE') }}</span><h1>{{ i18n.t('Products') }}</h1></div><a class="home-link" routerLink="/"><span class="home-icon" aria-hidden="true">⌂</span><span>{{ i18n.t('Home') }}</span><span class="home-arrow" aria-hidden="true">↗</span></a></header>
-<section class="card reference-card"><header><div><h2>{{ i18n.t('Products') }}</h2><p>{{ i18n.t('Manage your product catalog') }}</p></div><button class="primary" (click)="edit()" [disabled]="busy()">+ {{ i18n.t('Add new') }}</button></header>
-@if (error()) { <p role="alert">{{ i18n.t(error()) }}</p> }
-@if (open()) { <form class="editor" (ngSubmit)="save()" ngNativeValidate><h3>{{ i18n.t(editing ? 'Edit product' : 'Add product') }}</h3><div class="settings-grid">
-<label>{{ i18n.t('Name') }}<input name="name" [(ngModel)]="form.name" required></label><label>{{ i18n.t('Brand') }}<app-dropdown [label]="i18n.t('Brand')" name="brandId" [(ngModel)]="form.brandId"><app-dropdown-option [value]="0" label="{{ i18n.t('None') }}" />@for (brand of brands(); track brand.id) { <app-dropdown-option [value]="brand.id" label="{{ brand.name }}" /> }</app-dropdown></label>
-<label>{{ i18n.t('Base unit') }}<app-dropdown [label]="i18n.t('Base unit')" name="baseUnitId" [(ngModel)]="form.baseUnitId" required><app-dropdown-option [value]="0" disabled label="{{ i18n.t('Select unit') }}" />@for (unit of units(); track unit.id) { <app-dropdown-option [value]="unit.id" label="{{ unit.name }}" /> }</app-dropdown></label>
-<label>{{ i18n.t('Subcategory') }}<app-dropdown [label]="i18n.t('Subcategory')" name="subCategoryId" [(ngModel)]="form.subCategoryId" required><app-dropdown-option [value]="0" disabled label="{{ i18n.t('Select subcategory') }}" />@for (sub of subcategories(); track sub.id) { <app-dropdown-option [value]="sub.id" label="{{ sub.name }} — {{ categoryName(sub.id) }}" /> }</app-dropdown></label>
-<label>{{ i18n.t('Stock type') }}<app-dropdown [label]="i18n.t('Stock type')" name="productStockType" [(ngModel)]="form.productStockType"><app-dropdown-option value="SHARED" label="{{ i18n.t('Shared') }}" /><app-dropdown-option value="VARIANT" label="{{ i18n.t('Variant') }}" /></app-dropdown></label><label>{{ i18n.t('Priority') }}<input type="number" name="priority" [(ngModel)]="form.priority" required></label>
-<div style="grid-column:1/-1"><strong>{{ i18n.t('Description') }}</strong><app-rich-description [value]="form.description" (valueChange)="form.description=$event" /></div>
-<label>{{ i18n.t('Product image') }} @if (editing?.imageUrl) { <img class="settings-image" [src]="imageUrl(editing!.imageUrl)" [alt]="editing!.name"> }<input type="file" accept="image/*" (change)="chooseFile($event)" [required]="!editing"></label></div>
-<button class="primary" [disabled]="busy()">{{ i18n.t(busy() ? 'Saving...' : editing ? 'Update' : 'Create') }}</button> <button class="secondary" type="button" (click)="open.set(false)" [disabled]="busy()">{{ i18n.t('Cancel') }}</button></form> }
-<div class="desktop-tables"><div class="table-wrap"><table><thead><tr><th>{{ i18n.t('Image') }}</th><th [attr.aria-sort]="ariaSort('name')"><app-sort-header [label]="i18n.t('Name')" [direction]="sortState('name')" (sortRequested)="sortBy('name')" /></th><th [attr.aria-sort]="ariaSort('subcategory.category.name')"><app-sort-header [label]="i18n.t('Category')" [direction]="sortState('subcategory.category.name')" (sortRequested)="sortBy('subcategory.category.name')" /></th><th [attr.aria-sort]="ariaSort('subcategory.name')"><app-sort-header [label]="i18n.t('Subcategory')" [direction]="sortState('subcategory.name')" (sortRequested)="sortBy('subcategory.name')" /></th><th [attr.aria-sort]="ariaSort('baseUnit.name')"><app-sort-header [label]="i18n.t('Units')" [direction]="sortState('baseUnit.name')" (sortRequested)="sortBy('baseUnit.name')" /></th><th [attr.aria-sort]="ariaSort('productStockType')"><app-sort-header [label]="i18n.t('Stock type')" [direction]="sortState('productStockType')" (sortRequested)="sortBy('productStockType')" /></th><th [attr.aria-sort]="ariaSort('priority')"><app-sort-header [label]="i18n.t('Priority')" [direction]="sortState('priority')" (sortRequested)="sortBy('priority')" /></th><th>{{ i18n.t('Actions') }}</th></tr><tr class="table-filter-row"><th></th><th><app-table-filter [label]="i18n.t('Name')" [value]="filters.productName" (valueChange)="filterChanged('productName', $event)" /></th><th><app-table-filter type="select" [label]="i18n.t('Category')" [allLabel]="i18n.t('All')" [value]="filters.categoryId" [options]="options(categories())" (valueChange)="filterChanged('categoryId', $event)" /></th><th><app-table-filter type="select" [label]="i18n.t('Subcategory')" [allLabel]="i18n.t('All')" [value]="filters.subcategoryId" [options]="options(subcategories())" (valueChange)="filterChanged('subcategoryId', $event)" /></th><th><app-table-filter type="select" [label]="i18n.t('Units')" [allLabel]="i18n.t('All')" [value]="filters.unitId" [options]="options(units())" (valueChange)="filterChanged('unitId', $event)" /></th><th><app-table-filter type="select" [label]="i18n.t('Stock type')" [allLabel]="i18n.t('All')" [value]="filters.productStockType" [options]="stockOptions()" (valueChange)="filterChanged('productStockType', $event)" /></th><th></th><th></th></tr></thead><tbody>@if (!loading()) { @for (row of rows(); track row.id) { <tr><td>@if (row.imageUrl) { <img class="product-thumb" [src]="imageUrl(row.imageUrl)" [alt]="row.name"> }</td><td>{{ row.name }}</td><td>{{ categoryName(row.subCategoryId) }}</td><td>{{ nameOf(subcategories(),row.subCategoryId) }}</td><td>{{ nameOf(units(),row.baseUnitId) }}</td><td>{{ i18n.t(row.productStockType === 'SHARED' ? 'Shared' : 'Variant') }}</td><td>{{ row.priority }}</td><td><app-row-actions [disabled]="busy()" (editRequested)="edit(row)" (deleteRequested)="remove(row.id)" /></td></tr> } }</tbody></table></div>@if (loading()) { <app-table-skeleton [label]="i18n.t('Loading...')" /> } @else { @if (!rows().length && !error()) { <p class="empty">{{ i18n.t('No records yet.') }}</p> }<div class="pagination"><button class="secondary" (click)="changePage(-1)" [disabled]="page() === 0">{{ i18n.t('Previous') }}</button><span>{{ page() + 1 }} / {{ totalPages() || 1 }} · {{ total() }}</span><button class="secondary" (click)="changePage(1)" [disabled]="page() + 1 >= totalPages()">{{ i18n.t('Next') }}</button></div> }
-</div><div class="mobile-tables"><div class="table-toolbar"><details class="table-filters"><summary>{{i18n.t('Filters')}} @if (hasFilters()) { <span class="filter-active">•</span> }</summary><div class="table-filter-controls"><app-table-filter [label]="i18n.t('Name')" [value]="filters.productName" (valueChange)="filterChanged('productName', $event)" /><app-table-filter type="select" [label]="i18n.t('Category')" [allLabel]="i18n.t('All')" [value]="filters.categoryId" [options]="options(categories())" (valueChange)="filterChanged('categoryId', $event)" /><app-table-filter type="select" [label]="i18n.t('Subcategory')" [allLabel]="i18n.t('All')" [value]="filters.subcategoryId" [options]="options(subcategories())" (valueChange)="filterChanged('subcategoryId', $event)" /><app-table-filter type="select" [label]="i18n.t('Units')" [allLabel]="i18n.t('All')" [value]="filters.unitId" [options]="options(units())" (valueChange)="filterChanged('unitId', $event)" /><app-table-filter type="select" [label]="i18n.t('Stock type')" [allLabel]="i18n.t('All')" [value]="filters.productStockType" [options]="stockOptions()" (valueChange)="filterChanged('productStockType', $event)" /><button type="button" class="secondary" (click)="clearFilters()">{{i18n.t('Clear filters')}}</button></div></details></div><div class="table-wrap"><table class="responsive-table"><thead><tr><th>{{ i18n.t('Image') }}</th><th [attr.aria-sort]="ariaSort('name')"><app-sort-header [label]="i18n.t('Name')" [direction]="sortState('name')" (sortRequested)="sortBy('name')" /></th><th [attr.aria-sort]="ariaSort('subcategory.category.name')"><app-sort-header [label]="i18n.t('Category')" [direction]="sortState('subcategory.category.name')" (sortRequested)="sortBy('subcategory.category.name')" /></th><th [attr.aria-sort]="ariaSort('subcategory.name')"><app-sort-header [label]="i18n.t('Subcategory')" [direction]="sortState('subcategory.name')" (sortRequested)="sortBy('subcategory.name')" /></th><th [attr.aria-sort]="ariaSort('baseUnit.name')"><app-sort-header [label]="i18n.t('Units')" [direction]="sortState('baseUnit.name')" (sortRequested)="sortBy('baseUnit.name')" /></th><th [attr.aria-sort]="ariaSort('productStockType')"><app-sort-header [label]="i18n.t('Stock type')" [direction]="sortState('productStockType')" (sortRequested)="sortBy('productStockType')" /></th><th [attr.aria-sort]="ariaSort('priority')"><app-sort-header [label]="i18n.t('Priority')" [direction]="sortState('priority')" (sortRequested)="sortBy('priority')" /></th><th>{{ i18n.t('Actions') }}</th></tr></thead><tbody>@if (!loading()) { @for (row of rows(); track row.id) { <tr><td [attr.data-label]="i18n.t('Image')">@if (row.imageUrl) { <img class="product-thumb" [src]="imageUrl(row.imageUrl)" [alt]="row.name"> }</td><td [attr.data-label]="i18n.t('Name')">{{ row.name }}</td><td [attr.data-label]="i18n.t('Category')">{{ categoryName(row.subCategoryId) }}</td><td [attr.data-label]="i18n.t('Subcategory')">{{ nameOf(subcategories(),row.subCategoryId) }}</td><td [attr.data-label]="i18n.t('Units')">{{ nameOf(units(),row.baseUnitId) }}</td><td [attr.data-label]="i18n.t('Stock type')">{{ i18n.t(row.productStockType === 'SHARED' ? 'Shared' : 'Variant') }}</td><td [attr.data-label]="i18n.t('Priority')">{{ row.priority }}</td><td [attr.data-label]="i18n.t('Actions')"><app-row-actions [disabled]="busy()" (editRequested)="edit(row)" (deleteRequested)="remove(row.id)" /></td></tr> } }</tbody></table></div>@if (loading()) { <app-table-skeleton [label]="i18n.t('Loading...')" /> } @else { @if (!rows().length && !error()) { <p class="empty">{{ i18n.t(hasFilters() ? 'No matching records.' : 'No records yet.') }}</p> }<div class="pagination"><button class="secondary" (click)="changePage(-1)" [disabled]="page() === 0">{{ i18n.t('Previous') }}</button><span>{{ total() ? page() * 20 + 1 : 0 }}–{{ ((page() + 1) * 20 < total() ? (page() + 1) * 20 : total()) }} / {{ total() }}</span><button class="secondary" (click)="changePage(1)" [disabled]="page() + 1 >= totalPages()">{{ i18n.t('Next') }}</button></div> }
-</div></section></main>
+<main class="management reference-page products-page">
+  <ng-template #catalogOptionsError>
+    @if (optionsError()) {
+      <p class="catalog-options-error" role="status">{{ i18n.t(optionsError()) }}
+        <button type="button" class="secondary" (click)="loadOptions()">{{ i18n.t('Retry') }}</button>
+      </p>
+    }
+  </ng-template>
+  @if (open()) {
+    <header class="catalog-editor-heading">
+      <button class="back-to-list" type="button" (click)="cancelEdit()" [disabled]="busy()">
+        <span class="back-chevron" aria-hidden="true"></span>{{ i18n.t('Products') }}
+      </button>
+      <h1 #editorHeading tabindex="-1">{{ i18n.t(editing ? 'Edit product' : 'Add product') }}</h1>
+    </header>
+    <form class="editor catalog-editor product-editor" (ngSubmit)="save()">
+      <fieldset class="product-fields" [disabled]="busy()" [attr.inert]="busy() ? '' : null">
+        <div class="product-editor-column">
+          <section class="card reference-card product-details" aria-labelledby="product-details-heading">
+            <h2 id="product-details-heading">{{ i18n.t('Product details') }}</h2>
+            <ng-container [ngTemplateOutlet]="catalogOptionsError" />
+            <div class="product-details-grid">
+              <label class="product-name">{{ i18n.t('Name') }}
+                <input name="name" dir="auto" maxlength="255" [(ngModel)]="form.name" required>
+              </label>
+              <label>{{ i18n.t('Subcategory') }}
+                <app-dropdown [label]="i18n.t('Subcategory')" name="subCategoryId" [(ngModel)]="form.subCategoryId" required>
+                  <app-dropdown-option [value]="0" disabled [label]="i18n.t('Select subcategory')" />
+                  @for (sub of subcategories(); track sub.id) {
+                    <app-dropdown-option [value]="sub.id" [label]="sub.name + ' — ' + categoryName(sub.id)" />
+                  }
+                </app-dropdown>
+              </label>
+              <label>{{ i18n.t('Brand') }}
+                <app-dropdown [label]="i18n.t('Brand')" name="brandId" [(ngModel)]="form.brandId">
+                  <app-dropdown-option [value]="0" [label]="i18n.t('None')" />
+                  @for (brand of brands(); track brand.id) {
+                    <app-dropdown-option [value]="brand.id" [label]="brand.name" />
+                  }
+                </app-dropdown>
+              </label>
+            </div>
+          </section>
+          <section class="card reference-card" aria-labelledby="product-description-heading">
+            <h2 id="product-description-heading">{{ i18n.t('Description') }}</h2>
+            <app-rich-description compact [value]="form.description" (valueChange)="form.description = $event" />
+          </section>
+        </div>
+        <div class="product-editor-column">
+          <section class="card reference-card" aria-labelledby="product-image-heading">
+            <h2 id="product-image-heading">{{ i18n.t('Product image') }}</h2>
+            <div class="product-preview">
+              @if (imagePreview() || imageUrl(editing?.imageUrl ?? ''); as preview) {
+                <img [src]="preview" [alt]="i18n.t('Product image preview')">
+              } @else {
+                <span>{{ i18n.t('No image selected') }}</span>
+              }
+            </div>
+            <label class="image-picker">
+              <span class="image-action">{{ i18n.t(file || editing?.imageUrl ? 'Replace image' : 'Upload image') }}</span>
+              <input type="file" [attr.aria-label]="i18n.t('Product image')" [required]="!editing"
+                accept=".jpg,.jpeg,.png,.gif,.webp" (change)="chooseFile($event)">
+              <span class="image-filename" dir="auto">{{ file?.name || 'JPG, PNG, GIF, WebP' }}</span>
+            </label>
+          </section>
+          <section class="card reference-card inventory-fields" aria-labelledby="inventory-heading">
+            <h2 id="inventory-heading">{{ i18n.t('Inventory and display') }}</h2>
+            <label>{{ i18n.t('Base unit') }}
+              <app-dropdown [label]="i18n.t('Base unit')" name="baseUnitId" [(ngModel)]="form.baseUnitId" required>
+                <app-dropdown-option [value]="0" disabled [label]="i18n.t('Select unit')" />
+                @for (unit of units(); track unit.id) {
+                  <app-dropdown-option [value]="unit.id" [label]="unit.name" />
+                }
+              </app-dropdown>
+            </label>
+            <label>{{ i18n.t('Stock type') }}
+              <app-dropdown [label]="i18n.t('Stock type')" name="productStockType" [(ngModel)]="form.productStockType">
+                <app-dropdown-option value="SHARED" [label]="i18n.t('Shared')" />
+                <app-dropdown-option value="VARIANT" [label]="i18n.t('Variant')" />
+              </app-dropdown>
+            </label>
+            <p class="stock-hint">{{ i18n.t(form.productStockType === 'SHARED'
+              ? 'All variants draw from the same stock in base units.'
+              : 'Each variant has its own stock balance.') }}</p>
+            <label class="product-priority">{{ i18n.t('Priority') }}
+              <input name="priority" type="number" [(ngModel)]="form.priority" required aria-describedby="product-priority-hint">
+            </label>
+            <p id="product-priority-hint">{{ i18n.t('Lower numbers appear first in the default order.') }}</p>
+          </section>
+        </div>
+      </fieldset>
+      <footer class="save-bar">
+        @if (saveError()) { <p class="save-error" role="alert">{{ i18n.t(saveError()) }}</p> }
+        <div class="save-actions">
+          <button type="button" class="secondary" (click)="cancelEdit()" [disabled]="busy()">{{ i18n.t('Cancel') }}</button>
+          <button type="submit" class="primary" [disabled]="busy()">{{ i18n.t(busy() ? 'Saving...' : 'Save product') }}</button>
+        </div>
+      </footer>
+    </form>
+  } @else {
+    <header>
+      <h1>{{ i18n.t('Products') }}</h1>
+      <button #addButton type="button" class="primary catalog-add" (click)="edit()" [disabled]="busy()">
+        <span aria-hidden="true">+</span> {{ i18n.t('Add product') }}
+      </button>
+    </header>
+    <section class="card reference-card product-list">
+      @if (error()) { <p role="alert">{{ i18n.t(error()) }}</p> }
+      @if (saved()) { <p role="status" class="saved-message">{{ i18n.t('Product saved.') }}</p> }
+      <ng-container [ngTemplateOutlet]="catalogOptionsError" />
+      <div class="product-list-toolbar">
+        <input type="search" [attr.aria-label]="i18n.t('Search products')" [placeholder]="i18n.t('Search products')"
+          [value]="filters.productName" (input)="filterChanged('productName', $any($event.target).value)">
+        @if (hasFilters()) {
+          <button class="secondary" type="button" (click)="clearFilters()">{{ i18n.t('Clear filters') }}</button>
+        }
+      </div>
+      <details class="product-filters-panel" [open]="!!(filters.categoryId || filters.subcategoryId || filters.unitId || filters.productStockType)">
+        <summary>{{ i18n.t('Filters') }}</summary>
+        <div class="table-filter-controls">
+          <label>{{ i18n.t('Category') }}
+            <app-table-filter type="select" [label]="i18n.t('Category')" [allLabel]="i18n.t('All')" [value]="filters.categoryId"
+              [options]="options(categories())" (valueChange)="filterChanged('categoryId', $event)" />
+          </label>
+          <label>{{ i18n.t('Subcategory') }}
+            <app-table-filter type="select" [label]="i18n.t('Subcategory')" [allLabel]="i18n.t('All')" [value]="filters.subcategoryId"
+              [options]="options(subcategories())" (valueChange)="filterChanged('subcategoryId', $event)" />
+          </label>
+          <label>{{ i18n.t('Base unit') }}
+            <app-table-filter type="select" [label]="i18n.t('Base unit')" [allLabel]="i18n.t('All')" [value]="filters.unitId"
+              [options]="options(units())" (valueChange)="filterChanged('unitId', $event)" />
+          </label>
+          <label>{{ i18n.t('Stock type') }}
+            <app-table-filter type="select" [label]="i18n.t('Stock type')" [allLabel]="i18n.t('All')" [value]="filters.productStockType"
+              [options]="stockOptions()" (valueChange)="filterChanged('productStockType', $event)" />
+          </label>
+        </div>
+      </details>
+      <div class="mobile-tables mobile-product-sort">
+        <label>{{ i18n.t('Sort by') }}
+          <select [ngModel]="sortField()" (ngModelChange)="setSort($event)">
+            <option value="">{{ i18n.t('Default order') }}</option>
+            @for (column of columns; track column.field) {
+              <option [value]="column.field">{{ i18n.t(column.label) }}</option>
+            }
+          </select>
+        </label>
+        @if (sortField()) {
+          <button class="secondary" type="button" (click)="sortBy(sortField())">
+            {{ i18n.t(sortDirection() === 'asc' ? 'Ascending' : 'Descending') }}
+          </button>
+        }
+      </div>
+
+      <ng-template #identity let-row>
+        <div class="product-identity">
+          @if (row.imageUrl) { <img class="product-thumb" [src]="imageUrl(row.imageUrl)" alt=""> }
+          <div>
+            <strong><bdi>{{ row.name }}</bdi></strong>
+            @if (row.brandId) { <small><bdi>{{ nameOf(brands(), row.brandId) }}</bdi></small> }
+          </div>
+        </div>
+      </ng-template>
+      <ng-template #stock let-row>
+        <span class="stock-label">{{ i18n.t(row.productStockType === 'SHARED' ? 'Shared' : 'Variant') }}</span>
+      </ng-template>
+      <ng-template #actions let-row>
+        <app-row-actions [disabled]="busy()" (editRequested)="edit(row)" (deleteRequested)="remove(row.id)" />
+      </ng-template>
+
+      @if (loading()) {
+        <app-table-skeleton [label]="i18n.t('Loading...')" />
+      } @else if (rows().length) {
+        <div class="desktop-tables table-wrap">
+          <table>
+            <thead>
+              <tr>
+                @for (column of columns; track column.field) {
+                  <th scope="col" [attr.aria-sort]="ariaSort(column.field)">
+                    <app-sort-header [label]="i18n.t(column.label)" [direction]="sortState(column.field)" (sortRequested)="sortBy(column.field)" />
+                  </th>
+                }
+                <th scope="col">{{ i18n.t('Actions') }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (row of rows(); track row.id) {
+                <tr>
+                  <td><ng-container [ngTemplateOutlet]="identity" [ngTemplateOutletContext]="{ $implicit: row }" /></td>
+                  <td>{{ categoryName(row.subCategoryId) }}</td>
+                  <td>{{ nameOf(subcategories(), row.subCategoryId) }}</td>
+                  <td>{{ nameOf(units(), row.baseUnitId) }}</td>
+                  <td><ng-container [ngTemplateOutlet]="stock" [ngTemplateOutletContext]="{ $implicit: row }" /></td>
+                  <td>{{ row.priority }}</td>
+                  <td><ng-container [ngTemplateOutlet]="actions" [ngTemplateOutletContext]="{ $implicit: row }" /></td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        <div class="mobile-tables">
+          <ul class="product-cards">
+            @for (row of rows(); track row.id) {
+              <li class="product-card">
+                <header>
+                  <ng-container [ngTemplateOutlet]="identity" [ngTemplateOutletContext]="{ $implicit: row }" />
+                  <ng-container [ngTemplateOutlet]="actions" [ngTemplateOutletContext]="{ $implicit: row }" />
+                </header>
+                <dl>
+                  <div><dt>{{ i18n.t('Category') }}</dt><dd>{{ categoryName(row.subCategoryId) }}</dd></div>
+                  <div><dt>{{ i18n.t('Subcategory') }}</dt><dd>{{ nameOf(subcategories(), row.subCategoryId) }}</dd></div>
+                  <div><dt>{{ i18n.t('Base unit') }}</dt><dd>{{ nameOf(units(), row.baseUnitId) }}</dd></div>
+                  <div><dt>{{ i18n.t('Stock type') }}</dt><dd><ng-container [ngTemplateOutlet]="stock" [ngTemplateOutletContext]="{ $implicit: row }" /></dd></div>
+                  <div><dt>{{ i18n.t('Priority') }}</dt><dd>{{ row.priority }}</dd></div>
+                </dl>
+              </li>
+            }
+          </ul>
+        </div>
+        <div class="pagination">
+          <button class="secondary" type="button" (click)="changePage(-1)" [disabled]="page() === 0">{{ i18n.t('Previous') }}</button>
+          <span dir="ltr">{{ page() * 20 + 1 }}–{{ ((page() + 1) * 20 < total() ? (page() + 1) * 20 : total()) }} / {{ total() }}</span>
+          <button class="secondary" type="button" (click)="changePage(1)" [disabled]="page() + 1 >= totalPages()">{{ i18n.t('Next') }}</button>
+        </div>
+      } @else if (!error()) {
+        <p class="empty">{{ i18n.t(hasFilters() ? 'No matching records.' : 'No records yet.') }}</p>
+      }
+    </section>
+  }
+</main>

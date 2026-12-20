@@ -20,7 +20,7 @@ interface Page<T> { content: T[]; totalElements: number; totalPages: number }
   selector: 'app-showcase',
   imports: [AdminDropdown, DropdownOption, FormsModule, RowActions, SortHeader, TableFilter, TableSkeleton],
   templateUrl: './showcase.html',
-  styleUrl: './showcase.css',
+  styleUrls: ['./catalog-editor.css', './showcase.css'],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class Showcase {
